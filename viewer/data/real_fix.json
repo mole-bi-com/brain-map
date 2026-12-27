@@ -1,0 +1,13 @@
+{
+ "why": "HRA 여성 뇌 v1.4에서 이름과 실제 위치가 맞지 않는 조각 여덟 쌍. 왼쪽이 파일 속 이름, 오른쪽이 위치와 모양으로 본 이름이다.",
+ "rename": {
+  "Allen_optic_radiation": "Allen_posteroventral_putamen",
+  "Allen_posteroventral_putamen": "Allen_paracingulate_gyrus",
+  "Allen_atrium_of_lateral_ventricle": "Allen_rostral_gyrus",
+  "Allen_paracingulate_gyrus": "Allen_frontomarginal_gyrus",
+  "Allen_rostral_gyrus": "Allen_frontal_pole",
+  "Allen_frontomarginal_gyrus": "Allen_perirhinal_gyrus_rostral_part_of_FuGt",
+  "Allen_frontal_pole": "Allen_optic_radiation",
+  "Allen_perirhinal_gyrus_rostral_part_of_FuGt": "Allen_atrium_of_lateral_ventricle"
+ }
+}

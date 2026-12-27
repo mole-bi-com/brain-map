@@ -1,0 +1,804 @@
+{
+ "FrameL": {
+  "state": "part",
+  "real": [
+   "Allen_superior_frontal_gyrus",
+   "Allen_paracentral_lobule_rostral_part",
+   "Allen_primary_motor_cortex"
+  ],
+  "why": "바깥 피질을 띠 하나로 줄인 틀이에요. 실제로는 여러 이랑으로 이루어져요."
+ },
+ "FrameL/M1": {
+  "state": "same",
+  "real": [
+   "Allen_primary_motor_cortex"
+  ],
+  "why": ""
+ },
+ "FrameR": {
+  "state": "part",
+  "real": [
+   "Allen_postcentral_gyrus",
+   "Allen_paracentral_lobule_caudal_part",
+   "Allen_precuneus",
+   "Allen_cuneus",
+   "Allen_lingual_gyrus_medial_occipitotemporal_gyrus",
+   "Allen_occipital_pole"
+  ],
+  "why": "뒤쪽 피질을 띠 하나로 줄인 틀이에요. 실제로는 여러 이랑으로 이루어져요."
+ },
+ "FrameR/S1": {
+  "state": "same",
+  "real": [
+   "Allen_postcentral_gyrus"
+  ],
+  "why": ""
+ },
+ "FrameR/V1": {
+  "state": "part",
+  "real": [
+   "Allen_cuneus",
+   "Allen_lingual_gyrus_medial_occipitotemporal_gyrus",
+   "Allen_occipital_pole"
+  ],
+  "why": "일차시각피질은 새발톱고랑 둘레예요. 실제 모델에는 따로 없어 그 둘레의 이랑을 보여 줘요."
+ },
+ "mPFC": {
+  "state": "part",
+  "real": [
+   "Allen_superior_frontal_gyrus",
+   "Allen_paracingulate_gyrus",
+   "Allen_rostral_gyrus",
+   "Allen_subcallosal_gyrus_parolfactory_gyrus"
+  ],
+  "why": "내측 전전두피질은 여러 이랑의 안쪽 면이에요. 위이마이랑은 바깥 면까지 함께 켜져요."
+ },
+ "ACC": {
+  "state": "same",
+  "real": [
+   "Allen_cingulate_gyrus_rostral_anterior_part"
+  ],
+  "why": ""
+ },
+ "PCC": {
+  "state": "part",
+  "real": [
+   "Allen_cingulate_gyrus_caudal_posterior_part"
+  ],
+  "why": "실제 모델의 뒤쪽 띠이랑에는 팽대뒤피질 자리도 함께 들어 있어요."
+ },
+ "RSC": {
+  "state": "part",
+  "real": [
+   "Allen_cingulate_gyrus_caudal_posterior_part",
+   "Allen_ingulo_parahippocampal_isthmus"
+  ],
+  "why": "팽대뒤피질만 따로 나뉘어 있지 않아, 그 자리가 들어 있는 조각을 보여 줘요."
+ },
+ "OFC": {
+  "state": "same",
+  "real": [
+   "Allen_gyrus_rectus_straight_gyrus",
+   "Allen_medial_orbital_gyrus",
+   "Allen_anterior_intermediate_orbital_gyrus",
+   "Allen_posterior_intermediate_orbital_gyrus",
+   "Allen_lateral_orbital_gyrus"
+  ],
+  "why": ""
+ },
+ "OFC/RG": {
+  "state": "same",
+  "real": [
+   "Allen_gyrus_rectus_straight_gyrus"
+  ],
+  "why": ""
+ },
+ "OFC/OFC": {
+  "state": "same",
+  "real": [
+   "Allen_medial_orbital_gyrus",
+   "Allen_anterior_intermediate_orbital_gyrus",
+   "Allen_posterior_intermediate_orbital_gyrus",
+   "Allen_lateral_orbital_gyrus"
+  ],
+  "why": ""
+ },
+ "ATL": {
+  "state": "part",
+  "real": [
+   "Allen_temporal_pole"
+  ],
+  "why": "전측두엽 가운데 맨 앞의 관자극만 따로 나뉘어 있어요."
+ },
+ "Thal": {
+  "state": "same",
+  "real": [
+   "Allen_thalamus",
+   "Allen_anterior_nuclear_complex_of_thalamus",
+   "Allen_mediodorsal_nucleus_of_thalamus",
+   "Allen_ventral_anterior_nucleus_of_thalamus",
+   "Allen_ventral_lateral_nucleus_of_thalamus",
+   "Allen_ventral_posterior_lateral_nucleus",
+   "Allen_ventral_posterior_medial_nucleus",
+   "Allen_pulvinar_of_thalamus",
+   "Allen_centromedian_nucleus_of_thalamus",
+   "Allen_parafascicular_nucleus_of_thalamus",
+   "Allen_midline_nuclear_complex",
+   "Allen_reuniens_nucleus_medioventral_nucleus_of_thalamus",
+   "Allen_lateral_dorsal_nucleus_of_thalamus",
+   "Allen_lateral_posterior_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/AM": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_nuclear_complex_of_thalamus"
+  ],
+  "why": "실제 모델에서는 시상 앞핵 셋(AV·AM·AD)이 한 덩어리예요."
+ },
+ "Thal/AV": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_nuclear_complex_of_thalamus"
+  ],
+  "why": "실제 모델에서는 시상 앞핵 셋(AV·AM·AD)이 한 덩어리예요."
+ },
+ "Thal/AD": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_nuclear_complex_of_thalamus"
+  ],
+  "why": "실제 모델에서는 시상 앞핵 셋(AV·AM·AD)이 한 덩어리예요."
+ },
+ "Thal/VA": {
+  "state": "same",
+  "real": [
+   "Allen_ventral_anterior_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/VL": {
+  "state": "same",
+  "real": [
+   "Allen_ventral_lateral_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/VPL": {
+  "state": "same",
+  "real": [
+   "Allen_ventral_posterior_lateral_nucleus"
+  ],
+  "why": ""
+ },
+ "Thal/VPM": {
+  "state": "same",
+  "real": [
+   "Allen_ventral_posterior_medial_nucleus"
+  ],
+  "why": ""
+ },
+ "Thal/MD": {
+  "state": "same",
+  "real": [
+   "Allen_mediodorsal_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/RE_mark": {
+  "state": "same",
+  "real": [
+   "Allen_reuniens_nucleus_medioventral_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/Pul": {
+  "state": "same",
+  "real": [
+   "Allen_pulvinar_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Thal/ILN": {
+  "state": "part",
+  "real": [
+   "Allen_centromedian_nucleus_of_thalamus",
+   "Allen_parafascicular_nucleus_of_thalamus"
+  ],
+  "why": "수질판내핵 무리 가운데 둘(CM·Pf)만 따로 나뉘어 있어요."
+ },
+ "Thal/CM": {
+  "state": "same",
+  "real": [
+   "Allen_centromedian_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "MB": {
+  "state": "part",
+  "real": [
+   "Allen_mammillary_region_of_HTH"
+  ],
+  "why": "실제 모델의 조각은 유두체보다 넓은 유두체 구역이에요."
+ },
+ "MB/MB_lat": {
+  "state": "part",
+  "real": [
+   "Allen_mammillary_region_of_HTH"
+  ],
+  "why": "안쪽핵과 가쪽핵이 나뉘어 있지 않아요."
+ },
+ "MB/MB_med": {
+  "state": "part",
+  "real": [
+   "Allen_mammillary_region_of_HTH"
+  ],
+  "why": "안쪽핵과 가쪽핵이 나뉘어 있지 않아요."
+ },
+ "LH": {
+  "state": "part",
+  "real": [
+   "Allen_tuberal_region_of_HTH",
+   "Allen_hypothalamus"
+  ],
+  "why": "시상하부의 가쪽 영역만 따로 나뉘어 있지 않아, 시상하부 가운데 부분을 보여 줘요."
+ },
+ "Mid": {
+  "state": "same",
+  "real": [
+   "Allen_midbrain_tegmentum",
+   "Allen_red_nucleus",
+   "Allen_substantia_nigra",
+   "Allen_cerebral_peduncle_crus_cerebri",
+   "Allen_superior_colliculus",
+   "Allen_inferior_colliculus",
+   "Allen_pretectal_region",
+   "MASSP_VTA"
+  ],
+  "why": ""
+ },
+ "Mid/VTA": {
+  "state": "same",
+  "real": [
+   "MASSP_VTA"
+  ],
+  "why": ""
+ },
+ "Mid/SN": {
+  "state": "same",
+  "real": [
+   "Allen_substantia_nigra"
+  ],
+  "why": ""
+ },
+ "Mid/SNf": {
+  "state": "same",
+  "real": [
+   "Allen_substantia_nigra"
+  ],
+  "why": ""
+ },
+ "Mid/V4": {
+  "state": "same",
+  "real": [
+   "Allen_fourth_ventricle"
+  ],
+  "why": ""
+ },
+ "Mid/V4_in": {
+  "state": "same",
+  "real": [
+   "Allen_fourth_ventricle"
+  ],
+  "why": ""
+ },
+ "Mid/Crus": {
+  "state": "same",
+  "real": [
+   "Allen_cerebral_peduncle_crus_cerebri"
+  ],
+  "why": ""
+ },
+ "Mid/Teg": {
+  "state": "same",
+  "real": [
+   "Allen_midbrain_tegmentum"
+  ],
+  "why": ""
+ },
+ "Mid/SCol": {
+  "state": "same",
+  "real": [
+   "Allen_superior_colliculus"
+  ],
+  "why": ""
+ },
+ "Mid/ICol": {
+  "state": "same",
+  "real": [
+   "Allen_inferior_colliculus"
+  ],
+  "why": ""
+ },
+ "PRC": {
+  "state": "part",
+  "real": [
+   "Allen_perirhinal_gyrus_rostral_part_of_FuGt"
+  ],
+  "why": "실제 모델의 조각은 후각주위 이랑의 앞쪽 부분이에요."
+ },
+ "Sub": {
+  "state": "same",
+  "real": [
+   "MASSP_subiculum"
+  ],
+  "why": ""
+ },
+ "CA1": {
+  "state": "same",
+  "real": [
+   "MASSP_CA1"
+  ],
+  "why": ""
+ },
+ "DG": {
+  "state": "same",
+  "real": [
+   "MASSP_dentate_gyrus"
+  ],
+  "why": ""
+ },
+ "CA3": {
+  "state": "part",
+  "real": [
+   "MASSP_CA2_3"
+  ],
+  "why": "실제 모델에서는 CA2와 CA3이 한 덩어리예요."
+ },
+ "ECstrip": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_parahippocampal_gyrus",
+   "Allen_gyrus_ambiens",
+   "Allen_posterior_parahippocampal_gyrus"
+  ],
+  "why": "실제 모델에는 내후각뇌피질의 층이 나뉘어 있지 않아, 그 자리가 들어 있는 이랑을 보여 줘요."
+ },
+ "ECstrip/EC5": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_parahippocampal_gyrus",
+   "Allen_gyrus_ambiens"
+  ],
+  "why": "실제 모델에는 내후각뇌피질의 층이 나뉘어 있지 않아, 그 자리가 들어 있는 이랑을 보여 줘요."
+ },
+ "ECstrip/EC3": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_parahippocampal_gyrus",
+   "Allen_gyrus_ambiens"
+  ],
+  "why": "실제 모델에는 내후각뇌피질의 층이 나뉘어 있지 않아, 그 자리가 들어 있는 이랑을 보여 줘요."
+ },
+ "ECstrip/EC2": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_parahippocampal_gyrus",
+   "Allen_gyrus_ambiens"
+  ],
+  "why": "실제 모델에는 내후각뇌피질의 층이 나뉘어 있지 않아, 그 자리가 들어 있는 이랑을 보여 줘요."
+ },
+ "ECstrip/MEC": {
+  "state": "part",
+  "real": [
+   "Allen_anterior_parahippocampal_gyrus",
+   "Allen_gyrus_ambiens"
+  ],
+  "why": "안쪽과 가쪽 내후각뇌피질이 나뉘어 있지 않아, 그 자리가 들어 있는 이랑을 보여 줘요."
+ },
+ "ECstrip/PHC": {
+  "state": "same",
+  "real": [
+   "Allen_posterior_parahippocampal_gyrus"
+  ],
+  "why": ""
+ },
+ "NAc": {
+  "state": "same",
+  "real": [
+   "Allen_nucleus_accumbens"
+  ],
+  "why": ""
+ },
+ "VP": {
+  "state": "none",
+  "real": [],
+  "why": "배쪽창백이 따로 나뉘어 있지 않아요. 창백핵 아래, 바닥앞뇌 안에 있어요."
+ },
+ "MDs": {
+  "state": "same",
+  "real": [
+   "Allen_mediodorsal_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "RE": {
+  "state": "same",
+  "real": [
+   "Allen_reuniens_nucleus_medioventral_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "Septum": {
+  "state": "part",
+  "real": [
+   "Allen_septal_nuclei"
+  ],
+  "why": "실제 모델의 조각은 중격핵보다 앞뒤로 길어요. 얇은 막인 투명중격까지 들어 있는 것으로 보여요."
+ },
+ "Septum/LS": {
+  "state": "part",
+  "real": [
+   "Allen_septal_nuclei"
+  ],
+  "why": "안쪽핵과 가쪽핵이 나뉘어 있지 않아요."
+ },
+ "Septum/MS": {
+  "state": "part",
+  "real": [
+   "Allen_septal_nuclei"
+  ],
+  "why": "안쪽핵과 가쪽핵이 나뉘어 있지 않아요."
+ },
+ "Amg": {
+  "state": "same",
+  "real": [
+   "Allen_amygdaloid_complex",
+   "Allen_amygdalohippocampal_area",
+   "Allen_anterior_amygdaloid_area",
+   "Allen_anterior_cortical_nucleus",
+   "Allen_basolateral_nucleus_basal_nucleus",
+   "Allen_basomedial_nucleus_accessory_basal_nucleus",
+   "Allen_central_nuclear_group",
+   "Allen_lateral_nucleus",
+   "Allen_medial_nucleus",
+   "Allen_posterior_cortical_nucleus"
+  ],
+  "why": ""
+ },
+ "Amg/Amg": {
+  "state": "same",
+  "real": [
+   "Allen_amygdaloid_complex",
+   "Allen_amygdalohippocampal_area",
+   "Allen_anterior_amygdaloid_area",
+   "Allen_anterior_cortical_nucleus",
+   "Allen_basolateral_nucleus_basal_nucleus",
+   "Allen_basomedial_nucleus_accessory_basal_nucleus",
+   "Allen_central_nuclear_group",
+   "Allen_lateral_nucleus",
+   "Allen_medial_nucleus",
+   "Allen_posterior_cortical_nucleus"
+  ],
+  "why": ""
+ },
+ "Amg/BLA": {
+  "state": "same",
+  "real": [
+   "Allen_basolateral_nucleus_basal_nucleus",
+   "Allen_basomedial_nucleus_accessory_basal_nucleus",
+   "Allen_lateral_nucleus"
+  ],
+  "why": ""
+ },
+ "CC": {
+  "state": "same",
+  "real": [
+   "Allen_corpus_callosum"
+  ],
+  "why": ""
+ },
+ "Cd_head": {
+  "state": "same",
+  "real": [
+   "Allen_head_of_caudate"
+  ],
+  "why": ""
+ },
+ "Cd_body": {
+  "state": "same",
+  "real": [
+   "Allen_body_of_caudate"
+  ],
+  "why": ""
+ },
+ "IC_ant_a": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "IC_ant_b": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "IC_genu": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "IC_post_a": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "IC_post_b": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "IC_retro": {
+  "state": "part",
+  "real": [
+   "MASSP_internal_capsule"
+  ],
+  "why": "실제 모델에서는 내낭이 한 덩어리라 앞다리·무릎·뒷다리로 나뉘어 있지 않아요."
+ },
+ "GPi": {
+  "state": "same",
+  "real": [
+   "Allen_internal_segment_of_globus_pallidus"
+  ],
+  "why": ""
+ },
+ "GPe": {
+  "state": "same",
+  "real": [
+   "Allen_external_segment_of_globus_pallidus"
+  ],
+  "why": ""
+ },
+ "Put": {
+  "state": "same",
+  "real": [
+   "Allen_putamen",
+   "Allen_posteroventral_putamen"
+  ],
+  "why": ""
+ },
+ "LD": {
+  "state": "same",
+  "real": [
+   "Allen_lateral_dorsal_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "LP": {
+  "state": "same",
+  "real": [
+   "Allen_lateral_posterior_nucleus_of_thalamus"
+  ],
+  "why": ""
+ },
+ "MGN": {
+  "state": "same",
+  "real": [
+   "Allen_medial_geniculate_nuclei"
+  ],
+  "why": ""
+ },
+ "LGN": {
+  "state": "same",
+  "real": [
+   "Allen_dorsal_lateral_geniculate_nucleus"
+  ],
+  "why": ""
+ },
+ "STG": {
+  "state": "same",
+  "real": [
+   "Allen_superior_temporal_gyrus"
+  ],
+  "why": ""
+ },
+ "STG/A1": {
+  "state": "part",
+  "real": [
+   "Allen_transverse_temporal_gyrus_Heschls_gyrus"
+  ],
+  "why": "일차청각피질은 헤슬이랑의 일부예요. 실제 모델에는 이랑 전체가 한 조각이에요."
+ },
+ "Pons": {
+  "state": "same",
+  "real": [
+   "Allen_basilar_part_of_pons",
+   "Allen_pontine_tegmentum"
+  ],
+  "why": ""
+ },
+ "Pons/PN": {
+  "state": "part",
+  "real": [
+   "Allen_basilar_part_of_pons"
+  ],
+  "why": "교뇌핵은 교뇌 바닥 부분에 흩어져 있어요. 실제 모델에는 바닥 부분이 한 덩어리예요."
+ },
+ "Med": {
+  "state": "same",
+  "real": [
+   "Allen_tegmentum_of_medulla_oblongata",
+   "Allen_pyramidal_part_of_medulla_oblongata",
+   "Allen_inferior_olive"
+  ],
+  "why": ""
+ },
+ "Med/Pyr": {
+  "state": "same",
+  "real": [
+   "Allen_pyramidal_part_of_medulla_oblongata"
+  ],
+  "why": ""
+ },
+ "Cord": {
+  "state": "part",
+  "real": [
+   "VH_F_C1_segment_of_cervical_spinal_cord",
+   "VH_F_C2_segment_of_cervical_spinal_cord",
+   "VH_F_C3_segment_of_cervical_spinal_cord",
+   "VH_F_C4_segment_of_cervical_spinal_cord",
+   "VH_F_C5_segment_of_cervical_spinal_cord",
+   "VH_F_C6_segment_of_cervical_spinal_cord",
+   "VH_F_C7_segment_of_cervical_spinal_cord",
+   "VH_F_C8_segment_of_cervical_spinal_cord"
+  ],
+  "why": "척수 가운데 목 부분(C1~C8)만 보여 줘요."
+ },
+ "Cb": {
+  "state": "same",
+  "real": [
+   "Allen_lateral_hemisphere_of_cerebellum",
+   "Allen_paravermis_of_cerebellum",
+   "Allen_cerebellar_vermis",
+   "Allen_cerebellar_deep_nuclei"
+  ],
+  "why": ""
+ },
+ "Cb/FN": {
+  "state": "part",
+  "real": [
+   "Allen_cerebellar_deep_nuclei"
+  ],
+  "why": "실제 모델에서는 소뇌 깊은핵이 한 덩어리예요."
+ },
+ "Cb/IPN": {
+  "state": "part",
+  "real": [
+   "Allen_cerebellar_deep_nuclei"
+  ],
+  "why": "실제 모델에서는 소뇌 깊은핵이 한 덩어리예요."
+ },
+ "Cb/DN": {
+  "state": "part",
+  "real": [
+   "Allen_cerebellar_deep_nuclei"
+  ],
+  "why": "실제 모델에서는 소뇌 깊은핵이 한 덩어리예요."
+ },
+ "Floor": {
+  "state": "none",
+  "real": [],
+  "why": "아래에서 본 평면도라 짝이 되는 부위가 없어요."
+ },
+ "Floor/HY_cut": {
+  "state": "none",
+  "real": [],
+  "why": "아래에서 본 평면도의 칸이라 따로 떨어진 부위가 아니에요."
+ },
+ "Floor/MID_cut": {
+  "state": "none",
+  "real": [],
+  "why": "아래에서 본 평면도의 칸이라 따로 떨어진 부위가 아니에요."
+ },
+ "SCP": {
+  "state": "same",
+  "real": [
+   "Allen_superior_cerebellar_peduncle_brachium_conjunctivum"
+  ],
+  "why": ""
+ },
+ "MCP": {
+  "state": "same",
+  "real": [
+   "Allen_middle_cerebellar_peduncle"
+  ],
+  "why": ""
+ },
+ "ICP": {
+  "state": "same",
+  "real": [
+   "Allen_inferior_cerebellar_peduncle"
+  ],
+  "why": ""
+ },
+ "AC": {
+  "state": "same",
+  "real": [
+   "Allen_anterior_commissure"
+  ],
+  "why": ""
+ },
+ "PC": {
+  "state": "same",
+  "real": [
+   "MASSP_posterior_commissure"
+  ],
+  "why": ""
+ },
+ "HC": {
+  "state": "none",
+  "real": [],
+  "why": "뇌궁교련이 따로 나뉘어 있지 않아요. 뇌들보 아래에서 좌우 뇌궁을 이어요."
+ },
+ "IFG": {
+  "state": "part",
+  "real": [
+   "Allen_inferior_frontal_gyrus_triangular_part",
+   "Allen_inferior_frontal_gyrus_opercular_part"
+  ],
+  "why": "실제 모델에는 삼각부분과 덮개부분만 있고, 눈확부분은 따로 없어요."
+ },
+ "IFG/IFG_post": {
+  "state": "same",
+  "real": [
+   "Allen_inferior_frontal_gyrus_triangular_part",
+   "Allen_inferior_frontal_gyrus_opercular_part"
+  ],
+  "why": ""
+ },
+ "CordX": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/GM": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/VH": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/DH": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/ACST": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/LCST": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ },
+ "CordX/DC": {
+  "state": "none",
+  "real": [],
+  "why": "우리 단면판은 크게 확대한 그림이고, 실제 척수 모델은 속이 나뉘어 있지 않아요."
+ }
+}

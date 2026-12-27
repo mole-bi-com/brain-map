@@ -1,0 +1,381 @@
+{
+ "Brain": {
+  "state": "same",
+  "real": [
+   " Posterior transverse collateral sulcus.l",
+   " Posterior transverse collateral sulcus.r",
+   "Angular gyrus.l",
+   "Angular gyrus.r",
+   "Anterior occipital sulcus*.l",
+   "Anterior occipital sulcus*.r",
+   "Anterior quadrangular lobule.l",
+   "Anterior quadrangular lobule.r",
+   "Biventral lobule.l",
+   "Biventral lobule.r",
+   "Calcarine sulcus.l",
+   "Calcarine sulcus.r",
+   "Central lobule",
+   "Central sulcus.l",
+   "Central sulcus.r",
+   "Cingulate gyrus (Posteroventral part*).l",
+   "Cingulate gyrus (Posteroventral part*).r",
+   "Cingulate gyrus and sulcus (Middle anterior part).l",
+   "Cingulate gyrus and sulcus (Middle anterior part).r",
+   "Cingulate gyrus and sulcus (Middle posterior part).l",
+   "Cingulate gyrus and sulcus (Middle posterior part).r",
+   "Cingulate gyrus and sulcus (Posterior dorsal part).l",
+   "Cingulate gyrus and sulcus (Posterior dorsal part).r",
+   "Cingulate sulcus (Marginal part*).l",
+   "Cingulate sulcus (Marginal part*).r",
+   "Circular sulcus of insula.l",
+   "Circular sulcus of insula.r",
+   "Collateral sulcus.l",
+   "Collateral sulcus.r",
+   "Corpus callosum",
+   "Culmen",
+   "Declive",
+   "Flocculus.l",
+   "Flocculus.r",
+   "Folium of vermis",
+   "Gracile lobule.l",
+   "Gracile lobule.r",
+   "Inferior frontal sulcus.l",
+   "Inferior frontal sulcus.r",
+   "Inferior occipital gyrus and sulcus*.l",
+   "Inferior occipital gyrus and sulcus*.r",
+   "Inferior semilunar lobule.l",
+   "Inferior semilunar lobule.r",
+   "Inferior temporal gyrus.l",
+   "Inferior temporal gyrus.r",
+   "Inferior temporal sulcus.l",
+   "Inferior temporal sulcus.r",
+   "Insula (Subcentral gyrus and ant. and post. sulci*).l",
+   "Insula (Subcentral gyrus and ant. and post. sulci*).r",
+   "Intraparietal sulcus.l",
+   "Intraparietal sulcus.r",
+   "Lat_Fis-ant-Horizont.l",
+   "Lat_Fis-ant-Horizont.r",
+   "Lat_Fis-ant-Vertical.l",
+   "Lat_Fis-ant-Vertical.r",
+   "Lat_Fis-post.l",
+   "Lat_Fis-post.r",
+   "Lateral occipital gyrus (Middle occipital gyrus*).l",
+   "Lateral occipital gyrus (Middle occipital gyrus*).r",
+   "Lateral occipitotemporal gyrus.l",
+   "Lateral occipitotemporal gyrus.r",
+   "Lingual gyrus.l",
+   "Lingual gyrus.r",
+   "Lingula of cerebellum",
+   "Lunate sulcus.l",
+   "Lunate sulcus.r",
+   "Medial occipitotemporal gyrus (Parahippocampal*).l",
+   "Medial occipitotemporal gyrus (Parahippocampal*).r",
+   "Medulla oblongata.l",
+   "Medulla oblongata.r",
+   "Midbrain.l",
+   "Midbrain.r",
+   "Middle frontal gyrus.l",
+   "Middle frontal gyrus.r",
+   "Middle temporal gyrus.l",
+   "Middle temporal gyrus.r",
+   "Nodule of vermis",
+   "Occipital pole.l",
+   "Occipital pole.r",
+   "Occipitotemporal sulcus (Lateral part*).l",
+   "Occipitotemporal sulcus (Lateral part*).r",
+   "Olfactory sulcus.l",
+   "Olfactory sulcus.r",
+   "Opercular part of inferior frontal gyrus.l",
+   "Opercular part of inferior frontal gyrus.r",
+   "Orbital gyri (Frontomarginal gyrus and sulcus*).l",
+   "Orbital gyri (Frontomarginal gyrus and sulcus*).r",
+   "Orbital gyri.l",
+   "Orbital gyri.r",
+   "Orbital part of  inferior frontal gyrus.l",
+   "Orbital part of  inferior frontal gyrus.r",
+   "Orbital sulci (H-shaped orbital sulci*).l",
+   "Orbital sulci (H-shaped orbital sulci*).r",
+   "Orbital sulci (Lateral Orbital sulcus*).l",
+   "Orbital sulci (Lateral Orbital sulcus*).r",
+   "Paracentral gyrus and sulcus*.l",
+   "Paracentral gyrus and sulcus*.r",
+   "Paracentral sulcus.l",
+   "Paracentral sulcus.r",
+   "Parieto-occipital sulcus.l",
+   "Parieto-occipital sulcus.r",
+   "Pons.l",
+   "Pons.r",
+   "Postcentral gyrus.l",
+   "Postcentral gyrus.r",
+   "Postcentral sulcus.l",
+   "Postcentral sulcus.r",
+   "Posterior quadrangular lobule.l",
+   "Posterior quadrangular lobule.r",
+   "Precentral gyrus.l",
+   "Precentral gyrus.r",
+   "Precentral sulcus (Superior part)*.l",
+   "Precentral sulcus (Superior part)*.r",
+   "Precentral sulcus (inferior part)*.l",
+   "Precentral sulcus (inferior part)*.r",
+   "Precuneus.l",
+   "Precuneus.r",
+   "Pyramis of vermis",
+   "Straight gyrus (Gyrus rectus).l",
+   "Straight gyrus (Gyrus rectus).r",
+   "Subparietal sulcus.l",
+   "Subparietal sulcus.r",
+   "Superior frontal gyrus.l",
+   "Superior frontal gyrus.r",
+   "Superior frontal sulcus.l",
+   "Superior frontal sulcus.r",
+   "Superior occipital gyri.l",
+   "Superior occipital gyri.r",
+   "Superior parietal lobule.l",
+   "Superior parietal lobule.r",
+   "Superior semilunar lobule.l",
+   "Superior semilunar lobule.r",
+   "Superior temporal gyrus (Lateral part).l",
+   "Superior temporal gyrus (Lateral part).r",
+   "Superior temporal sulcus.l",
+   "Superior temporal sulcus.r",
+   "Supramarginal gyrus.l",
+   "Supramarginal gyrus.r",
+   "Temporal plane.l",
+   "Temporal plane.r",
+   "Temporal pole.l",
+   "Temporal pole.r",
+   "Tonsil of cerebellum.l",
+   "Tonsil of cerebellum.r",
+   "Transverse frontopolar gyrus and sulcus*.l",
+   "Transverse frontopolar gyrus and sulcus*.r",
+   "Transverse occipital sulcus.l",
+   "Transverse occipital sulcus.r",
+   "Transverse temporal gyri.l",
+   "Transverse temporal gyri.r",
+   "Triangular part of inferior frontal gyrus.l",
+   "Triangular part of inferior frontal gyrus.r",
+   "Tuber of vermis",
+   "Uvula of vermis",
+   "Wing of central lobule.l",
+   "Wing of central lobule.r"
+  ],
+  "label": "뇌",
+  "why": ""
+ },
+ "Brain/BBB": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "혈액뇌장벽은 뇌혈관 벽의 촘촘한 이음이라 크게 보는 해부 모델에는 없어요."
+ },
+ "Brain/Astro": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "성상세포는 세포라서 크게 보는 해부 모델에는 없어요."
+ },
+ "Mouth": {
+  "state": "part",
+  "real": [
+   "Tongue",
+   "Gingiva",
+   "Soft palate"
+  ],
+  "label": "혀·잇몸·물렁입천장",
+  "why": "실제 모델에는 ‘입’이라는 한 덩어리가 없어서 입안을 이루는 혀, 잇몸, 물렁입천장을 켜요."
+ },
+ "Lung": {
+  "state": "same",
+  "real": [
+   "Superior lobe of left lung",
+   "Inferior lobe of left lung",
+   "Superior lobe of right lung",
+   "Middle lobe of right lung",
+   "Inferior lobe of right lung"
+  ],
+  "label": "폐",
+  "why": ""
+ },
+ "RA": {
+  "state": "same",
+  "real": [
+   "Right atrium"
+  ],
+  "label": "우심방",
+  "why": ""
+ },
+ "RV": {
+  "state": "same",
+  "real": [
+   "Right ventricle"
+  ],
+  "label": "우심실",
+  "why": ""
+ },
+ "LA": {
+  "state": "same",
+  "real": [
+   "Left atrium"
+  ],
+  "label": "좌심방",
+  "why": ""
+ },
+ "LV": {
+  "state": "same",
+  "real": [
+   "Left ventricle"
+  ],
+  "label": "좌심실",
+  "why": ""
+ },
+ "PA": {
+  "state": "same",
+  "real": [
+   "Pulmonary trunk",
+   "Bifurcation of pulmonary trunk",
+   "Left pulmonary artery",
+   "Right pulmonary artery"
+  ],
+  "label": "폐동맥",
+  "why": ""
+ },
+ "PV": {
+  "state": "same",
+  "real": [
+   "Left superior pulmonary vein",
+   "Left inferior pulmonary vein",
+   "Right superior pulmonary vein",
+   "Right inferior pulmonary vein"
+  ],
+  "label": "폐정맥",
+  "why": ""
+ },
+ "Aorta": {
+  "state": "part",
+  "real": [
+   "Ascending aorta",
+   "Aortic arch",
+   "Thoracic aorta",
+   "Abdominal aorta",
+   "Left common carotid artery",
+   "Right common carotid artery",
+   "Internal carotid artery.l",
+   "Internal carotid artery.r",
+   "Common iliac artery.l",
+   "Common iliac artery.r",
+   "External iliac artery.l",
+   "External iliac artery.r",
+   "Femoral artery.l",
+   "Femoral artery.r"
+  ],
+  "label": "대동맥과 가지",
+  "why": "우리 블록은 지도의 길을 따라 뇌, 지방조직, 근육으로 가는 가지까지 한 덩어리로 그렸어요. 실제 모델에서는 대동맥과 목·골반·넓적다리 동맥이 켜지고, 지방조직으로 가는 가지는 없어요."
+ },
+ "SVC": {
+  "state": "same",
+  "real": [
+   "Superior vena cava"
+  ],
+  "label": "상대정맥",
+  "why": ""
+ },
+ "Subclavian": {
+  "state": "part",
+  "real": [
+   "Left subclavian vein",
+   "Left brachiocephalic vein"
+  ],
+  "label": "왼쪽 빗장밑정맥·팔머리정맥",
+  "why": "지도의 ‘목 아래 정맥’은 왼쪽 빗장밑정맥이에요. 상대정맥에 닿기까지 지나는 왼쪽 팔머리정맥도 함께 켜요."
+ },
+ "IVC": {
+  "state": "same",
+  "real": [
+   "Inferior vena cava (abdominal part)",
+   "Inferior vena cava (thoracic part)"
+  ],
+  "label": "하대정맥",
+  "why": ""
+ },
+ "Liver": {
+  "state": "same",
+  "real": [
+   "Liver"
+  ],
+  "label": "간",
+  "why": ""
+ },
+ "Stomach": {
+  "state": "same",
+  "real": [
+   "Stomach"
+  ],
+  "label": "위",
+  "why": ""
+ },
+ "Pancreas": {
+  "state": "same",
+  "real": [
+   "Pancreas"
+  ],
+  "label": "이자",
+  "why": ""
+ },
+ "SI": {
+  "state": "part",
+  "real": [
+   "Duodenum",
+   "Jejunum"
+  ],
+  "label": "샘창자·빈창자",
+  "why": "실제 모델에 소장의 끝부분인 돌창자(ileum)가 따로 없어서 샘창자와 빈창자만 켜져요."
+ },
+ "SI/Villi": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "융모는 1 mm 안팎의 작은 돌기라 실제 모델에 없어요."
+ },
+ "Portal": {
+  "state": "part",
+  "real": [
+   "Hepatic portal vein",
+   "Superior mesenteric vein"
+  ],
+  "label": "간문맥·위창자간막정맥",
+  "why": "우리 블록은 소장에서 간까지를 하나로 그렸어요. 실제로는 소장에서 올라오는 위창자간막정맥이 이자 뒤에서 간문맥으로 이어져요."
+ },
+ "Lymph": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "실제 모델에는 림프절만 있고 소장에서 나오는 림프관은 없어요."
+ },
+ "Thoracic": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "실제 모델에 가슴관이 없어요."
+ },
+ "Adipose": {
+  "state": "none",
+  "real": [],
+  "label": "",
+  "why": "실제 모델에 지방조직이 없어요. 지방은 피부 밑과 배 속 등 온몸에 퍼져 있어요."
+ },
+ "Muscle": {
+  "state": "part",
+  "real": [
+   "Rectus femoris muscle.l",
+   "Rectus femoris muscle.r",
+   "Vastus lateralis muscle.l",
+   "Vastus lateralis muscle.r",
+   "Vastus intermedius muscle.l",
+   "Vastus intermedius muscle.r",
+   "Vastus medialis muscle.l",
+   "Vastus medialis muscle.r"
+  ],
+  "label": "넙다리네갈래근",
+  "why": "근육은 온몸에 있어요. 큰 근육인 넙다리네갈래근을 대표로 켜요."
+ }
+}

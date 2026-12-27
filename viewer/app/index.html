@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 해부학 뷰어 · 뇌</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports": {"three": "../vendor/three/package/build/three.module.js", "three/addons/": "../vendor/three/package/examples/jsm/"}}
+</script>
+</head>
+<body data-page="brain">
+<header>
+  <a class="home" href="../../index.html">처음으로</a>
+  <h1 class="sr">뇌: 우리 모델과 실제 구조</h1>
+  <nav class="seg tabs" aria-label="화면 고르기"><a href="index.html" aria-current="page">뇌</a><a href="body.html">신체</a></nav>
+  <label class="search"><span class="sr">부위 찾기</span><input id="search" type="search" placeholder="부위 찾기 (예: 해마, CA1)" autocomplete="off"></label>
+  <div class="seg" role="group" aria-label="우리 모델의 배치">
+    <button id="mode-board" aria-pressed="false">배선도</button><button id="mode-anatomy" aria-pressed="true">실제 자리</button>
+  </div>
+  <div class="explode">
+    <button id="gather">모아보기</button>
+    <input id="explode" type="range" min="0" max="100" value="0" aria-label="펼친 정도">
+    <button id="spread">펼쳐보기</button>
+  </div>
+  <button id="reset" class="strong">전체 되돌리기</button>
+</header>
+<div class="bar">
+  <div class="seg" role="group" aria-label="보는 방향" id="views">
+    <button data-view="medial">안쪽</button><button data-view="lateral">바깥쪽</button><button data-view="front">앞</button><button data-view="back">뒤</button><button data-view="top">위</button><button data-view="bottom">아래</button>
+  </div>
+  <div class="seg" role="group" aria-label="확대와 축소"><button id="zoom-in" aria-label="확대">＋</button><button id="zoom-out" aria-label="축소">－</button></div>
+  <label><input type="checkbox" id="labels" checked> 이름</label>
+  <label><input type="checkbox" id="lines"> 연결선</label>
+  <span class="sep">실제 뇌</span>
+  <label><input type="checkbox" id="cortex" checked> 피질</label>
+  <label><input type="checkbox" id="fade" checked> 피질 비쳐 보기</label>
+  <label><input type="checkbox" id="white"> 백질</label>
+  <label><input type="checkbox" id="both"> 양쪽 반구</label>
+</div>
+<main>
+  <nav aria-label="부위 목록"><ul id="list"></ul></nav>
+  <section class="pane" id="ours"><h2>우리 모델 <small id="ours-mode"></small></h2><div class="labels"></div><p class="msg" hidden></p></section>
+  <section class="pane" id="real"><h2>실제 구조 <small>HRA · MASSP</small></h2><div class="labels"></div><p class="msg" hidden></p></section>
+</main>
+<footer>
+  <div id="info" aria-live="polite"></div>
+  <div class="acts"><button id="hide" disabled>숨기기</button><button id="solo" disabled>이것만 보기</button><button id="focus" disabled>가까이 보기</button></div>
+  <details class="credit"><summary>자료 출처</summary>
+    <p><a href="../../credits.html">출처와 사용 조건 전체 보기</a></p>
+    <p>실제 뇌와 척수: Human Reference Atlas 3D Reference Organs — Brain, Female v1.4 (DOI 10.48539/HBM674.NTLM.353), Spinal Cord, Female v1.1 (DOI 10.48539/HBM242.QQQB.777), CC BY 4.0. 좌우를 화면 기준에 맞춰 뒤집고, 이름과 위치가 맞지 않는 조각 여덟 쌍의 이름을 고쳤다. 뇌와 척수는 서로 다른 모델이라 숨뇌 아래에 틈이 보인다.</p>
+    <p>해마 세부·내낭·배쪽피개영역·후교련: Bazin, Forstmann, Alkemade, Miletic (2024), MASSP 2.0 Lifespan Probabilistic Atlas (DOI 10.21942/uva.27291579.v2), CC BY 4.0. 표면으로 바꾸고 뇌 모델의 좌표에 맞춰 옮겼다.</p>
+    <p>3D 도구: three.js 0.188.0, MIT. 우리 모델: atlas3d. 자리의 순서와 맞닿음만 맞춘 도식이며 크기와 거리는 실제와 다르다.</p>
+  </details>
+</footer>
+<div id="tip" hidden></div>
+<div id="loading">모델을 읽는 중이에요</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

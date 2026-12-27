@@ -1,0 +1,16 @@
+:root{color-scheme:dark;--bg:#1C1C1C;--panel:#252525;--line:#3A3A3A;--ink:#EDEDED;--sub:#ABABAB;--hi:#FFE066}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word}
+a{color:inherit;text-underline-offset:3px}a:hover{color:var(--hi)}:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+nav,main,footer{max-width:1080px;margin:0 auto;padding:0 20px}
+nav{display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+nav a{text-decoration:none;color:var(--sub);padding:4px 0}nav a:hover,nav a[aria-current]{color:var(--hi)}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.25;margin:48px 0 12px}h2{font-size:22px;margin:56px 0 12px}h3{font-size:18px;margin:12px 0 2px}
+p{margin:0 0 12px;max-width:68ch}.sub{color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 24px}
+.card{text-decoration:none;display:block}.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)}.card:hover img{border-color:var(--hi)}.card p{color:var(--sub);font-size:15px;margin:0}
+section.video{margin-top:56px}video{display:block;width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line)}
+.chapters{list-style:none;padding:0;margin:12px 0 0;columns:300px;column-gap:24px}.chapters li{break-inside:avoid}
+.chapters button{font:inherit;font-size:15px;color:inherit;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;display:flex;gap:12px}.chapters button:hover{color:var(--hi)}.chapters span{color:var(--sub);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);min-width:110px}th{color:var(--sub);font-weight:500}
+li{margin:4px 0}footer{margin-top:72px;padding-top:20px;padding-bottom:48px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}

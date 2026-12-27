@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 해부학 뷰어 · 신체</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports": {"three": "../vendor/three/package/build/three.module.js", "three/addons/": "../vendor/three/package/examples/jsm/"}}
+</script>
+</head>
+<body data-page="body">
+<header>
+  <a class="home" href="../../index.html">처음으로</a>
+  <h1 class="sr">신체: 우리 모델과 실제 구조</h1>
+  <nav class="seg tabs" aria-label="화면 고르기"><a href="index.html">뇌</a><a href="body.html" aria-current="page">신체</a></nav>
+  <label class="search"><span class="sr">부위 찾기</span><input id="search" type="search" placeholder="부위 찾기 (예: 간, 가슴관)" autocomplete="off"></label>
+  <div class="explode">
+    <button id="gather">모아보기</button>
+    <input id="explode" type="range" min="0" max="100" value="0" aria-label="펼친 정도">
+    <button id="spread">펼쳐보기</button>
+  </div>
+  <button id="reset" class="strong">전체 되돌리기</button>
+</header>
+<div class="bar">
+  <div class="seg" role="group" aria-label="보는 방향" id="views">
+    <button data-view="front">앞</button><button data-view="back">뒤</button><button data-view="left">몸의 왼쪽</button><button data-view="right">몸의 오른쪽</button><button data-view="top">위</button><button data-view="bottom">아래</button>
+  </div>
+  <div class="seg" role="group" aria-label="확대와 축소"><button id="zoom-in" aria-label="확대">＋</button><button id="zoom-out" aria-label="축소">－</button></div>
+  <label><input type="checkbox" id="labels" checked> 이름</label>
+  <label><input type="checkbox" id="lines"> 이동 경로</label>
+  <span class="sep">실제 신체</span>
+  <label><input type="checkbox" id="bones" checked> 뼈대 비쳐 보기</label>
+  <label><input type="checkbox" id="others"> 다른 장기</label>
+</div>
+<main>
+  <nav aria-label="부위 목록"><ul id="list"></ul></nav>
+  <section class="pane" id="ours"><h2>우리 모델 <small>3D 블록</small></h2><div class="labels"></div><p class="msg" hidden></p></section>
+  <section class="pane" id="real"><h2>실제 구조 <small>Z-Anatomy</small></h2><div class="labels"></div><p class="msg" hidden></p></section>
+</main>
+<footer>
+  <div id="info" aria-live="polite"></div>
+  <div class="acts"><button id="hide" disabled>숨기기</button><button id="solo" disabled>이것만 보기</button><button id="focus" disabled>가까이 보기</button></div>
+  <details class="credit"><summary>자료 출처</summary>
+    <p><a href="../../credits.html">출처와 사용 조건 전체 보기</a></p>
+    <p>실제 신체: Z-Anatomy (CC BY-SA 4.0). 바탕 자료는 BodyParts3D, © The Database Center for Life Science (CC BY-SA 2.1 Japan)이다. 필요한 부위만 골라 색을 바꾸고 크기를 맞췄다.</p>
+    <p>우리 블록: 1강 기초 노트 S08의 평면 지도를 3D로 옮겼다. 높이와 앞뒤 자리는 Z-Anatomy에서 잰 값을 보고 정했고, 림프관·가슴관·지방조직은 실제 모델에 없어 재지 못했다.</p>
+    <p>3D 도구: three.js 0.188.0, MIT.</p>
+  </details>
+</footer>
+<div id="tip" hidden></div>
+<div id="loading">모델을 읽는 중이에요</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
