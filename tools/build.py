@@ -1,5 +1,6 @@
 """Refresh the public site from the working folders: viewer/ and videos/. Only what is listed here is copied.
-Run: python3 tools/build.py   (needs ffmpeg). The pages in the top folder are edited by hand."""
+Run: python3 tools/build.py   (needs ffmpeg), or "python3 tools/build.py videos" for the videos only. The pages in the top folder are edited by hand."""
+import sys
 import json, re, shutil, struct, subprocess
 from pathlib import Path
 
@@ -115,6 +116,8 @@ def viewer():
                          ("<summary>자료 출처</summary>\n", '<summary>자료 출처</summary>\n    <p><a href="../../credits.html">출처와 사용 조건 전체 보기</a></p>\n')):
             assert s.count(old) == 1, (f, old)
             s = s.replace(old, new)
+        s, n = re.subn(r'<script type="module" src="chat\.js"></script>.*\n', "", s)  # the chat needs the server on this Mac
+        assert n == 1 and "chat" not in s, f
         p.write_text(s, encoding="utf-8")
     with open(OUT / "app/style.css", "a", encoding="utf-8") as h:
         h.write("\n.home,.credit a{color:var(--sub)}\n")
@@ -129,6 +132,11 @@ def viewer():
         copy(V / "tests" / f, SITE / "tests" / f)
 
 
+def loudness(path):
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, check=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
+
+
 def videos():
     out = SITE / "videos"
     out.mkdir(exist_ok=True)
@@ -137,7 +145,10 @@ def videos():
         mp4, dst = SRC / f"{src}.mp4", out / f"{name}.mp4"
         run = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
         if not dst.exists() or dst.stat().st_mtime < mp4.stat().st_mtime:
-            run("-i", str(mp4), "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", str(dst))
+            # some originals are about 8 dB quieter than the rest: raise only those copies to -16 LUFS, picture untouched
+            gain = -16 - loudness(mp4)
+            audio = ["-c:a", "aac", "-b:a", "192k", "-af", f"volume={gain:.1f}dB,alimiter=limit=0.8:level=false"] if gain > 2 else ["-c:a", "copy"]
+            run("-i", str(mp4), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", *audio, "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", str(dst))
         assert dst.stat().st_size < 100_000_000, "GitHub refuses files over 100 MB"
         run("-ss", str(at), "-i", str(mp4), "-frames:v", "1", "-vf", "scale=1280:-1", "-q:v", "4", str(out / f"{name}.jpg"))
         chapters = []
@@ -149,5 +160,6 @@ def videos():
     (out / "chapters.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-viewer()
+if sys.argv[1:] != ["videos"]:
+    viewer()
 videos()
