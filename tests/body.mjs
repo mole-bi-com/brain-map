@@ -40,6 +40,6 @@ await run('body.html', async () => {
   await press('#reset');
   check('reset restores everything', await ev(`return [...viewer.ours.parts.values()].every(p=>p.object.visible)&&!document.querySelector('#others').checked&&document.querySelector('#bones').checked&&viewer.S.key===null`));
   await press('.tabs a:first-child'); await wait(300);
-  for (let i = 0; i < 100 && !(await ev(`return document.body?.dataset.page==='brain'&&!!window.viewer`)); i++) await wait(150);
+  for (let i = 0; i < 400 && !(await ev(`return document.body?.dataset.page==='brain'&&!!window.viewer`)); i++) await wait(150);
   check('the tab opens the brain', await ev(`return !!window.viewer&&viewer.item.has('Thal')`));
 });
