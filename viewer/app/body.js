@@ -81,6 +81,7 @@ export async function open() {
   return {
     model, pairs, notes, pretty,
     start: [0.32, 0.12, 0.94],
+    width: 0.55,
     fit: 1.02, // a standing body is as tall as its bounding sphere
     kindColor: { bone: '#D9D4C7', other: '#8F9AA3' },
     block,

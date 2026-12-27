@@ -6,12 +6,13 @@ const STATE = { same: '같음', part: '일부만 같음', none: '실제 모델�
 const VIEWS = { medial: [1, 0, 0], lateral: [-1, 0, 0], left: [1, 0, 0], right: [-1, 0, 0], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0.001], bottom: [0, -1, 0.001] };
 const on = (id) => $(`#${id}`)?.checked ?? false; // a page may leave out a checkbox
 
-const S = { mode: 'anatomy', key: null, realOnly: null, hidden: new Set(), solo: null, explode: 0 };
+const S = { mode: 'anatomy', key: null, realOnly: null, hidden: new Set(), solo: null, explode: 0, also: { ours: [], real: [] }, routes: null }; // also: parts lit beside the chosen one; routes: only these lines
 const ours = new Pane($('#ours'));
 const real = new Pane($('#real'));
 const { open } = await import(document.body.dataset.page === 'body' ? './body.js' : './brain.js');
 const scene = await open();
 const { model, pairs, notes, pretty } = scene;
+for (const p of [ours, real]) { p.width = scene.width ?? 1; p.resize(); }
 const START = new THREE.Vector3(...scene.start).normalize();
 const EXTRA = scene.extra ?? new Set();
 const LIST_SKIP = scene.listSkip ?? new Set();
@@ -42,7 +43,8 @@ function buildOurs() {
     ours.add({ id: b.id, label: [n.ko, n.abbr].filter(Boolean).join(' '), object: scene.block(b, S.mode), labelled: true, weight: b.layer === 'L0' ? 2 : 1 });
   }
   ours.lines.clear();
-  for (const o of scene.lines(S.mode)) ours.lines.add(o);
+  const routes = S.mode === 'board' ? model.routes : model.paths ?? model.routes;
+  scene.lines(S.mode).forEach((o, i) => { o.userData.route = routes[i].id ?? routes[i].name; ours.lines.add(o); });
   ours.frame(model.blocks.filter((b) => !EXTRA.has(b.id) && !scene.offFrame?.has(b.id)).map((b) => b.id), scene.fit);
 }
 buildOurs();
@@ -51,6 +53,11 @@ real.frame([...real.parts.values()].filter(scene.framed).map((p) => p.id), scene
 
 const realIds = (key) => (pairs[key]?.real ?? []).flatMap((b) => [b, `${b}_R`, ...(on('both') ? [`${b}_L`] : [])]).filter((id) => real.parts.has(id));
 const blockOf = (key) => key.split('/')[0];
+
+function litIds() {
+  const keys = [S.key, ...S.also.ours].filter(Boolean);
+  return { ours: keys, real: [...new Set([...keys.flatMap(realIds), S.realOnly, ...S.also.real])].filter(Boolean) };
+}
 
 function apply() {
   const soloReal = S.solo && new Set(realIds(S.solo));
@@ -64,10 +71,12 @@ function apply() {
     Object.assign(p, scene.look(p, on, soloReal !== null, owner, S.explode));
     p.shown &&= !p.hidden;
   }
-  ours.paint(S.key ? [S.key] : S.realOnly ? [''] : []);
-  real.paint(S.key ? realIds(S.key).length ? realIds(S.key) : [''] : S.realOnly ? [S.realOnly] : []);
+  const lit = litIds(), any = S.key || S.realOnly; // [''] lights nothing but still dims the rest
+  ours.paint(lit.ours.length || !any ? lit.ours : ['']);
+  real.paint(lit.real.length || !any ? lit.real : ['']);
   ours.showLabels = real.showLabels = on('labels');
-  ours.lines.visible = on('lines') && S.explode === 0 && !S.solo;
+  ours.lines.visible = (on('lines') || S.routes !== null) && S.explode === 0 && !S.solo;
+  for (const o of ours.lines.children) o.visible = S.routes === null || S.routes.includes(o.userData.route);
   if ($('#mode-board')) {
     $('#ours-mode').textContent = S.mode === 'board' ? '배선도 배치' : '실제 자리 배치';
     $('#mode-board').ariaPressed = S.mode === 'board';
@@ -120,6 +129,8 @@ function info() {
 function select(key, realOnly = null) {
   S.key = key;
   S.realOnly = realOnly;
+  S.also = { ours: [], real: [] };
+  S.routes = null;
   if (key && S.solo && S.solo !== key) S.solo = null;
   if (key) S.hidden.delete(blockOf(key));
   apply();
@@ -139,17 +150,64 @@ function homeAll() { ours.home.copy(ours.origin); real.home.copy(real.origin); }
 function overview(dir = START) { homeAll(); setPose({ dir: dir.clone(), zoom: 1, pan: new THREE.Vector3() }); }
 
 function focus() {
-  const a = ours.centerOf([S.key]);
-  const b = real.centerOf(realIds(S.key));
+  const lit = litIds();
   const { dir } = ours.pose;
-  const none = new THREE.Vector3();
-  const near = (pane, c) => {
-    pane.home.copy(c ? c.center : pane.origin);
-    const zoom = c ? Math.min(1, Math.max(0.16, (c.radius * 5.5) / pane.base)) : 1;
-    pane.setPose({ dir, zoom, pan: none });
-  };
-  near(ours, a);
-  near(real, b);
+  near(ours, ours.centerOf(lit.ours), dir);
+  near(real, real.centerOf(lit.real), dir);
+}
+function near(pane, c, dir, room = 5.5, least = 0.16) {
+  pane.home.copy(c ? c.center : pane.origin);
+  pane.setPose({ dir, zoom: c ? Math.min(1, Math.max(least, (c.radius * room) / pane.base)) : 1, pan: new THREE.Vector3() });
+}
+
+// Moves both cameras to where `place` puts them, turning around the body instead of through it. A drag stops it.
+let flight = 0;
+for (const p of [ours, real]) p.controls.addEventListener('start', () => { flight++; });
+function fly(place) {
+  const from = [ours, real].map((p) => [p, p.camera.position.clone(), p.controls.target.clone()]);
+  place();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const legs = from.map(([p, eye, target]) => {
+    const start = { dir: eye.clone().sub(target).normalize(), zoom: eye.distanceTo(target) / p.base, pan: target.clone().sub(p.home).divideScalar(p.base) };
+    const a = new THREE.Spherical().setFromVector3(start.dir), end = p.pose, b = new THREE.Spherical().setFromVector3(end.dir);
+    const turn = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta));
+    return (k) => p.setPose({ dir: new THREE.Vector3().setFromSphericalCoords(1, a.phi + (b.phi - a.phi) * k, a.theta + turn * k), zoom: start.zoom * (end.zoom / start.zoom) ** k, pan: start.pan.clone().lerp(end.pan, k) });
+  });
+  const t0 = performance.now(), run = ++flight;
+  (function step(now) {
+    if (run !== flight) return;
+    const k = Math.min(1, Math.max(0, (now - t0) / 700));
+    for (const go of legs) go(k * k * (3 - 2 * k));
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+// Lights several parts and lines at once and turns to them. A part is one of our keys, or 'real:<base>' for one only the real model has.
+const find = (part) => {
+  if (item.has(part)) return { key: part };
+  const base = part.startsWith('real:') ? part.slice(5) : '';
+  const id = [base, `${base}_R`].find((i) => real.parts.has(i));
+  return id ? { id } : null;
+};
+function show({ parts = [], view, zoom = 'near', routes = [] }) {
+  const found = parts.map(find).filter(Boolean);
+  const [first] = found;
+  if (S.explode) { anim++; setExplode(0); }
+  if (routes.length) setMode('anatomy');
+  S.solo = null;
+  S.hidden.clear();
+  select(first?.key ?? null, first?.id ?? null);
+  S.also = { ours: found.slice(1).flatMap((f) => f.key ?? []), real: found.slice(1).flatMap((f) => f.id ?? []) };
+  S.routes = routes.length ? routes : null;
+  apply();
+  fly(() => {
+    const dir = view in VIEWS ? new THREE.Vector3(...VIEWS[view]).normalize() : ours.pose.dir;
+    if (zoom === 'near' && found.length) {
+      const lit = litIds(); // wider than the button's close-up, so the neighbours stay in view
+      near(ours, ours.centerOf(lit.ours), dir, 7, 0.32);
+      near(real, real.centerOf(lit.real), dir, 7, 0.32);
+    } else overview(dir);
+  });
 }
 
 // Spreading parts also steps the camera back so they stay in view; gathering undoes it exactly.
@@ -243,12 +301,13 @@ $('#zoom-out').onclick = () => zoomBy(1.25);
 for (const b of $('#views').children) b.onclick = () => { const d = new THREE.Vector3(...VIEWS[b.dataset.view]).normalize(); for (const p of [ours, real]) p.setPose({ ...p.pose, dir: d }); };
 const boxes = document.querySelectorAll('.bar input');
 for (const b of boxes) b.onchange = apply;
-$('#hide').onclick = () => { S.hidden.add(blockOf(S.key)); S.key = null; S.solo = null; apply(); };
+$('#hide').onclick = () => { const k = blockOf(S.key); S.solo = null; select(null); S.hidden.add(k); apply(); };
 $('#solo').onclick = () => { S.solo = S.solo ? null : S.key; apply(); };
 $('#focus').onclick = focus;
 $('#reset').onclick = () => {
   anim++;
-  Object.assign(S, { key: null, realOnly: null, solo: null });
+  flight++;
+  Object.assign(S, { key: null, realOnly: null, solo: null, also: { ours: [], real: [] }, routes: null });
   S.hidden.clear();
   for (const b of boxes) b.checked = b.defaultChecked;
   $('#search').value = '';
@@ -261,5 +320,6 @@ $('#reset').onclick = () => {
 list();
 overview();
 $('#loading').remove();
-window.viewer = { S, ours, real, item, pairs, select, realIds, owner };
+window.viewer = { S, ours, real, item, pairs, select, realIds, owner, show, find, listSkip: LIST_SKIP, routes: () => ours.lines.children.map((o) => o.userData.route) };
+dispatchEvent(new Event('viewer-ready'));
 (function loop() { ours.render(); real.render(); requestAnimationFrame(loop); })();

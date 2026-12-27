@@ -31,6 +31,7 @@ export class Pane {
     this.home = new THREE.Vector3();
     this.origin = new THREE.Vector3();
     this.base = 10;
+    this.width = 1; // how wide the model is for its height
     this.t = 0;
     this.on = new Set();
     this.showLabels = true;
@@ -67,6 +68,8 @@ export class Pane {
     if (!w || !h) return;
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
+    // A pane narrower than the model needs shows more height, so the sides are not cut off.
+    this.camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(1, this.width / this.camera.aspect)));
     this.camera.updateProjectionMatrix();
     this.dirty = true;
   }
