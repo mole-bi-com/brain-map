@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CellGemma 구조 · 공부 노트</title>
+<meta name="description" content="세포를 문장으로 바꿔 읽는 모델">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 생명과학 AI</p>
+<h1>CellGemma 구조</h1>
+<p class="sub">세포를 문장으로 바꿔 읽는 모델</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">1장. 한 문장 요약</a></li><li class="l2"><a href="#s3">그림으로 보기: 왜 잔차인가</a></li><li class="l2"><a href="#s4">2장. 세포를 문장으로 바꾸는 법 (cell sentence)</a></li><li class="l2"><a href="#s9">3장. 유전자 전용 토큰 — 왜 어휘를 늘렸나</a></li><li class="l2"><a href="#s12">4장. 핵심 설계 — 잔차(residual)만 예측한다</a></li><li class="l2"><a href="#s16">그림으로 보기: 몸체, 프롬프트, 2단계 추론</a></li><li class="l2"><a href="#s17">5장. 모델 본체</a></li><li class="l2"><a href="#s19">6장. 프롬프트 — 실제로 무엇을 넣는가</a></li><li class="l2"><a href="#s24">7장. 2단계 추론 — 목록을 숫자로 되돌리기</a></li><li class="l2"><a href="#s28">그림으로 보기: 무엇을 빼고 무엇을 넣었나</a></li><li class="l2"><a href="#s29">8장. 학습</a></li><li class="l2"><a href="#s34">그림으로 보기: 48.9 %를 읽는 법</a></li><li class="l2"><a href="#s35">9장. 평가 — 48.9%가 정확히 무슨 뜻인가</a></li><li class="l2"><a href="#s42">10장. 선행 모델 C2S-Scale과의 비교 — 무엇이 뒤집혔나</a></li><li class="l2"><a href="#s43">11장. Penn 실험 검증 — 무엇이 실제로 확인됐나</a></li><li class="l2"><a href="#s47">그림으로 보기: 거름망에서 살해 실험까지</a></li><li class="l2"><a href="#s53">12장. 보고서가 적은 한계</a></li><li class="l2"><a href="#s57">13장. 이 모델에서 가져갈 설계 교훈</a></li><li class="l2"><a href="#s58">14장. 용어 대조표</a></li><li class="l2"><a href="#s59">15장. 확인문제</a></li><li class="l2"><a href="#s60">부록 A. 확인하지 못한 것</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>이 노트는 AlphaGenome 노트(39장) 11장의 심화편이다. 11장은 "AlphaGenome은 서열을 읽고, CellGemma는 세포 반응을 읽는다"까지만 다룬다. 여기서는 그 모델이 <strong>실제로 어떤 입력을 받아 어떤 출력을 내는지</strong>, 그 숫자가 <strong>왜 그 값인지</strong>를 원문에서 확인한 범위까지 파고든다.</p>
+</blockquote>
+<p><strong>확인한 원문</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>약칭</th>
+<th>문서</th>
+<th>주소</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>보고서</td>
+<td>Predicting Transcriptional Responses to Diverse Perturbations with CellGemma (2026-12-01)</td>
+<td><code>storage.googleapis.com/deepmind-media/gemma/cellgemma-report.pdf</code></td>
+</tr>
+<tr>
+<td>모델 카드</td>
+<td>Hugging Face <code>google/cellgemma-e4b</code></td>
+<td><code>huggingface.co/google/cellgemma-e4b</code></td>
+</tr>
+<tr>
+<td>블로그</td>
+<td>Google, "CellGemma: Predicting cell responses to help accelerate cancer research" (2026-12-01, 저자 Shekoofeh Azizi·Joelle Barral)</td>
+<td><code>blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/</code></td>
+</tr>
+<tr>
+<td>선행 모델</td>
+<td>C2S-Scale 27B (Yale van Dijk Lab + Google), bioRxiv 2025.04.14.648850</td>
+<td><code>huggingface.co/vandijklab/C2S-Scale-Gemma-2-27B</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>아래 모든 숫자는 위 네 문서 중 하나에서 확인한 값이다. 확인하지 못한 것은 본문에 "미확인"으로 적었다.</p>
+<hr />
+<h2 id="s1">1장. 한 문장 요약</h2>
+<p>CellGemma는 <strong>"세포 하나의 유전자 발현 순위표"를 문장처럼 읽고, 약이나 유전자 조작을 가했을 때 그 순위표가 어떻게 흔들릴지를 유전자 이름의 목록으로 써내는 언어모델</strong>이다.</p>
+<p>핵심은 세 가지 결정이다. 이 세 결정이 이 모델의 거의 모든 성질을 만든다.</p>
+<ol type="1">
+<li><strong>세포를 문장으로 바꾼다</strong> (cell sentence) — 발현량이 높은 유전자부터 이름을 나열한다.</li>
+<li><strong>전체가 아니라 차이만 예측한다</strong> (residual) — 평균적인 반응은 계산으로 미리 주고, 모델은 평균에서 벗어난 몫만 맞힌다.</li>
+<li><strong>유전자마다 전용 토큰을 준다</strong> — <code>CD274</code>를 네 조각으로 쪼개지 않고 한 덩어리로 읽는다.</li>
+</ol>
+<h3 id="s2">1.1 하나의 가중치가 맡는 네 가지 개입</h3>
+<p>블로그가 밝힌 적용 범위다. 섭동 종류마다 따로 모델을 두지 않고 <strong>가중치 한 벌이 네 종류를 전부 맡는다</strong>.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>개입 종류</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>저분자 약물</td>
+<td>화합물 투여 (SMILES + 농도)</td>
+</tr>
+<tr>
+<td>사이토카인</td>
+<td>면역 신호 단백질 (IFN-γ 등)</td>
+</tr>
+<tr>
+<td>CRISPR 유전자 섭동</td>
+<td>녹다운·녹아웃·활성화</td>
+</tr>
+<tr>
+<td>실제 임상 치료</td>
+<td>환자 종양 데이터셋에서 온 치료 이력</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기에 <strong>조합 유전자 섭동</strong>도 다룬다. 유전자 두 개를 동시에 건드렸을 때 둘이 어떻게 상호작용하는지, 즉 암이 치료를 피해 쓰는 우회 경로를 탐색하는 용도다. 9.1절의 일반화 체제에 "조합 유전자"가 따로 들어 있는 이유가 이것이다.</p>
+<hr />
+<h2 id="s3">그림으로 보기: 왜 잔차인가</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/cellgemma/vid39c_01_sentence-204.webp" width="1280" height="720" alt="세포 문장" loading="lazy"></th>
+<th><img src="../img/notes/cellgemma/vid39c_03_residual-205.webp" width="1280" height="720" alt="잔차" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>상위 1,000개 · 16K · 어휘 282,025</td>
+<td>반응 = 평균 + 잔차</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>표에서 먼저 봐야 할 줄 <img src="../img/notes/cellgemma/vid39c_02_baseline-206.webp" width="1280" height="720" alt="기준선 표" loading="lazy"> <strong>볼 것은</strong> 맨 윗줄이다. 모델 없이 집단 평균만 쓴 0.327이 그때까지 최고 모델 0.308보다 높다(1.062배). 그리고 맨 아랫줄, 6배 큰 27B를 같은 데이터로 재학습해도 0.137로 기준선 0.285에 못 미친다. <strong>규모가 아니라 문제를 어떻게 자르느냐</strong>가 갈랐다는 뜻이고, 이것이 잔차 설계의 직접 근거다.</p>
+</blockquote>
+<h2 id="s4">2장. 세포를 문장으로 바꾸는 법 (cell sentence)</h2>
+<h3 id="s5">2.1 왜 문장인가</h3>
+<p>단일세포 RNA 시퀀싱 결과는 원래 "유전자 2만 개 × 세포 수만 개" 크기의 숫자 행렬이다. 언어모델은 행렬을 먹지 못한다. 토큰 수열만 먹는다.</p>
+<p>Cell2Sentence(C2S)가 제안한 변환은 단순하다. <strong>발현량이 0보다 큰 유전자를 발현량 내림차순으로 정렬해 이름만 적는다.</strong></p>
+<pre><code>Source: MT-ND4 MT-ND5 MYO1E MT-ATP6 MT-CO1 PABPC1 EPS8 PDE4D RPS6 PPP3CA ...</code></pre>
+<p>(보고서에 실린 실제 프롬프트 예시)</p>
+<h3 id="s6">2.2 이 변환이 공짜로 주는 것</h3>
+<p>순위만 남기고 절대값을 버리는 것은 손실이다. 그런데 그 손실이 유용하다. 보고서는 이 표현이 <strong>"절대 시퀀싱 깊이에 불변(invariant to absolute sequencing depth)"</strong> 하다고 적는다.</p>
+<p>같은 세포를 두 번 시퀀싱해도 읽은 총 리드 수는 다르다. 리드가 두 배면 모든 발현값이 대략 두 배가 된다. 절대값으로 학습하면 모델이 "이 실험실의 장비 설정"을 외우게 된다. <strong>순위는 두 배가 되어도 그대로다.</strong> 실험 조건이 아니라 세포 상태를 배우게 되는 셈이다.</p>
+<p>이 노트에서 반복되는 패턴이다 — AlphaGenome이 1 Mb·128 bp 같은 숫자를 생물학에서 가져온 것처럼, CellGemma도 표현 방식을 데이터의 성질에 맞춰 골랐다.</p>
+<h3 id="s7">2.3 유전자 1,000개</h3>
+<p>입력에 쓰는 유전자 수는 상위 <strong>1,000개</strong>다(<code>K_source = 1,000</code>).</p>
+<p>전체 2만 개를 다 넣지 않는 이유는 길이다. 1,000개를 넣으면 토큰도 대략 1,000개다. 여기에 평균 예측 목록 1,000개, 설명문, 출력까지 더하면 컨텍스트 16K를 거의 다 쓴다. 2만 개를 넣으면 들어가지 않는다.</p>
+<p>그리고 발현이 높은 1,000개 바깥은 대부분 거의 꺼진 유전자라, 순위 자체가 노이즈에 가깝다.</p>
+<h3 id="s8">2.4 입력 전처리 (모델 카드)</h3>
+<p>학습 데이터와 같은 방식으로 맞춰야 한다. 순서가 정해져 있다.</p>
+<ol type="1">
+<li>원시 카운트를 <strong>pseudobulk</strong>으로 묶는다</li>
+<li><strong>단백질 코딩 유전자</strong>만 남긴다</li>
+<li><strong>library-size 정규화</strong></li>
+<li><strong><code>log1p</code></strong> 적용</li>
+<li>유전자 이름은 <strong>대문자 HGNC 심볼</strong></li>
+</ol>
+<hr />
+<h2 id="s9">3장. 유전자 전용 토큰 — 왜 어휘를 늘렸나</h2>
+<h3 id="s10">3.1 숫자</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemma 4 기본 어휘</td>
+<td>262,144 토큰</td>
+<td>보고서</td>
+</tr>
+<tr>
+<td>추가한 유전자 토큰</td>
+<td>19,881개 (인간 단백질 코딩, HGNC 심볼)</td>
+<td>보고서</td>
+</tr>
+<tr>
+<td>합계</td>
+<td>약 282,025 ≈ 282K</td>
+<td>모델 카드 "282K"</td>
+</tr>
+</tbody>
+</table></div>
+<p>추가한 토큰의 임베딩은 <strong>무작위 초기화</strong>다. 사전학습 1단계에서 이 임베딩과 출력 투영층을 백본과 함께 학습한다.</p>
+<h3 id="s11">3.2 전용 토큰이 없으면 무슨 일이 일어나나</h3>
+<p>보고서가 든 예시가 명확하다. 일반 Gemma 토크나이저는 <code>CD274</code>를 이렇게 쪼갠다.</p>
+<pre><code>CD / 2 / 7 / 4</code></pre>
+<p>유전자 하나가 토큰 4개다. 유전자 1,000개를 나열하면 토큰은 2,000~5,000개로 불어난다. 보고서는 전용 토큰이 <strong>2~5배의 압축</strong>을 준다고 적는다.</p>
+<p>압축만 문제가 아니다. <code>CD274</code>를 <code>CD</code> + 숫자로 읽는 모델에게 <code>CD274</code>와 <code>CD276</code>은 거의 같은 문자열이다. 실제로는 전혀 다른 유전자다. 토큰을 쪼개면 모델이 <strong>"이름이 비슷하면 기능도 비슷하다"는 틀린 선험을 공짜로 얻는다.</strong> 전용 토큰은 그 연결을 끊는다 — 각 유전자가 독립된 기호가 되고, 관계는 데이터에서만 배운다.</p>
+<p>어휘에 없는 유전자(비코딩 등)는 기본 Gemma 4 토크나이저로 떨어진다.</p>
+<hr />
+<h2 id="s12">4장. 핵심 설계 — 잔차(residual)만 예측한다</h2>
+<p>여기가 CellGemma가 선행 모델과 갈라지는 지점이고, 성능 차이의 대부분을 설명한다.</p>
+<h3 id="s13">4.1 문제: 반응의 대부분은 뻔하다</h3>
+<p>세포에 약을 넣으면 일어나는 변화에는 두 층이 있다.</p>
+<ul>
+<li><strong>공통 반응</strong> — 어떤 약을 넣어도 비슷하게 나타나는 것. 스트레스 반응, 리보솜 유전자 하향, 세포주기 정지 같은 것.</li>
+<li><strong>약 고유 반응</strong> — 그 약이기 때문에 생기는 것.</li>
+</ul>
+<p>선행 모델 C2S-Scale은 <strong>처리 후 세포 문장 전체(상위 1,000개)</strong> 를 생성하도록 학습했다. 그러면 모델 용량의 대부분이 "어차피 평균적으로 일어나는 일"을 쓰는 데 간다. 정작 알고 싶은 약 고유 반응은 소수점 뒤에 묻힌다.</p>
+<h3 id="s14">4.2 해결: 평균을 미리 빼고 준다</h3>
+<p>CellGemma는 평균 이동(mean shift)을 <strong>계산으로</strong> 구해 프롬프트에 넣어 주고, 모델에게는 거기서 벗어난 몫만 맡긴다.</p>
+<p>모델 카드의 문장:</p>
+<blockquote>
+<p>"Rather than predicting the full response, CellGemma predicts the residual from a mean-shift baseline. The mean shift captures responses shared across perturbations, so CellGemma only needs to predict the perturbation-specific responses that are not shared."</p>
+</blockquote>
+<p>수식으로는(보고서):</p>
+<pre><code>x_base = max(0, x_ctrl + Δ̄)          ← 평균 이동 기준선
+δ_res  = y_pert − x_base             ← 모델이 맞혀야 하는 잔차
+최종 예측 = 평균 이동 기준선 + CellGemma 잔차</code></pre>
+<ul>
+<li><code>x_ctrl</code> : 처리 안 한 대조 세포의 발현</li>
+<li><code>Δ̄</code> : 데이터에서 경험적으로 구한 집단 평균 이동</li>
+<li><code>max(0, ·)</code> : 발현이 음수가 될 수 없으므로 자른다</li>
+</ul>
+<p><code>Δ̄</code>는 상황에 따라 바뀐다 — 섭동별 / 세포주별 / 전역 / (조합 섭동이면) 덧셈. 어느 것을 주는지는 평가 시 무엇을 가렸는지(holdout 방식)에 달렸다.</p>
+<h3 id="s15">4.3 이 설계가 숫자로 얼마나 버는가</h3>
+<p>보고서가 측정한 값이다. 평균 이동 기준선 <strong>하나만으로도</strong> 성능이 꽤 나온다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>Normalized Recovery</th>
+<th>Benchmark Score (Pearson Δ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CellGemma</td>
+<td><strong>0.489</strong></td>
+<td><strong>0.426</strong></td>
+</tr>
+<tr>
+<td>평균 이동 기준선 (모델 없음)</td>
+<td>0.327</td>
+<td>0.285</td>
+</tr>
+<tr>
+<td>TxPert (기존 최고 범용 모델)</td>
+<td>0.308</td>
+<td>0.250</td>
+</tr>
+<tr>
+<td>C2S-Scale 27B (같은 데이터로 재학습)</td>
+<td>0.162</td>
+<td>0.137</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법이 중요하다. <strong>평균 이동 기준선 0.327이 기존 최고 모델 0.308보다 높다.</strong> 모델을 하나도 쓰지 않고 집단 평균만 가져다 쓴 값이, 발표된 범용 모델보다 좋다는 뜻이다.</p>
+<p>이것이 CellGemma가 잔차 설계를 택한 직접적인 근거다. "평균은 계산이 더 잘한다. 모델은 평균이 못하는 일만 하라."</p>
+<p>같은 표의 마지막 줄도 함께 봐야 한다. C2S-Scale 27B는 CellGemma보다 <strong>6배 크고</strong>, 같은 데이터로 재학습했는데도 0.137이다. 평균 이동 기준선(0.285)에도 못 미친다. 규모가 아니라 문제를 어떻게 자르는지가 결정적이었다.</p>
+<hr />
+<h2 id="s16">그림으로 보기: 몸체, 프롬프트, 2단계 추론</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/cellgemma/vid39d_01_body-207.webp" width="1280" height="720" alt="몸체" loading="lazy"></th>
+<th><img src="../img/notes/cellgemma/vid39d_02_prompt-208.webp" width="1280" height="720" alt="프롬프트" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>42층 = 지역 35 + 전역 7 · 윈도 512</td>
+<td>순서가 정해진 다섯 조각</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>목록을 숫자로 되돌리는 2단계 <img src="../img/notes/cellgemma/vid39d_03_decode-209.webp" width="1280" height="720" alt="2단계 추론" loading="lazy"> <strong>볼 것은</strong> 마지막 빨간 줄이다. 디코더는 assay가 다르면 전이되지 않아, 새 측정 방식에는 다시 학습해야 한다. 모델 본체는 Apache 2.0으로 공개돼 있어도 <strong>이 부분은 각자 데이터가 필요하다</strong>.</p>
+</blockquote>
+<h2 id="s17">5장. 모델 본체</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>바탕</td>
+<td>Gemma 4 E4B, <strong>instruction-tuned 체크포인트</strong>에서 파인튜닝</td>
+</tr>
+<tr>
+<td>유효 파라미터</td>
+<td>4.5B</td>
+</tr>
+<tr>
+<td>전체 파라미터</td>
+<td>8B (per-layer embedding 포함)</td>
+</tr>
+<tr>
+<td>층 수</td>
+<td>42</td>
+</tr>
+<tr>
+<td>어텐션</td>
+<td>지역 sliding window : 전역 = <strong>5 : 1</strong></td>
+</tr>
+<tr>
+<td>슬라이딩 윈도</td>
+<td>512 토큰</td>
+</tr>
+<tr>
+<td>컨텍스트</td>
+<td>16K</td>
+</tr>
+<tr>
+<td>어휘</td>
+<td>282K</td>
+</tr>
+<tr>
+<td>라이선스</td>
+<td><strong>Apache 2.0</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>"4.5B / 8B"가 둘 다 적히는 이유는 Gemma의 per-layer embedding 구조 때문이다. 파라미터 총량은 8B이지만 토큰 하나를 처리할 때 실제로 곱셈에 참여하는 양은 4.5B 수준이다. 블로그는 이를 <strong>"작년 27B 모델의 6분의 1 크기"</strong> 라고 표현한다.</p>
+<p><strong>5:1 어텐션 비율</strong>은 세포 문장과 궁합이 좋다. 유전자 순위표는 근처 순위끼리 상관이 높고(지역), 동시에 전체 맥락도 필요하다(전역). 지역 어텐션이 다수면 긴 입력을 싸게 처리한다.</p>
+<p><strong>하드웨어</strong>: 블로그는 "단일 최신 워크스테이션 GPU에서 실행 가능"이라고 적는다. 구체적인 VRAM 요구치는 모델 카드와 보고서 어디에도 없다 — 미확인. BF16 8B면 가중치만 약 16 GB이지만 이것은 추정이고 명시된 요구사항이 아니다.</p>
+<h3 id="s18">5.1 받아 쓰는 경로</h3>
+<p>블로그가 안내하는 네 가지 입구다. 설치 없이 브라우저에서 바로 만져 볼 수 있는 경로가 둘 있다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>용도</th>
+<th>경로</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>브라우저에서 체험</td>
+<td>Hugging Face Space <code>huggingface.co/spaces/google/cellgemma</code></td>
+</tr>
+<tr>
+<td>노트북으로 추론</td>
+<td>Google Colab (<code>gemma.ai/models/cellgemma/inference/</code>)</td>
+</tr>
+<tr>
+<td>앱 형태로 체험</td>
+<td>Google AI Studio (<code>aistudio.google.com/apps/bundled/cellgemma-studio</code>)</td>
+</tr>
+<tr>
+<td>가중치 다운로드</td>
+<td><code>huggingface.co/google/cellgemma-e4b</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>이와 별도로 블로그는 <strong>소수의 연구팀과 협업할 의사</strong>를 밝히며 사용 사례 제출 폼(<code>forms.gle/6LCpRxyXA31hSYmy5</code>)을 함께 안내한다. Apache 2.0으로 공개된 가중치와는 별개의 창구다.</p>
+<hr />
+<h2 id="s19">6장. 프롬프트 — 실제로 무엇을 넣는가</h2>
+<h3 id="s20">6.1 고정 템플릿</h3>
+<p>모델 카드가 분명히 경고한다. CellGemma는 <strong>고정된 프롬프트 템플릿으로 학습됐고, 템플릿을 바꾸면 성능이 떨어진다.</strong> 시스템 프롬프트, <code>&lt;|think|&gt;</code> 토큰, 자유 질문은 넣지 않는다. 대화형 모델이 아니다.</p>
+<p>Gemma 4 턴 형식으로 감싼다.</p>
+<pre><code>&lt;bos&gt;&lt;|turn&gt;user
+{prompt}&lt;turn|&gt;
+&lt;|turn&gt;model</code></pre>
+<h3 id="s21">6.2 순서가 정해진 다섯 조각</h3>
+<pre><code>① 서문(preamble, 글자 그대로)
+② 섭동 설명
+③ Source:                  ← 대조 세포 상위 1,000 유전자
+④ Mean Global prediction:  ← 평균 이동 기준선 상위 1,000 유전자
+⑤ Target:                  ← 여기서부터 모델이 생성</code></pre>
+<p>서문 원문:</p>
+<blockquote>
+<p>"Examine how the single-cell sample, captured in 'Source:', responds transcriptionally to the perturbation under the stated experimental conditions. You are given the dataset-wide average prediction in 'Mean Global prediction:' and you need to predict the residual from that mean to the true final expression."</p>
+</blockquote>
+<p>마지막 문장이 4장의 설계를 그대로 말로 적어 둔 것이다 — "평균에서 진짜 최종 발현까지의 잔차를 예측하라".</p>
+<h3 id="s22">6.3 섭동 설명은 종류마다 형식이 다르다</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>형식</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>저분자 화합물</td>
+<td><code>Drug name:</code> / <code>Drug SMILES:</code> / <code>Concentration:</code> (단위 명시, 예 <code>0.5 uM</code>)</td>
+</tr>
+<tr>
+<td>유전자 조작</td>
+<td><code>Gene knockdown:</code> + 그 유전자의 <strong>지식그래프 문장</strong> (<code>kg_sentences.json</code>)</td>
+</tr>
+<tr>
+<td>사이토카인</td>
+<td>유전자 이름 + 지식그래프 문장 (IFN-γ는 <code>IFNG</code>로)</td>
+</tr>
+<tr>
+<td>임상 처치</td>
+<td>평문 이름</td>
+</tr>
+<tr>
+<td>조합 섭동</td>
+<td>각각을 단독일 때와 같은 형식으로 연달아</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>지식그래프 문장</strong>이 중요한 장치다. 유전자 심볼만 주면 모델은 그 토큰이 학습 중 어떤 맥락에서 나왔는지에만 의존한다. 대신 STRING 데이터베이스의 단백질 상호작용 정보를 문장으로 풀어 넣는다 — 상위 20개 파트너까지, 500 단어 예산 안에서.</p>
+<p>이것이 <strong>처음 보는 유전자에도 답을 내게 하는 통로</strong>다. 그 유전자 자체는 몰라도, "이 유전자는 MYC, TP53과 상호작용한다"는 문장은 읽을 수 있다. 자연어 바탕 모델을 쓴 이유가 여기서 드러난다.</p>
+<p>효과도 측정됐다. 보고서 ablation에서 STRING 지식그래프 텍스트를 빼면 유전자·사이토카인 설정의 Pearson Δ가 <strong>0.444 → 0.429</strong>로 떨어진다.</p>
+<h3 id="s23">6.4 출력 형식</h3>
+<p>모델은 유전자 목록을 쓴다. 부호가 붙는다.</p>
+<pre><code>+GENE  상향 조절
+-GENE  하향 조절</code></pre>
+<p>순서는 <strong>잔차 크기 절대값 내림차순</strong>이고, 상향과 하향이 번갈아 나온다.</p>
+<p>샘플링 설정(평가와 동일): <code>do_sample=True</code>, <code>temperature=0.7</code>, <code>max_new_tokens=8192</code>.</p>
+<hr />
+<h2 id="s24">7장. 2단계 추론 — 목록을 숫자로 되돌리기</h2>
+<p>모델 출력은 순위가 붙은 유전자 목록이다. 그런데 실제 분석에는 연속값(발현량, log fold change)이 필요하다. 그래서 <strong>ExpressionDecoder</strong>라는 작은 MLP가 뒤에 붙는다.</p>
+<pre><code>세포 문장 + 섭동 설명
+        ↓  CellGemma (4.5B, 자기회귀 생성)
++GENE -GENE 순위 목록
+        ↓  ExpressionDecoder (데이터셋별 MLP)
+연속 발현값 / log fold change</code></pre>
+<h3 id="s25">7.1 디코더 구조</h3>
+<ul>
+<li>은닉층 <strong>3개, 각 32 유닛</strong> — 아주 작다</li>
+<li>출력에 <strong>음수가 안 되게 지수 경계</strong></li>
+<li><strong>데이터셋마다 하나씩</strong> 따로 학습</li>
+</ul>
+<p>입력 특징은(모델 카드 예시 코드에서 읽을 수 있다): 상향/하향 여부, 목록 내 순위, 상향 개수, 하향 개수, 그리고 어떤 잔차 과제인지 나타내는 one-hot. 여기에 기준선 발현값을 함께 넣는다.</p>
+<p>즉 디코더가 배우는 것은 <strong>"이 데이터셋에서, 1위로 올라간 유전자는 대략 얼마나 올라가는가"</strong> 라는 규칙이다. 생물학은 CellGemma가 담당하고, 단위 환산은 디코더가 담당한다.</p>
+<h3 id="s26">7.2 비대칭 손실 — 과대예측에 벌점</h3>
+<p>디코더 손실은 그냥 MSE가 아니다. <strong>비대칭 MSE</strong>로, 과대예측 쪽에 <strong>α = 50</strong>의 벌점을 준다.</p>
+<p>왜 비대칭인가. 발현 변화를 과대예측하면 가짜 후보 약물을 만들어 낸다 — 스크리닝에서 가장 비싼 실수다. 과소예측은 기회를 놓치는 것으로 끝난다. 두 실수의 값이 다르니 손실도 비대칭이어야 한다.</p>
+<p>효과: ablation에서 32개 설정 중 <strong>25개</strong>가 개선되고, Normalized Recovery가 <strong>0.467 → 0.489</strong>로 올랐다.</p>
+<p>(참고 — 모든 숫자가 그렇듯, 49%라는 최종 수치의 2.2 포인트가 이 손실 하나에서 나왔다는 뜻이다.)</p>
+<h3 id="s27">7.3 디코더는 전이되지 않는다</h3>
+<p>모델 카드의 경고다. 정규화 방식이나 시퀀싱 기술이 다른 assay 사이에서는 디코더가 전이되지 않는다(예: bulk L1000 ↔︎ 단일세포). 새 assay에는 소량의 맞춤 데이터로 디코더를 <strong>다시 학습해야</strong> 한다.</p>
+<p>배포된 디코더: <code>tahoe</code>, <code>l1000</code>, <code>emeraldbay</code>, <code>sciplex</code>, <code>nadig/replogle</code>, <code>vcc</code>, <code>norman</code>, <code>parse</code>, <code>dong</code>, <code>tisch</code>.</p>
+<hr />
+<h2 id="s28">그림으로 보기: 무엇을 빼고 무엇을 넣었나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/cellgemma/vid39f_01_train-210.webp" width="1280" height="720" alt="두 단계" loading="lazy"></th>
+<th><img src="../img/notes/cellgemma/vid39f_03_flip-211.webp" width="1280" height="720" alt="뒤집힌 것" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPT 445M → SFT 118M, 텍스트 10 %</td>
+<td>C2S-Scale과 나란히</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>데이터를 20배 더 넣으면 얼마나 버나 <img src="../img/notes/cellgemma/vid39f_02_ablation-212.webp" width="1280" height="720" alt="ablation" loading="lazy"> <strong>볼 것은</strong> 아래 두 줄이다. 섭동 데이터 20배를 더 넣고 번 것이 +0.036(7.9 %)이고, 같은 잔차 입력을 받은 <strong>단순 MLP가 0.352</strong>를 낸다. 언어모델이 실제로 보탠 몫은 <strong>0.074(17.4 %)</strong>뿐이고 나머지는 잔차 설계가 벌어 둔 것이다 — 4.3절의 "평균이 못하는 일만 하라"가 숫자로 확인되는 자리다.</p>
+</blockquote>
+<h2 id="s29">8장. 학습</h2>
+<h3 id="s30">8.1 2단계</h3>
+<pre><code>1단계 CPT (계속 사전학습)  →  2단계 SFT (지도 파인튜닝)
+445M 세포 문장                118M 프로필
+유전자 토큰 임베딩 + 백본      15,905 섭동 × 235 세포주
+생물학 과제 10종               20 조직 계통</code></pre>
+<p>보고서 초록: 전체 <strong>5억 6,400만 개 이상의 단일세포 프로필, 5,000억 토큰</strong>.</p>
+<p><strong>강화학습 단계는 없다.</strong> 보고서와 모델 카드 어디에도 CellGemma의 RL 언급이 없다(보고서의 유일한 RL 언급은 다른 모델 rbio-1에 관한 것이다). 선행 모델 C2S-Scale은 RL을 썼다는 점에서 이 부분이 뒤집혔다 — 10장에서 다시 본다.</p>
+<h3 id="s31">8.2 사전학습 데이터 구성</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>출처</th>
+<th>비중</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CZ CELLxGENE + Human Cell Atlas</td>
+<td>45%</td>
+<td>717개 데이터셋, 인간</td>
+</tr>
+<tr>
+<td>scBaseCount</td>
+<td>45%</td>
+<td><strong>24종</strong></td>
+</tr>
+<tr>
+<td>WikiCrow 유전자 요약문</td>
+<td>10%</td>
+<td>자연어 텍스트</td>
+</tr>
+</tbody>
+</table></div>
+<p>텍스트 10%가 섞여 있는 것이 눈여겨볼 지점이다. 유전자 토큰과 유전자 설명문을 같은 모델 안에서 보게 하려는 장치다. 6.3절의 지식그래프 문장이 작동하는 이유가 여기에 있다.</p>
+<p>유전자 어휘와 섭동 파인튜닝은 <strong>인간만</strong> 쓴다. 다른 종은 사전학습에만 들어간다.</p>
+<h3 id="s32">8.3 섭동 데이터셋 (모두 공개)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>범주</th>
+<th>데이터셋</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>저분자</td>
+<td>Tahoe-100M, SciPlex 3 (A549/K562/MCF7), EmeraldBay, LINCS L1000 (bulk)</td>
+</tr>
+<tr>
+<td>유전자</td>
+<td>Norman 조합 CRISPRa (K562), Nadig &amp; Replogle CRISPRi (HepG2/Jurkat/K562/RPE1), Virtual Cell Challenge 2025 (인간 배아줄기세포)</td>
+</tr>
+<tr>
+<td>사이토카인·임상</td>
+<td>Parse 10M PBMC, Dong PBMC, TISCH2 종양 코호트 (20개 중 11개 학습, 9개 홀드아웃)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s33">8.4 SFT 설정</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스텝</td>
+<td>13,000</td>
+</tr>
+<tr>
+<td>가중</td>
+<td>유전자 데이터셋·Dong <strong>10배 업샘플</strong>, TISCH2 <strong>2배 다운샘플</strong></td>
+</tr>
+<tr>
+<td>학습 범위</td>
+<td>전체 파라미터</td>
+</tr>
+<tr>
+<td>패킹</td>
+<td>16,384 토큰</td>
+</tr>
+<tr>
+<td>옵티마이저</td>
+<td>LaProp</td>
+</tr>
+<tr>
+<td>학습률</td>
+<td>5e-4 → 5e-5 감쇠</td>
+</tr>
+<tr>
+<td>배치</td>
+<td>256</td>
+</tr>
+<tr>
+<td>정밀도</td>
+<td>bf16 활성값</td>
+</tr>
+<tr>
+<td>하드웨어</td>
+<td>Google TPU v5p, <strong>512칩</strong></td>
+</tr>
+<tr>
+<td>총 연산</td>
+<td>약 1.3e21 FLOPs</td>
+</tr>
+</tbody>
+</table></div>
+<p>손실은 <strong>자기회귀 다음 토큰 예측</strong>(목표 토큰에 대한 음의 로그 가능도 최소화)이고, 프롬프트 토큰은 마스킹한다. 즉 모델 본체는 평범한 언어모델 학습이다. 생물학은 입력 표현과 잔차 설계에 들어가 있다.</p>
+<hr />
+<h2 id="s34">그림으로 보기: 48.9 %를 읽는 법</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/cellgemma/vid39e_01_scale-213.webp" width="1280" height="720" alt="0과 1" loading="lazy"></th>
+<th><img src="../img/notes/cellgemma/vid39e_02_spread-214.webp" width="1280" height="720" alt="설정별 폭" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 = 대조군, 1 = 복제 실험 일치도</td>
+<td>0.76 ~ 0.15, 5.1배</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>저자들이 스스로 적은 한계 <img src="../img/notes/cellgemma/vid39e_04_limits-215.webp" width="1280" height="720" alt="한계" loading="lazy"> <strong>볼 것은</strong> 한계를 같이 적는 태도다. 임상 금지·실험 검증 필수·디코더 전이 불가·템플릿 고정·대화 모드 없음에 더해, 데이터 쏠림과 <strong>Alphabet 자금 지원</strong>까지 명시한다.</p>
+</blockquote>
+<h2 id="s35">9장. 평가 — 48.9%가 정확히 무슨 뜻인가</h2>
+<p>AlphaGenome 노트 11장에서 "신호 복원율 48.9%"로 적어 둔 값의 정체다. <strong>정답률이 아니다.</strong></p>
+<h3 id="s36">9.1 측정 구조</h3>
+<ul>
+<li>데이터셋 <strong>10개</strong>, 일반화 체제 <strong>7가지</strong>, 홀드아웃 설정 <strong>32개</strong></li>
+<li>주 지표 <strong>Pearson Δ</strong> — 예측한 섭동 효과 벡터와 실제 효과 벡터의 상관(전체 유전자에 대해)</li>
+</ul>
+<p>7가지 일반화 체제: 처음 보는 <strong>세포주</strong> / <strong>기증자</strong> / <strong>작용기전(MoA)</strong> / <strong>섭동</strong> / <strong>섭동+세포 조합</strong> / <strong>조합 유전자</strong> / <strong>교차 연구 코호트</strong>.</p>
+<h3 id="s37">9.2 Normalized Recovery의 0과 1</h3>
+<p>각 설정의 점수를 두 기준점 사이로 재조정한다.</p>
+<pre><code>0 = 처리 안 한 대조군 기준선 (아무것도 안 했을 때)
+1 = 복제 실험 일치도 (split-half replicate agreement)</code></pre>
+<p>위쪽 기준점이 핵심이다. <strong>같은 실험을 두 번 해서 나온 두 결과의 일치도</strong>다. 실험 자체에 노이즈가 있으니 어떤 모델도 이보다 잘할 수 없다. 이것이 "achievable signal(달성 가능한 신호)"이다.</p>
+<p>따라서 <strong>48.9%는 "실험 재현성이 허용하는 상한의 48.9%를 달성했다"는 뜻</strong>이다. 유전자 48.9%를 맞혔다는 뜻이 아니다.</p>
+<p>보고서 문장:</p>
+<blockquote>
+<p>"On Pearson Δ, CellGemma recovers 48.9% of achievable signal averaged across all 32 settings, compared to 32.7% for the mean-shift baseline. The strongest published generalist model, TxPert, recovers 30.8%."</p>
+</blockquote>
+<p>블로그는 같은 결과를 두 문장으로 요약한다. 숫자를 읽을 때 이 표현의 정확한 범위를 알아 두는 편이 좋다.</p>
+<ul>
+<li><strong>"단순 통계 평균보다 참 생물학 신호를 거의 50% 더 잡아낸다."</strong> → 48.9 대 32.7의 비(약 1.50배)를 말한다. "48.9%p 더"가 아니다.</li>
+<li><strong>"이 연구에서 32개 벤치마크 평가 전부에서 집단 평균을 넘긴 유일한 모델."</strong> → 평균 성적이 높다는 말이 아니라, <strong>단 한 설정도 평균 기준선에 지지 않았다</strong>는 말이다. 4.3절에서 본 "기존 모델은 평균에도 못 미친다"는 문제를 정면으로 겨눈 주장이다.</li>
+</ul>
+<p>두 번째가 더 강한 주장이다. 평균만 높고 어떤 설정에서는 기준선보다 못하다면 실무에서 믿고 쓸 수 없기 때문이다.</p>
+<h3 id="s38">9.3 설정별 Pearson Δ (모델 카드)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>CellGemma</th>
+<th>평균 이동</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tahoe, 처음 보는 섭동+세포</td>
+<td>0.76</td>
+<td>0.56</td>
+</tr>
+<tr>
+<td>Tahoe, 처음 보는 섭동</td>
+<td>0.56</td>
+<td>0.26</td>
+</tr>
+<tr>
+<td>Norman, 두 유전자 모두 학습됨</td>
+<td>0.74</td>
+<td>0.53</td>
+</tr>
+<tr>
+<td>TISCH, 교차 연구</td>
+<td>0.28</td>
+<td>0.05</td>
+</tr>
+<tr>
+<td>VCC, 처음 보는 섭동</td>
+<td>0.16</td>
+<td>0.11</td>
+</tr>
+<tr>
+<td>L1000, 처음 보는 세포주</td>
+<td>0.15</td>
+<td>0.13</td>
+</tr>
+</tbody>
+</table></div>
+<p>성적이 <strong>설정마다 크게 다르다.</strong> 잘 아는 데이터셋(Tahoe 0.76)과 처음 보는 체제(L1000 세포주 0.15)의 차이가 5배다. 평균 48.9%를 "어디서나 절반쯤 맞는다"로 읽으면 안 된다.</p>
+<p>보고서가 주장하는 것은 <strong>커버리지</strong>다 — "32개 설정을 모두 커버하고, 모든 설정에서 평균 이동 기준선을 넘는 유일한 방법". 각 설정에서 최고라는 주장이 아니다.</p>
+<h3 id="s39">9.4 못하는 것</h3>
+<p>CellGemma는 19개 지표 중 <strong>13개에서 1위</strong>다. 크기·방향·분포 관련 지표는 전부 1위.</p>
+<p><strong>게놈 전체 순위 지표(significance recall, PR-AUC, ROC-AUC)에서는 약하다.</strong> 이유가 구조적이다 — 출력이 <strong>잘린 순위 목록</strong>이기 때문이다. 목록에 나오지 않은 유전자는 순위를 매길 수 없다. 2만 개 전체에 점수를 매기는 평가에서는 이 설계가 불리하다.</p>
+<h3 id="s40">9.5 데이터 규모와 성능</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>학습 데이터</th>
+<th>Normalized Recovery</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5%</td>
+<td>0.453</td>
+</tr>
+<tr>
+<td>100%</td>
+<td>0.489</td>
+</tr>
+<tr>
+<td>MLP (같은 잔차 입력)</td>
+<td>0.352 (Pearson Δ 기준, CellGemma 0.426)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>5%만으로 0.453</strong>에 도달한다. 남은 95%가 사는 것은 0.036이다. 데이터를 20배 더 넣어서 약 8% 개선이라는 뜻이고, 포화에 가깝다는 신호다.</p>
+<p>또한 보고서는 <strong>"무작위로 세포를 빼는 것보다 섭동 전체나 세포주 전체를 빼는 것이 훨씬 더 아프다"</strong> 고 적는다. 필요한 것은 세포 수가 아니라 <strong>섭동 종류와 세포주의 다양성</strong>이다.</p>
+<p>같은 잔차 입력을 받은 단순 MLP가 0.352를 낸다는 점도 함께 봐야 한다. CellGemma 0.426과의 차이 0.074가 언어모델이 실제로 기여한 몫이다. 나머지는 잔차 설계가 벌어 둔 것이다.</p>
+<h3 id="s41">9.6 추론 비용</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>생성 토큰당 FLOPs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CellGemma</td>
+<td>9.34e9</td>
+</tr>
+<tr>
+<td>C2S-Scale 27B</td>
+<td>5.45e10</td>
+</tr>
+</tbody>
+</table></div>
+<p>약 6배 차이다(정확히는 <strong>5.8배</strong>, 우리 계산: 5.45e10 ÷ 9.34e9). 가상 스크리닝은 100만 건 단위로 돌리므로, 이 배수가 "할 수 있는 실험 규모"를 직접 결정한다.</p>
+<hr />
+<h2 id="s42">10장. 선행 모델 C2S-Scale과의 비교 — 무엇이 뒤집혔나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>C2S-Scale 27B (2025-10)</th>
+<th>CellGemma (2026-12)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>바탕</td>
+<td>Gemma 2 27B</td>
+<td>Gemma 4 E4B (4.5B/8B)</td>
+</tr>
+<tr>
+<td>유전자 토큰</td>
+<td>없음 (일반 토크나이저)</td>
+<td>19,881개 전용 토큰</td>
+</tr>
+<tr>
+<td>출력</td>
+<td>처리 후 세포 문장 <strong>전체</strong></td>
+<td>평균 대비 <strong>잔차</strong> 목록</td>
+</tr>
+<tr>
+<td>강화학습</td>
+<td>있음 (GRPO, 경로 수준 보상)</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr>
+<td>대화 기능</td>
+<td>있음</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr>
+<td>라이선스</td>
+<td>가중치 CC-BY-4.0 / 코드 Apache-2.0</td>
+<td>Apache 2.0</td>
+</tr>
+<tr>
+<td>소속</td>
+<td>Yale van Dijk Lab + Google</td>
+<td>Google DeepMind</td>
+</tr>
+<tr>
+<td>Benchmark Score</td>
+<td>0.137</td>
+<td>0.426</td>
+</tr>
+</tbody>
+</table></div>
+<p>C2S-Scale의 실험 검증도 성공적이었다. 4,000개 이상 약물의 이중 맥락 가상 스크리닝으로 CK2 억제제 <strong>실미타서팁(silmitasertib, CX-4945)</strong> 을 지목했고, 신경내분비 세포에서 저용량 인터페론과 함께 쓰면 항원 제시가 <strong>약 50% 증가</strong>했다. 실미타서팁 단독으로는 효과가 없었다.</p>
+<p><strong>뒤집힌 것 세 가지.</strong></p>
+<ol type="1">
+<li><strong>크기</strong> — 27B → 4.5B. 6분의 1로 줄었는데 성능은 3배.</li>
+<li><strong>기능</strong> — 대화와 RL을 <strong>버렸다</strong>. 범용 능력을 깎고 한 과제에 맞췄다.</li>
+<li><strong>문제 정의</strong> — 전체 생성에서 잔차 예측으로. 이것이 성능 차이의 대부분이다(4.3절, 9.5절).</li>
+</ol>
+<p>세 번째가 본질이다. 1·2는 3을 선택한 결과다. 잔차만 맞히면 되므로 모델이 작아도 되고, 대화를 버려도 되고, RL로 정교하게 맞출 필요도 줄었다.</p>
+<hr />
+<h2 id="s43">11장. Penn 실험 검증 — 무엇이 실제로 확인됐나</h2>
+<p>AlphaGenome 노트 11장에서 "CAR-T 저항성 갑상선암 세포주, 표적 GPNMB, 후보 약물 NVP-BHG712"로 적어 둔 부분의 전모다.</p>
+<h3 id="s44">11.1 누가 했나</h3>
+<ul>
+<li><strong>가상 스크리닝</strong>: Google 팀</li>
+<li><strong>실험(wet lab)</strong>: University of Pennsylvania — Baker, June, Arany 연구실</li>
+</ul>
+<p><strong>미시간 대학은 저자 한 명(James M. George)의 소속으로만 등장한다.</strong> 각주는 "Work conducted in collaboration with the Baker Lab at the University of Pennsylvania". 별도의 미시간 실험은 보고서에 없다.</p>
+<h3 id="s45">11.2 문제 설정</h3>
+<p>GPNMB는 종양 표면 항원이고, 이를 노리는 <strong>GPNMB CAR-T</strong> 세포가 있다. 블로그는 이 표적을 설명할 때 <em>Cell</em> 논문(<code>cell.com/cell/fulltext/S0092-8674(26)00651-3</code>)을 걸어 두는데, 여러 암종을 GPNMB로 동시에 노리려는 흐름이 이미 있었다는 선행 근거다. CellGemma가 표적을 새로 발굴한 것이 아니라, <strong>이미 관심을 받던 표적의 발현을 올릴 약을 찾았다</strong>는 점이 중요하다. 문제는 <strong>GPNMB가 적게 발현되는 종양은 CAR-T가 못 잡는다</strong>는 것이다.</p>
+<p>그래서 질문을 바꿨다. "GPNMB를 노리는 더 좋은 CAR-T를 만들자"가 아니라, <strong>"종양 표면의 GPNMB를 억지로 올려 줄 약이 있는가"</strong>.</p>
+<p>이것이 CellGemma에 맞는 질문 형태다 — "약을 넣으면 발현이 어떻게 변하는가"가 정확히 이 모델의 출력이다.</p>
+<h3 id="s46">11.3 가상 스크리닝 규모</h3>
+<ul>
+<li>유전자 녹다운 <strong>19,880개</strong> (게놈 전체)</li>
+<li>화합물 <strong>15,000개</strong></li>
+<li>각각 <strong>10회 반복</strong> → 합계 <strong>348,800회</strong> 예측(우리 계산: (19,880 + 15,000) × 10)</li>
+<li>합계 <strong>100만 건 이상</strong>의 예측 섭동 프로필</li>
+</ul>
+<h2 id="s47">그림으로 보기: 거름망에서 살해 실험까지</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/cellgemma/vid39g_01_funnel-216.webp" width="1280" height="720" alt="거름망" loading="lazy"></th>
+<th><img src="../img/notes/cellgemma/vid39g_02_stage1-217.webp" width="1280" height="720" alt="1단계" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>348,800회 → 네 단 → 상위 10 중 5개</td>
+<td>5개 중 <strong>3개</strong>가 올랐다</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>표면이 올랐다고 더 죽는 건 아니다 <img src="../img/notes/cellgemma/vid39g_03_stage2-218.webp" width="1280" height="720" alt="2단계" loading="lazy"> <strong>볼 것은</strong> 맨 아랫줄 TPC-1이다. 표면 GPNMB는 올랐는데 <strong>추가 이득은 제한적</strong>이었다. 모델이 맞히는 것은 <strong>발현</strong>이고 우리가 원하는 것은 <strong>살해</strong>인데, 그 사이에 모델이 보지 않는 단계가 있다. 세 세포주 중 둘에서만 살해가 늘었다.</p>
+</blockquote>
+<h3 id="s48">11.4 걸러낸 방법</h3>
+<ol type="1">
+<li>예측 GPNMB <strong>log fold change &gt; 0</strong></li>
+<li>반복 간 <strong>일관성</strong></li>
+<li><strong>DepMap</strong>으로 세포독성 화합물·필수 유전자 제거</li>
+<li>화합물을 <strong>표적–약물 일치도</strong>로 순위 — "이 약의 표적 유전자를 녹다운했을 때의 예측"과 "이 약을 넣었을 때의 예측"이 서로 맞는가</li>
+</ol>
+<p>4번이 영리한 장치다. 두 가상 스크리닝(유전자, 화합물)을 서로의 검산으로 쓴다. 같은 결론에 두 경로로 도달한 후보만 남긴다.</p>
+<p>다만 보고서 자신이 한계를 적는다 — 두 스크리닝이 <strong>같은 모델</strong>을 쓰므로, 공유된 모델 가정이 양쪽에 <strong>같은 방향의 오류</strong>를 낼 수 있다. 독립 검산이 아니다.</p>
+<h3 id="s49">11.5 테스트한 세포주</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>세포주</th>
+<th>GPNMB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B-CPAP</td>
+<td>낮음</td>
+</tr>
+<tr>
+<td>IHH-4</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>TPC-1</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>FTC-133</td>
+<td>양성 (참조용)</td>
+</tr>
+</tbody>
+</table></div>
+<p>모두 갑상선 암종(thyroid carcinoma) 세포주다.</p>
+<h3 id="s50">11.6 상위 10개 중 5개를 실험</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>화합물</th>
+<th>표적</th>
+<th>일치도 순위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NVP-BHG712</td>
+<td>EPHA2</td>
+<td>1위</td>
+</tr>
+<tr>
+<td>테사글리타자르</td>
+<td>PPARA</td>
+<td>2위</td>
+</tr>
+<tr>
+<td>TGX-221</td>
+<td>PIK3CB</td>
+<td>3위</td>
+</tr>
+<tr>
+<td>마리마스타트</td>
+<td>MMP2</td>
+<td>7위</td>
+</tr>
+<tr>
+<td>DMH-1</td>
+<td>BMPR1B</td>
+<td>8위</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s51">11.7 결과</h3>
+<p><strong>1단계 — 표면 GPNMB 측정</strong> (48시간 처리 후 비투과화 유세포분석)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>화합물</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NVP-BHG712</td>
+<td><strong>3개 세포주 전부</strong>에서 농도 의존적 증가 (0.31~5 μM)</td>
+</tr>
+<tr>
+<td>마리마스타트</td>
+<td>B-CPAP에서만</td>
+</tr>
+<tr>
+<td>DMH-1</td>
+<td>B-CPAP에서만</td>
+</tr>
+<tr>
+<td>테사글리타자르</td>
+<td>효과 없음</td>
+</tr>
+<tr>
+<td>TGX-221</td>
+<td>효과 없음</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>5개 중 3개가 작동했다.</strong> 2개는 실패다. 이 비율을 그대로 보는 것이 중요하다.</p>
+<p><strong>2단계 — CAR-T 살해 실험</strong> (48시간 전처리 → 약물 제거 → 기증자 2명의 GPNMB CAR-T와 공배양, 72시간 실시간 이미징, 비형질도입 T세포 대조군 포함)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>세포주</th>
+<th>NVP-BHG712 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B-CPAP</td>
+<td>살해 <strong>현저히 증가</strong></td>
+</tr>
+<tr>
+<td>IHH-4</td>
+<td><strong>반응하지 않던 세포가 반응하게 됨</strong></td>
+</tr>
+<tr>
+<td>TPC-1</td>
+<td>표면 GPNMB는 올랐는데 <strong>추가 이득은 제한적</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>TPC-1 결과가 정직한 음성 결과다. <strong>표면 항원을 올리는 것이 곧 살해 증가는 아니다.</strong> 예측 대상(발현)과 최종 목표(살해) 사이에 모델이 보지 않는 단계가 있다.</p>
+<h3 id="s52">11.8 확인되지 않은 것</h3>
+<p>보고서가 직접 적는 한계다.</p>
+<ul>
+<li>NVP-BHG712의 <strong>EPHA2 기여는 아직 미확립</strong> ("remains to be established")</li>
+<li>나머지 화합물의 기전은 <strong>가설 수준</strong></li>
+<li>실험은 <strong>확립된 종양 세포주에서만</strong> — 정상 조직 데이터, 생체 내(in vivo) 데이터 없음</li>
+<li>종양 대 정상 조직 <strong>선택성</strong>과 <strong>투여 용량 창</strong>은 열린 질문</li>
+</ul>
+<hr />
+<h2 id="s53">12장. 보고서가 적은 한계</h2>
+<h3 id="s54">12.1 구조적 한계</h3>
+<ul>
+<li><strong>집단 선험 의존</strong> — "The population priors used by CellGemma depend on training coverage, and predictions for unseen perturbations and contexts may rely on less informative priors." 잔차 설계의 대가다. 평균 이동이 좋을 때 잘하고, 평균 이동이 부실한 영역(처음 보는 섭동/맥락)에서는 기댈 곳이 약해진다.</li>
+<li><strong>잘린 표현</strong> — "The truncated residual representation also limits continuous ranking across genes outside the generated sequence." 9.4절의 순위 지표 약점과 같은 원인.</li>
+<li><strong>데이터 편중</strong> — "Training data are concentrated in cancer cell lines and immune cells, leaving broader tissue and disease generalization insufficiently characterized."</li>
+</ul>
+<h3 id="s55">12.2 사용상 한계 (모델 카드)</h3>
+<ul>
+<li><strong>임상 사용 금지</strong></li>
+<li><strong>실험 검증 필수</strong> ("Experimental Validation Required")</li>
+<li>디코더는 assay 간 전이되지 않음 — 재학습 필요</li>
+<li>프롬프트 템플릿 고정 — 바꾸면 성능 저하</li>
+<li>대화·사고(thinking) 모드 없음</li>
+</ul>
+<h3 id="s56">12.3 이해관계</h3>
+<p>보고서에 명시 — 연구는 <strong>Alphabet의 일부 자금 지원</strong>을 받았고, 여러 저자가 Alphabet 소속이다.</p>
+<hr />
+<h2 id="s57">13장. 이 모델에서 가져갈 설계 교훈</h2>
+<p><strong>1. 계산으로 되는 일을 모델에게 시키지 않는다.</strong> 평균 이동은 통계로 구하면 되는 값이다. 그것까지 생성하게 하면 모델 용량이 뻔한 일에 쓰인다. 평균 이동 기준선 혼자서 기존 최고 모델을 이겼다(0.327 vs 0.308)는 사실이 이 교훈의 증거다.</p>
+<p><strong>2. 표현을 데이터의 불변성에 맞춘다.</strong> 순위 표현은 시퀀싱 깊이에 불변이다. 절대값으로 학습하면 장비 설정을 외운다.</p>
+<p><strong>3. 토큰 경계는 선험을 심는다.</strong> <code>CD274</code>를 <code>CD/2/7/4</code>로 쪼개면 "이름이 비슷하면 기능도 비슷하다"는 틀린 가정을 공짜로 얻는다. 전용 토큰은 그 연결을 끊는 선택이다.</p>
+<p><strong>4. 손실의 비대칭은 결과의 비대칭에서 온다.</strong> 가짜 후보 약물(과대예측)이 놓친 기회(과소예측)보다 비싸다. α = 50이 그 값 차이를 코드로 옮긴 것이다.</p>
+<p><strong>5. 평균 점수는 분산을 숨긴다.</strong> Pearson Δ 평균 0.426 안에는 0.76(Tahoe)과 0.15(L1000 세포주)가 함께 들어 있다. 두 숫자가 5배 차이인데 하나의 수치로 보고된다.</p>
+<p><strong>6. 상한을 어디에 두는지가 숫자의 의미를 정한다.</strong> Normalized Recovery의 1은 "완벽"이 아니라 "같은 실험을 두 번 했을 때의 일치도"다. 상한을 재현성으로 잡은 것 자체가 정직한 선택이다. 상한을 1.0(완벽)으로 잡으면 같은 성능이 훨씬 낮은 숫자로 보인다.</p>
+<p><strong>7. 규모가 답이 아닐 수 있다.</strong> 27B → 4.5B로 줄이면서 성능이 3배 올랐다. 데이터도 5%에서 이미 0.453이었다. 올라간 것은 규모가 아니라 문제의 재정의다.</p>
+<hr />
+<h2 id="s58">14장. 용어 대조표</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세포 문장</td>
+<td>cell sentence</td>
+<td>细胞句子</td>
+</tr>
+<tr>
+<td>섭동</td>
+<td>perturbation</td>
+<td>扰动</td>
+</tr>
+<tr>
+<td>유전자 발현</td>
+<td>gene expression</td>
+<td>基因表达</td>
+</tr>
+<tr>
+<td>가상 스크리닝</td>
+<td>virtual screening</td>
+<td>虚拟筛选</td>
+</tr>
+<tr>
+<td>잔차</td>
+<td>residual</td>
+<td>残差</td>
+</tr>
+<tr>
+<td>평균 이동</td>
+<td>mean shift</td>
+<td>均值偏移</td>
+</tr>
+<tr>
+<td>기준선</td>
+<td>baseline</td>
+<td>基线</td>
+</tr>
+<tr>
+<td>차등 발현 유전자</td>
+<td>differentially expressed gene (DEG)</td>
+<td>差异表达基因</td>
+</tr>
+<tr>
+<td>녹다운</td>
+<td>knockdown</td>
+<td>敲低</td>
+</tr>
+<tr>
+<td>작용기전</td>
+<td>mechanism of action (MoA)</td>
+<td>作用机制</td>
+</tr>
+<tr>
+<td>신호 복원율</td>
+<td>normalized recovery</td>
+<td>归一化恢复率</td>
+</tr>
+<tr>
+<td>복제 실험 일치도</td>
+<td>replicate agreement</td>
+<td>重复实验一致性</td>
+</tr>
+<tr>
+<td>홀드아웃</td>
+<td>holdout</td>
+<td>留出</td>
+</tr>
+<tr>
+<td>제거 실험</td>
+<td>ablation</td>
+<td>消融实验</td>
+</tr>
+<tr>
+<td>자기회귀</td>
+<td>autoregressive</td>
+<td>自回归</td>
+</tr>
+<tr>
+<td>어휘</td>
+<td>vocabulary</td>
+<td>词表</td>
+</tr>
+<tr>
+<td>토크나이저</td>
+<td>tokenizer</td>
+<td>分词器</td>
+</tr>
+<tr>
+<td>비대칭 손실</td>
+<td>asymmetric loss</td>
+<td>非对称损失</td>
+</tr>
+<tr>
+<td>지도 파인튜닝</td>
+<td>supervised fine-tuning (SFT)</td>
+<td>监督微调</td>
+</tr>
+<tr>
+<td>계속 사전학습</td>
+<td>continued pre-training (CPT)</td>
+<td>继续预训练</td>
+</tr>
+<tr>
+<td>세포주</td>
+<td>cell line</td>
+<td>细胞系</td>
+</tr>
+<tr>
+<td>표면 항원</td>
+<td>surface antigen</td>
+<td>表面抗原</td>
+</tr>
+<tr>
+<td>유세포분석</td>
+<td>flow cytometry</td>
+<td>流式细胞术</td>
+</tr>
+<tr>
+<td>공배양</td>
+<td>co-culture</td>
+<td>共培养</td>
+</tr>
+<tr>
+<td>생체 내</td>
+<td>in vivo</td>
+<td>体内</td>
+</tr>
+<tr>
+<td>시험관 내</td>
+<td>in vitro</td>
+<td>体外</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s59">15장. 확인문제</h2>
+<p><strong>1.</strong> CellGemma가 세포를 "발현량 내림차순 유전자 이름 목록"으로 바꾸면 절대 발현값을 잃는다. 그런데도 이 표현을 쓰는 이유를 하나 들라.</p>
+<blockquote>
+<p>시퀀싱 깊이에 불변하기 때문이다. 리드 수가 두 배면 모든 절대값이 두 배가 되지만 순위는 그대로다. 절대값으로 학습하면 모델이 세포 상태 대신 실험 장비 설정을 배운다.</p>
+</blockquote>
+<p><strong>2.</strong> 평균 이동 기준선 하나만으로 Normalized Recovery 0.327이 나오고, 발표된 최고 범용 모델 TxPert는 0.308이다. 이 두 숫자의 대비가 CellGemma의 설계 결정 중 무엇을 정당화하는가.</p>
+<blockquote>
+<p>잔차 예측 설계다. 모델 없이 집단 평균만 써도 기존 모델보다 낫다는 뜻이므로, 모델에게 전체 반응을 생성시키는 것은 용량 낭비다. 평균은 계산으로 구해 주고, 모델은 평균이 설명하지 못하는 몫(잔차)만 맡는다.</p>
+</blockquote>
+<p><strong>3.</strong> 유전자 19,881개에 전용 토큰을 준 이유를 두 가지 들라. 하나는 비용, 하나는 정확도에 관한 것이어야 한다.</p>
+<blockquote>
+<p>비용: 일반 토크나이저는 <code>CD274</code>를 <code>CD/2/7/4</code>로 쪼개 토큰이 2~5배 늘어난다. 컨텍스트 16K에 유전자 1,000개를 두 목록이나 넣어야 하므로 압축이 필요하다. 정확도: 쪼개면 <code>CD274</code>와 <code>CD276</code>이 거의 같은 문자열이 되어, "이름이 비슷하면 기능도 비슷하다"는 틀린 선험이 생긴다. 실제로는 다른 유전자다.</p>
+</blockquote>
+<p><strong>4.</strong> "신호 복원율 48.9%"의 100%는 무엇인가. 왜 1.0을 완벽한 예측으로 두지 않았는가.</p>
+<blockquote>
+<p>100%는 split-half replicate agreement, 즉 같은 실험을 두 번 했을 때 두 결과가 일치하는 정도다. 실험 자체에 노이즈가 있어 어떤 모델도 이보다 잘할 수 없으므로 이것이 달성 가능한 상한이다. 1.0을 완벽으로 두면 실험 노이즈까지 모델의 실패로 계산하게 된다.</p>
+</blockquote>
+<p><strong>5.</strong> CellGemma는 Pearson Δ 같은 크기·방향 지표에서 1위인데 게놈 전체 순위 지표(PR-AUC, ROC-AUC)에서는 약하다. 이 약점이 어느 설계 결정에서 직접 따라오는가.</p>
+<blockquote>
+<p>출력이 잘린 순위 목록이라는 점이다. 생성된 목록 바깥의 유전자에는 점수를 매길 수 없으므로, 2만 개 전체에 순위를 요구하는 지표에서는 구조적으로 불리하다. 잔차 목록 출력은 비용과 커버리지를 벌었지만 이 대가를 치른다.</p>
+</blockquote>
+<p><strong>6.</strong> 디코더 손실에 과대예측 벌점 α = 50이 붙어 있다. 왜 50인지는 모르더라도, 왜 비대칭이어야 하는지를 가상 스크리닝의 용도로 설명하라.</p>
+<blockquote>
+<p>100만 건을 예측해 후보를 걸러내는 용도이기 때문이다. 과대예측은 실험실에서 검증할 가짜 후보를 만들어 비싼 실패를 낳고, 과소예측은 기회를 놓치는 것으로 끝난다. 두 실수의 비용이 다르면 손실 함수도 대칭일 이유가 없다.</p>
+</blockquote>
+<p><strong>7.</strong> 가상 스크리닝에서 유전자 녹다운 결과와 화합물 결과의 "표적–약물 일치도"로 후보를 걸렀다. 이 교차 검증이 왜 완전한 독립 검산이 아닌가.</p>
+<blockquote>
+<p>두 스크리닝이 같은 모델을 쓰기 때문이다. 모델이 어떤 생물학을 잘못 가정하고 있다면, 그 오류가 유전자 쪽 예측과 화합물 쪽 예측에 같은 방향으로 나타난다. 그러면 일치도가 높아지는데 둘 다 틀린 상태일 수 있다. 보고서 자신이 이 점을 한계로 적는다.</p>
+</blockquote>
+<p><strong>8.</strong> TPC-1 세포에서 NVP-BHG712는 표면 GPNMB를 올렸지만 CAR-T 살해는 거의 늘지 않았다. 이 결과는 "모델이 예측하는 양"과 "실제로 원하는 결과" 사이의 무엇을 보여 주는가.</p>
+<blockquote>
+<p>둘이 같지 않다는 것이다. 모델은 유전자 발현을 예측하고, 원하는 것은 종양 살해다. 발현에서 살해까지 사이에 단백질 국재화, 항원 접근성, T세포 활성화 같은 모델이 보지 않는 단계가 있다. 대리 지표가 올라도 최종 목표가 따라오지 않을 수 있다.</p>
+</blockquote>
+<p><strong>9.</strong> 학습 데이터 5%로 0.453, 100%로 0.489다. 그리고 "무작위 세포를 빼는 것보다 섭동 전체나 세포주 전체를 빼는 것이 더 아프다"고 보고서가 적는다. 데이터를 더 모은다면 무엇을 늘려야 하는가.</p>
+<blockquote>
+<p>세포 수가 아니라 섭동 종류와 세포주의 다양성이다. 같은 섭동·세포주의 세포를 더 모으는 것은 수익이 거의 없다(5%→100%가 0.036). 새로운 섭동과 새로운 세포주가 모델이 아직 못 본 영역을 채운다.</p>
+</blockquote>
+<p><strong>10.</strong> C2S-Scale 27B는 CellGemma보다 6배 크고 RL 파인튜닝까지 받았는데 Benchmark Score가 0.137로 CellGemma의 0.426에 크게 못 미친다(같은 데이터로 재학습한 값). 이 비교에서 규모·기법·문제 정의 중 무엇이 결정적이었다고 보는가. 근거를 하나 들라.</p>
+<blockquote>
+<p>문제 정의다. 근거: 같은 잔차 입력을 받은 단순 MLP가 0.352를 낸다. 즉 0.352까지는 잔차 설계가 벌어 둔 몫이고, 언어모델 본체의 기여는 0.426−0.352 = 0.074다. C2S-Scale은 전체 생성이라는 문제 정의 때문에 규모와 RL을 가지고도 평균 이동 기준선(0.285)조차 넘지 못했다.</p>
+</blockquote>
+<hr />
+<h2 id="s60">부록 A. 확인하지 못한 것</h2>
+<p>정직하게 비워 둔다.</p>
+<ul>
+<li><strong>GPU VRAM 요구치</strong> — 블로그는 "단일 최신 워크스테이션 GPU"라고만 적는다. 모델 카드와 보고서에 구체 수치 없음. (BF16 8B ≈ 16 GB는 추정이며 명시된 요구사항이 아니다.)</li>
+<li><strong>보고서의 arXiv / bioRxiv 판본</strong> — 없음. <code>storage.googleapis.com</code>의 PDF가 유일한 공식 문서다.</li>
+<li><strong>scBaseCount의 24종 목록</strong> — 종 수만 확인됐고 종별 목록은 없다.</li>
+<li><strong>미시간 대학의 역할</strong> — 저자 한 명의 소속 외에는 없다.</li>
+<li><strong>C2S-Scale의 GRPO</strong> — 2차 출처(<code>bio.rodeo</code>)에 경로 수준 보상의 GRPO로 적혀 있으나 bioRxiv 원문에서 확인하지 못했다. 원문은 "modern reinforcement learning techniques"까지만 말한다.</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Google DeepMind, &quot;Predicting Transcriptional Responses to Diverse Perturbations with CellGemma&quot; 기술 보고서 (2026-12-01)</li><li>Hugging Face 모델 카드 google/cellgemma-e4b</li><li>Google 블로그 &quot;CellGemma: Predicting cell responses to help accelerate cancer research&quot; (Shekoofeh Azizi, Joelle Barral)</li><li>C2S-Scale 27B (Yale van Dijk Lab + Google), bioRxiv 2025.04.14.648850</li></ul></section>
+<p class="turn"><a href="alphagenome.html">← AlphaGenome</a><a href="bio-models.html">세 모델 비교 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

@@ -1,20 +1,21 @@
-# 네모로 그린 뇌와 몸
+# 공부 노트
 
 https://mole-bi-com.github.io/brain-map/
 
-네모와 곧은 선으로 그린 뇌 지도, 3D 해부학 뷰어, 뉴럴링크 영상을 모은 개인 학습 사이트다. 내레이션은 AI 합성 음성(Supertonic 3)이다.
+뇌, LLM, 로봇을 공부하며 정리한 노트와 3D 해부학 뷰어, 영상을 모은 개인 학습 사이트다. 내레이션은 AI 합성 음성(Supertonic 3)이다.
 
 ## 고치는 법
 
 | 무엇 | 어디를 고치나 |
 |---|---|
-| 첫 화면, 영상 페이지, 출처 | 맨 위 폴더의 `*.html`, `site.css`를 직접 |
+| 영상 페이지(`brain.html`, `neuralink.html`) | 직접 |
+| 노트, 첫 화면, 주제별 목차, 출처, `site.css` | 원본 작업 폴더의 노트 도구로 다시 만든다. `notes/`와 `img/notes/`는 직접 고치지 않는다 |
 | 뷰어, 영상 | 원본 작업 폴더를 고친 뒤 `python3 tools/build.py`. `viewer/`와 `videos/`는 직접 고치지 않는다 |
 
-시험: `node tests/brain.mjs`, `node tests/body.mjs`, `node tests/pages.mjs`. 올라간 사이트는 `SITE=https://mole-bi-com.github.io/brain-map/`를 앞에 붙인다.
+시험: `node tests/brain.mjs`, `node tests/body.mjs`, `node tests/pages.mjs`, `node tests/notes.mjs`. 올라간 사이트는 `SITE=https://mole-bi-com.github.io/brain-map/`를 앞에 붙인다.
 `main`에 올리면 GitHub Pages가 사이트를 바꾼다. 파일 하나는 100MB를 넘을 수 없다.
 
-원본 작업 폴더와 학습노트는 이 저장소에 없다. 책의 그림과 문장이 든 노트는 넣지 않는다.
+원본 작업 폴더와 학습노트는 이 저장소에 없다. 노트는 책의 그림, 옮긴 문장, 개인적인 내용을 뺀 공개용만 넣는다.
 
 ## 사용 조건
 

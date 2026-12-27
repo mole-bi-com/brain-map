@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer 기초 · 공부 노트</title>
+<meta name="description" content="어텐션의 계산과 비용, 잔차 연결, 정규화">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 기초</p>
+<h1>Transformer 기초</h1>
+<p class="sub">어텐션의 계산과 비용, 잔차 연결, 정규화</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s2">0부 큰 그림: 챕터 2가 서 있는 자리</a></li><li class="l2"><a href="#s5">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s12">2부 두 번째 읽기: K2로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s20">3부 정리와 점검</a></li><li class="l2"><a href="#s24">부록</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>원전</strong> Vaswani et al. 2017, He et al. 2015, Ba et al. 2016, Zhang &amp; Sennrich 2019, Xiong et al. 2020, 3Blue1Brown 딥러닝 6장 (참고 자료 R1~R7) <strong>실제 사례 수치</strong> Kimi K2 <code>config.json</code> (HuggingFace <code>moonshotai/Kimi-K2-Instruct</code>, 2026-10-27 원문 확인), 챕터 1 노트 부록 A</p>
+</blockquote>
+<hr />
+<h2 id="s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</h2>
+<p>먼저 답을 적어 보고 읽는다. 1부를 다 읽으면 다섯 개 모두 두세 문장으로 답할 수 있어야 한다.</p>
+<ol type="1">
+<li>문장을 하나 읽고 다음 단어를 맞히는 기계가 있다. 읽을 문장이 두 배로 길어지면 기계가 하는 일도 두 배가 될까, 아니면 그보다 더 늘어날까?</li>
+<li>이 기계는 한 단어를 쓸 때마다 지금까지의 문장 전체를 다시 읽는다. 앞부분은 이미 한 번 읽었는데 읽은 결과를 적어 두었다가 재사용할 수는 없을까? 재사용해도 되는 조건은 무엇일까?</li>
+<li>60층짜리 건물 맨 위에서 실수가 발견됐다. 그 사실을 1층까지 전해야 하는데 층마다 말이 조금씩 작아진다면 1층에는 무엇이 남을까? 말이 약해지지 않게 하려면 건물을 어떻게 지어야 할까?</li>
+<li>층을 지날 때마다 숫자들이 조금씩 커지면 60층 뒤에는 어떻게 될까? 숫자의 크기를 층마다 일정하게 맞추는 장치가 있다면 그 장치를 각 층의 입구에 두는 것과 출구에 두는 것은 어떻게 다를까?</li>
+<li>같은 설계의 층을 수십 번 쌓은 건물에서 "한 층"의 설계도를 한 장에 그린다면 그 한 장에는 무엇이 몇 개 들어갈까?</li>
+</ol>
+<hr />
+<h2 id="s2">0부 큰 그림: 챕터 2가 서 있는 자리</h2>
+<h3 id="s3">기초층의 두 번째 챕터</h3>
+<p>챕터 1에서 신경망의 부품 여섯 가지(가중치, 손실, 역전파, GPT 조립도, 어텐션, MLP)를 모았다. 챕터 2는 그 부품을 실제로 높이 쌓을 수 있는 <strong>건물</strong>로 만든다. 세 가지 일을 한다. 먼저 1.5에서 쪽지 교환 비유로만 본 어텐션을 <strong>행렬 계산</strong>으로 다시 쓰고 모든 단계의 모양(shape)을 적는다. 다음으로 그 계산의 <strong>비용</strong>을 세어 토큰 수 n의 제곱이 어디서 나오는지, 언제부터 그 항이 다른 비용을 압도하는지 구한다. 끝으로 수십 층을 쌓아도 학습이 되게 만드는 두 장치인 <strong>잔차 연결(residual connection)</strong>과 <strong>정규화(normalization)</strong>를 다룬다.</p>
+<p>다음 챕터와의 연결도 적어 둔다. 챕터 3(Kimi K3 해부)은 여기서 구한 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> 비용과 KV 캐시를 어떻게 줄이는지를 묻는다. 3.3의 MLA(Multi-head Latent Attention)는 KV 캐시를 압축하고, 선형 어텐션 계열(DeltaNet → GDN → KDA)은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>을 n으로 바꾸려 하며, 3.8·3.9는 그 모든 것이 메모리 대역폭 문제로 모인다는 것을 보인다. 구현 축 챕터 20(Attention 해부)은 이 챕터의 주장 네 가지를 코드로 직접 잰다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>d</mi></msqrt><annotation encoding="application/x-tex">\sqrt{d}</annotation></semantics></math> 나누기를 빼면 무엇이 깨지는가, <code>block_size</code>를 16에서 128로 늘리면 시간이 몇 배가 되는가, pre-norm과 post-norm은 학습에서 어떻게 다른가, 그리고 <code>keys[li].append(k)</code> 한 줄이 왜 KV 캐시인가.</p>
+<h3 id="s4">비용 식과의 관계</h3>
+<p>이 노트들은 모든 비용을 다섯 개의 식으로 계산한다. 챕터 1이 식 ① 가중치 메모리와 식 ③ 파라미터 연산(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 2 × 활성 파라미터)의 뿌리였다면 챕터 2는 나머지 두 식의 뿌리다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">식 ② KV 캐시 [bytes]</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>2</mn><mo>×</mo><mtext mathvariant="normal">층 수</mtext><mo>×</mo><mtext mathvariant="normal">KV 헤드 수</mtext><mo>×</mo><mtext mathvariant="normal">헤드 차원</mtext><mo>×</mo><mtext mathvariant="normal">정밀도 [bytes]</mtext><mo>×</mo><mtext mathvariant="normal">토큰 수</mtext></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">식 ④ 어텐션 연산</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>:</mo><mrow><mtext mathvariant="normal">문맥 길이 </mtext><mspace width="0.333em"></mspace></mrow><mi>n</mi><mrow><mtext mathvariant="normal">에 비례해 커진다 (프리필 전체는 </mtext><mspace width="0.333em"></mspace></mrow><msup><mi>n</mi><mn>2</mn></msup><mtext mathvariant="normal">)</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{식 ② KV 캐시 [bytes]} &amp;= 2 \times \text{층 수} \times \text{KV 헤드 수} \times \text{헤드 차원} \times \text{정밀도 [bytes]} \times \text{토큰 수} \\ \text{식 ④ 어텐션 연산} &amp;: \text{문맥 길이 } n \text{에 비례해 커진다 (프리필 전체는 } n^2\text{)} \end{aligned} </annotation></semantics></math></p>
+<p>식 ②가 왜 토큰 수에 <strong>비례</strong>하는지, 식 ④가 왜 토큰 하나에는 n, 문장 전체에는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>인지가 이 챕터의 1장과 2장에서 나온다. 식 ⑤(디코드 속도 상한 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 메모리 대역폭 ÷ 토큰당 읽는 바이트)는 챕터 3.8에서 다루고, 여기서는 "KV 캐시도 읽는 바이트에 들어간다"는 것만 확인한다.</p>
+<hr />
+<h2 id="s5">1부 이야기 (첫 읽기)</h2>
+<h3 id="s6">1장. 쪽지 교환을 행렬 곱셈 네 번으로 쓴다 [챕터 2.1]</h3>
+<p>1.5에서 토큰마다 쪽지 세 장(질문 Q, 명찰 K, 내용물 V)을 쓰고, 질문과 명찰을 대 보고, 잘 맞는 만큼 내용물을 가져왔다. 이제 토큰 하나씩이 아니라 <strong>문장 전체를 한꺼번에</strong> 계산한다. 토큰이 n [개]이고 토큰 벡터가 d [차원]이면, 문장은 n행 d열의 행렬 X 하나다. 한 행이 토큰 하나다.</p>
+<p>먼저 세 쪽지를 만든다. 1.1에서 "뉴런 16개의 가중합을 모으면 행렬 곱 한 번"이라고 했듯, 모든 토큰의 질문 쪽지를 한 번에 만드는 것도 행렬 곱 한 번이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>K</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>V</mi><mo>=</mo><mi>X</mi><msub><mi>W</mi><mi>V</mi></msub><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>X</mi><mo>:</mo><mi>n</mi><mo>×</mo><mi>d</mi><mo>,</mo><mspace width="0.222em"></mspace><mspace width="0.222em"></mspace><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><msub><mi>W</mi><mi>K</mi></msub><mo>:</mo><mi>d</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub><mo>,</mo><mspace width="0.222em"></mspace><mspace width="0.222em"></mspace><msub><mi>W</mi><mi>V</mi></msub><mo>:</mo><mi>d</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Q = X W_Q,\qquad K = X W_K,\qquad V = X W_V \qquad \left( X: n \times d,\ \ W_Q, W_K: d \times d_k,\ \ W_V: d \times d_v \right)</annotation></semantics></math></p>
+<p>결과 Q와 K는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_k</annotation></semantics></math>, V는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_v</annotation></semantics></math>다. 다음으로 모든 질문과 모든 명찰을 한꺼번에 대 본다. Q의 i번째 행과 K의 j번째 행의 내적이 "토큰 i가 토큰 j를 얼마나 참고하고 싶은가"이고, 이것을 모든 i, j에 대해 모으면 Q에 K의 전치(뒤집은 행렬)를 곱한 것이 된다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 와 </mtext><mspace width="0.333em"></mspace></mrow><msub><mi>d</mi><mi>k</mi></msub><mo>×</mo><mi>n</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 의 곱</mtext></mrow><mo>⇒</mo><mi>S</mi><mo>:</mo><mi>n</mi><mo>×</mo><mi>n</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">S = \frac{Q K^{\top}}{\sqrt{d_k}} \qquad \left( n \times d_k \text{ 와 } d_k \times n \text{ 의 곱} \Rightarrow S: n \times n \right)</annotation></semantics></math></p>
+<p>여기서 1.5의 n × n 격자가 정확한 모양으로 나타난다. 점수 행렬 S는 토큰 수만큼의 행과 열을 갖는다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>로 나누는 이유도 이제 숫자로 말할 수 있다. Vaswani et al.(R1)은 q와 k의 성분이 평균 0, 분산 1인 독립 변수라면 내적 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>⋅</mo><mi>k</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>d</mi><mi>k</mi></msub></msubsup><msub><mi>q</mi><mi>i</mi></msub><msub><mi>k</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">q \cdot k = \sum_{i=1}^{d_k} q_i k_i</annotation></semantics></math></span>의 평균은 0, 분산은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>k</mi></msub><annotation encoding="application/x-tex">d_k</annotation></semantics></math>라고 적는다. 표준편차는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>다. 원 논문의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">d_k = 64</annotation></semantics></math>라면 점수가 표준편차 8 정도로 흩어지고, 이대로 소프트맥스에 넣으면 1등 칸에 확률이 거의 다 몰려 기울기가 아주 작아진다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>로 나누면 분산이 다시 1이 된다. 1.4의 온도 T를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>로 둔 것과 같다.</p>
+<p>다음은 <strong>인과 마스크</strong>다. 토큰 i는 자기보다 뒤에 있는 토큰(j &gt; i)을 보면 안 된다. 그래서 S에서 대각선 <strong>위쪽</strong> 칸을 모두 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">-\infty</annotation></semantics></math>로 바꾼다. 소프트맥스에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mi>∞</mi></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">e^{-\infty} = 0</annotation></semantics></math>이므로 그 칸의 확률은 정확히 0이 된다. 0을 곱하는 것이 아니라 −∞를 더하는 이유는, 소프트맥스가 남은 칸들끼리만 합이 1이 되도록 다시 나눠 주기 때문이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><mn>0</mn></mtd><mtd columnalign="left" style="text-align: left"><mo stretchy="false" form="prefix">(</mo><mi>j</mi><mo>≤</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><mi>−</mi><mi>∞</mi></mtd><mtd columnalign="left" style="text-align: left"><mo stretchy="false" form="prefix">(</mo><mi>j</mi><mo>&gt;</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mtd></mtr></mtable></mrow><mspace width="2.0em"></mspace><mspace width="1.0em"></mspace><mi>A</mi><mo>=</mo><msub><mrow><mi mathvariant="normal">softmax</mi><mo>&#8289;</mo></mrow><mtext mathvariant="normal">행별</mtext></msub><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>S</mi><mo>+</mo><mi>M</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="2.0em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>A</mi><mo>:</mo><mi>n</mi><mo>×</mo><mi>n</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex"> M_{ij} = \begin{cases} 0 &amp; (j \le i) \\ -\infty &amp; (j &gt; i) \end{cases} \qquad\quad A = \operatorname{softmax}_{\text{행별}}\!\left( S + M \right) \qquad (A: n \times n) </annotation></semantics></math></p>
+<p>소프트맥스는 <strong>행마다</strong> 따로 한다. i번째 행은 "토큰 i가 앞의 토큰들에 나눠 줄 주의의 비율"이므로 행 하나의 합이 1이다. 마지막으로 이 비율대로 내용물을 섞는다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">출력</mtext><mo>=</mo><mi>A</mi><mi>V</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>×</mo><mi>n</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 과 </mtext><mspace width="0.333em"></mspace></mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 의 곱</mtext></mrow><mo>⇒</mo><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{출력} = A V \qquad \left( n \times n \text{ 과 } n \times d_v \text{ 의 곱} \Rightarrow n \times d_v \right)</annotation></semantics></math></p>
+<blockquote>
+<p><strong>참고 영상</strong> — 3Blue1Brown, <em>Attention in transformers, step-by-step</em> (Deep Learning 6장, R7) 영상 중반에 Q 벡터들이 위쪽 한 줄, K 벡터들이 왼쪽 한 줄로 놓이고 그 교차점마다 내적 점수가 찍힌 격자가 나온다. <strong>이 장면에서 볼 것은 세 가지다.</strong> 격자가 토큰 수 × 토큰 수 칸이라는 것(위의 S), 격자의 한쪽 삼각형이 −∞로 지워진다는 것(인과 마스크 M), 남은 칸들이 소프트맥스로 한 방향의 합이 1이 되게 정규화된다는 것(A). 영상은 이 격자의 크기가 문맥 길이의 제곱이라서 문맥을 늘리기 어렵다는 점도 짚는다. (영상의 격자는 키를 행, 쿼리를 열에 두어 열마다 정규화한다. 이 노트는 쿼리를 행에 두므로 행마다 정규화한다. 같은 계산을 뒤집어 그린 것이다.)</p>
+</blockquote>
+<p><strong>멀티헤드.</strong> 위 계산을 한 번만 하지 않고 h [번] 동시에 한다. 보통은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mi>d</mi><mi>/</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">d_k = d_v = d / h</annotation></semantics></math>로 잡는다. 원 논문의 기본 모델은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">d = 512</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">h = 8</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">d_k = d_v = 64</annotation></semantics></math>다(R1). 헤드마다 자기 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>W</mi><mi>Q</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>,</mo><msubsup><mi>W</mi><mi>K</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>,</mo><msubsup><mi>W</mi><mi>V</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">W_Q^{(i)}, W_K^{(i)}, W_V^{(i)}</annotation></semantics></math></span>로 Q, K, V를 만들어 위의 과정을 따로 거치고, 나온 h개의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_v</annotation></semantics></math> 결과를 옆으로 이어 붙여(concat) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">n \times h d_v</annotation></semantics></math>를 만든 뒤, 출력 행렬 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math>를 곱해 다시 d 차원으로 돌려놓는다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">MultiHead</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">Concat</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mtext mathvariant="normal">head</mtext><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mtext mathvariant="normal">head</mtext><mi>h</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><msub><mi>W</mi><mi>O</mi></msub><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>W</mi><mi>O</mi></msub><mo>:</mo><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub><mo>×</mo><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\operatorname{MultiHead}(X) = \operatorname{Concat}\left( \text{head}_1, \ldots, \text{head}_h \right) W_O \qquad \left( W_O: h d_v \times d \right)</annotation></semantics></math></p>
+<p>실제 구현에서는 헤드를 h번 따로 계산하지 않는다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>Q</mi></msub><annotation encoding="application/x-tex">W_Q</annotation></semantics></math>를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>×</mo><mi>h</mi><msub><mi>d</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">d \times h d_k</annotation></semantics></math> 행렬 하나로 두고 곱한 뒤 결과를 h 조각으로 <strong>잘라</strong> 쓴다. "헤드로 나눈다"는 말은 이 자르기를 가리킨다.</p>
+<p>이제 챕터 1의 구분을 다시 적용한다. 이 계산에 나온 모든 숫자를 두 종류로 나눌 수 있다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>숫자</th>
+<th>모양 (헤드 하나 기준)</th>
+<th>종류</th>
+<th>문장이 길어지면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><msub><mi>W</mi><mi>K</mi></msub></mrow><annotation encoding="application/x-tex">W_Q, W_K</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">d \times d_k</annotation></semantics></math></td>
+<td>파라미터</td>
+<td>그대로</td>
+</tr>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>V</mi></msub><annotation encoding="application/x-tex">W_V</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">d \times d_v</annotation></semantics></math></td>
+<td>파라미터</td>
+<td>그대로</td>
+</tr>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math> (헤드 전체)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub><mo>×</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">h d_v \times d</annotation></semantics></math></td>
+<td>파라미터</td>
+<td>그대로</td>
+</tr>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">n \times d</annotation></semantics></math></td>
+<td>활성값</td>
+<td>n에 비례</td>
+</tr>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi></mrow><annotation encoding="application/x-tex">Q, K, V</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_k</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_v</annotation></semantics></math></td>
+<td>활성값</td>
+<td>n에 비례</td>
+</tr>
+<tr>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><mi>n</mi></mrow><annotation encoding="application/x-tex">n \times n</annotation></semantics></math></td>
+<td>활성값</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>에 비례</td>
+</tr>
+<tr>
+<td>출력</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><msub><mi>d</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">n \times d_v</annotation></semantics></math></td>
+<td>활성값</td>
+<td>n에 비례</td>
+</tr>
+</tbody>
+</table></div>
+<p>파라미터 쪽에는 n이 한 번도 나오지 않는다. 원 논문의 기본 모델이라면 한 층의 어텐션 파라미터는 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>512</mn><mo>×</mo><mn>512</mn><mo>=</mo><mn>1</mn><mo>,</mo><mn>048</mn><mo>,</mo><mn>576</mn></mrow><annotation encoding="application/x-tex">4 \times 512 \times 512 = 1{,}048{,}576</annotation></semantics></math></span> [개]이고(편향 제외), 이 숫자는 문장이 10토큰이든 10만 토큰이든 같다. 반면 활성값 쪽은 n을 따라 자라고, 특히 S와 A는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>을 따라 자란다. 흔한 착각인 "K 벡터 192차원 = 파라미터 192개"가 왜 틀렸는지 이 표에서 바로 보인다. K는 활성값 행의 길이이고, 파라미터는 그 K를 만드는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>K</mi></msub><annotation encoding="application/x-tex">W_K</annotation></semantics></math>다.</p>
+<h3 id="s7">2장. n이 두 배가 되면 네 배가 되는 곳 [챕터 2.2]</h3>
+<p>1장의 계산이 몇 번의 곱셈과 덧셈인지 센다. 1.1 이후로 써 온 규칙은 하나다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>×</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">a \times b</annotation></semantics></math> 행렬과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>×</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">b \times c</annotation></semantics></math> 행렬을 곱하면 결과 칸이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>×</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">a \times c</annotation></semantics></math> [개]이고, 칸마다 곱하기 b번과 더하기 b번이 들어가므로 약 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>a</mi><mi>b</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">2abc</annotation></semantics></math> [FLOPs]다.</p>
+<p>헤드를 모두 합쳐 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">h d_k = h d_v = d</annotation></semantics></math>인 경우를 보자.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>:</mo><mspace width="0.222em"></mspace><mi>n</mi><mo>×</mo><mi>d</mi><mspace width="0.222em"></mspace><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 과 </mtext><mspace width="0.333em"></mspace></mrow><mspace width="0.222em"></mspace><mi>d</mi><mo>×</mo><mi>n</mi><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mn>2</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>A</mi><mi>V</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>:</mo><mspace width="0.222em"></mspace><mi>n</mi><mo>×</mo><mi>n</mi><mspace width="0.222em"></mspace><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 과 </mtext><mspace width="0.333em"></mspace></mrow><mspace width="0.222em"></mspace><mi>n</mi><mo>×</mo><mi>d</mi><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mn>2</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>,</mo><mtext mathvariant="normal">출력 투영</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>:</mo><mspace width="0.222em"></mspace><mn>4</mn><mo>×</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>×</mo><mi>d</mi><mspace width="0.222em"></mspace><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> 과 </mtext><mspace width="0.333em"></mspace></mrow><mspace width="0.222em"></mspace><mi>d</mi><mo>×</mo><mi>d</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} Q K^{\top} &amp;: \ n \times d \ \text{ 과 } \ d \times n \quad\Rightarrow\quad 2 n^2 d \ [\text{FLOPs}] \\ A V &amp;: \ n \times n \ \text{ 과 } \ n \times d \quad\Rightarrow\quad 2 n^2 d \ [\text{FLOPs}] \\ Q, K, V, \text{출력 투영} &amp;: \ 4 \times \left( n \times d \ \text{ 과 } \ d \times d \right) \quad\Rightarrow\quad 8 n d^2 \ [\text{FLOPs}] \end{aligned} </annotation></semantics></math></p>
+<p>두 종류의 비용이 생긴다. 투영(projection) 쪽 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">8nd^2</annotation></semantics></math>은 파라미터 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">4d^2</annotation></semantics></math> [개]에 토큰 n [개]가 각각 2 [FLOPs]씩 쓴 것이다. 즉 챕터 1의 식 ③(토큰당 2 × 파라미터)이 n개 토큰만큼 반복된 것이고, n에 <strong>비례</strong>한다. 점수 쪽 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi></mrow><annotation encoding="application/x-tex">4n^2 d</annotation></semantics></math>는 파라미터가 하나도 없는 곱셈이다. 활성값끼리 곱하기 때문에 식 ③에 잡히지 않고, n의 <strong>제곱</strong>에 비례한다. 이것이 식 ④다. 소프트맥스와 마스크도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> 칸마다 몇 번씩의 연산이 들지만 칸마다 d번씩 곱하는 행렬 곱에 비하면 작아 여기서는 뺀다.</p>
+<p>메모리도 같은 모양이다. 점수 행렬 S와 A는 헤드마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> [칸]이다. bf16(칸당 2 [bytes])이라면 n = 4,096 [토큰]에서 헤드 하나의 S가 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>,</mo><msup><mn>096</mn><mn>2</mn></msup><mo>×</mo><mn>2</mn><mo>=</mo><mn>33</mn><mo>,</mo><mn>554</mn><mo>,</mo><mn>432</mn></mrow><annotation encoding="application/x-tex">4{,}096^2 \times 2 = 33{,}554{,}432</annotation></semantics></math></span> [bytes], 약 34 MB다. 헤드 수와 층 수를 곱하면 금방 GPU 메모리를 넘는다. 그래서 실제 구현은 이 행렬을 통째로 메모리에 쓰지 않고, 작은 조각(tile)으로 나눠 칩 안의 빠른 메모리에서 계산하며 바깥 메모리 읽기·쓰기를 줄인다. 이것이 FlashAttention(R8)이다. 다만 FlashAttention은 <strong>메모리 이동</strong>을 줄일 뿐, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi></mrow><annotation encoding="application/x-tex">4n^2 d</annotation></semantics></math>의 연산량 자체는 그대로다.</p>
+<p>인과 마스크는 연산을 얼마나 줄일까? 남는 칸은 대각선을 포함한 아래 삼각형, 즉 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">n(n+1)/2</annotation></semantics></math> [칸]이다. n = 4,096이면 16,777,216 [칸] 중 8,390,656 [칸]으로 약 절반이다. 지워질 칸을 아예 계산하지 않는 커널이라면 점수 연산이 절반(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi></mrow><annotation encoding="application/x-tex">2n^2 d</annotation></semantics></math>)이 되고, 일단 다 계산한 뒤 −∞를 덮는 구현이라면 그대로다. 어느 쪽이든 <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>이라는 모양은 바뀌지 않는다</strong>.</p>
+<p><strong>언제 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> 항이 주인공이 되나.</strong> 점수 연산과 투영 연산이 같아지는 n을 구한다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi><mo>=</mo><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">4 n^2 d = 8 n d^2 \quad\Longrightarrow\quad n = 2d</annotation></semantics></math></p>
+<p>토큰 수가 모델 차원의 두 배보다 짧으면 투영(파라미터 곱셈)이 크고, 길면 점수(활성값 곱셈)가 크다. 원 논문의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">d = 512</annotation></semantics></math>라면 교차점은 n = 1,024 [토큰]이다. 같은 층의 MLP까지 넣으면 기준이 더 멀어진다. 원 논문의 MLP는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>=</mo><mn>4</mn><mi>d</mi><mo>=</mo><mn>2</mn><mo>,</mo><mn>048</mn></mrow><annotation encoding="application/x-tex">d_{ff} = 4d = 2{,}048</annotation></semantics></math>이라 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>2</mn><mo>×</mo><mi>n</mi><mo>×</mo><mi>d</mi><mo>×</mo><mn>4</mn><mi>d</mi><mo>=</mo><mn>16</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">2 \times 2 \times n \times d \times 4d = 16 n d^2</annotation></semantics></math></span> [FLOPs]이고, 층 전체의 선형 연산은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>24</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">24nd^2</annotation></semantics></math>이 되어 교차점이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi><mo>=</mo><mn>24</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">4n^2 d = 24 n d^2</annotation></semantics></math>, 즉 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>6</mn><mi>d</mi><mo>=</mo><mn>3</mn><mo>,</mo><mn>072</mn></mrow><annotation encoding="application/x-tex">n = 6d = 3{,}072</annotation></semantics></math> [토큰]이다. Vaswani et al.도 Table 1에서 자기 어텐션 층의 복잡도를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>n</mi><mn>2</mn></msup><mo>⋅</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n^2 \cdot d)</annotation></semantics></math>, 순환 신경망 층을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>⋅</mo><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n \cdot d^2)</annotation></semantics></math>로 놓고, 문장 길이 n이 차원 d보다 짧을 때 어텐션이 더 빠르다고 적었다(R1). 2017년의 번역 문장은 대부분 그 조건 안에 있었다. 지금의 LLM은 수만~수십만 토큰을 읽으므로 그 조건을 크게 벗어나 있다. 2부에서 K2의 교차점을 구한다.</p>
+<p><strong>KV 캐시는 인과 마스크 덕분에 가능하다.</strong> 이제 두 번째 질문으로 간다. 자기회귀 생성(1.4)에서는 토큰을 하나 쓸 때마다 문장 전체를 다시 넣는다. 그런데 인과 마스크가 있으면 토큰 i의 계산에는 1번부터 i번 토큰만 들어간다. 1층에서 토큰 i의 K와 V는 자기 벡터만으로 만들어지고, 2층에서 토큰 i의 K와 V는 1층에서 토큰 1~i가 낸 출력으로 만들어진다. 어느 층에서도 <strong>뒤에 오는 토큰이 앞 토큰의 값을 바꾸지 못한다</strong>. 그러니 새 토큰이 붙어도 앞 토큰들의 K, V는 층마다 이미 계산한 값과 똑같다. 한 번 계산해 적어 두고 재사용하면 된다. 이 기록이 <strong>KV 캐시(KV cache)</strong>다.</p>
+<p>마스크가 없는 모델(BERT처럼 앞뒤를 다 보는 모델)에서는 이 재사용이 불가능하다. 새 토큰이 붙으면 앞 토큰들도 새 토큰을 보게 되므로 2층부터는 앞 토큰들의 벡터가 모두 바뀌고 K, V를 처음부터 다시 계산해야 한다. 즉 "다음 토큰을 맞히기 위해 답을 미리 보지 않는다"는 학습상의 규칙이, 추론에서 "앞의 계산을 고칠 일이 없다"는 계산상의 이득으로 이어진다. 챕터 20이 microgpt 코드의 <code>keys[li].append(k)</code> 한 줄을 KV 캐시로 지목하는 근거가 이것이다.</p>
+<p>캐시가 있으면 새 토큰 하나를 처리하는 일은 이렇게 바뀐다. 새 토큰의 Q, K, V만 만들고(투영, 토큰 하나분), 새 Q를 캐시에 있는 n개의 K와 대 보고, n개의 V를 섞는다. 점수 연산은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><mi>n</mi></mrow><annotation encoding="application/x-tex">n \times n</annotation></semantics></math> 격자 전체가 아니라 <strong>한 행</strong>, 즉 n에 비례한다. 대신 캐시는 토큰마다 층마다 K 한 줄과 V 한 줄씩 늘어난다. 식 ②가 토큰 수에 비례하는 이유이고, 앞의 "2 ×"가 K와 V 두 개라는 뜻이다. 정리하면 문장 전체를 한꺼번에 읽는 <strong>프리필(prefill)</strong>은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>, 한 토큰씩 쓰는 <strong>디코드(decode)</strong>는 토큰당 n이고, 그 대가로 n에 비례하는 메모리를 들고 다닌다. 이 메모리를 매 토큰 읽어야 한다는 사실이 챕터 3.8·3.9의 대역폭 이야기로 이어진다.</p>
+<h3 id="s8">3장. 각 층은 고쳐 쓸 것만 더한다: 잔차 연결 [챕터 2.3]</h3>
+<p>이제 층을 쌓는다. 가장 단순한 방법은 층을 함수처럼 이어 붙이는 것이다. 1층의 출력이 2층의 입력이 되고, 2층의 출력이 3층의 입력이 된다. 이렇게 쌓으면 역전파(1.3)에서 문제가 생긴다. 연쇄 법칙에 따라 맨 위의 기울기가 1층까지 내려가려면 층마다의 기울기를 <strong>곱해야</strong> 한다. 층 하나가 기울기를 평균 0.5배로 만든다면 61층을 지난 뒤에는 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>0.5</mn><mn>61</mn></msup><mo>≈</mo><mn>4.3</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>19</mn></mrow></msup></mrow><annotation encoding="application/x-tex">0.5^{61} \approx 4.3 \times 10^{-19}</annotation></semantics></math></span>배가 된다. 0.9배라도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>0.9</mn><mn>61</mn></msup><mo>≈</mo><mn>0.0016</mn></mrow><annotation encoding="application/x-tex">0.9^{61} \approx 0.0016</annotation></semantics></math>배다. 1층의 다이얼은 사실상 아무 신호도 받지 못한다. 반대로 층마다 1보다 조금 크면 기울기가 폭발한다. 세 번째 질문에서 말이 층마다 작아진다고 한 것이 이것이다.</p>
+<p>He et al.(R2)의 해결은 간단하다. 층이 입력을 <strong>새로 만들지</strong> 말고, 입력에 <strong>고칠 만큼만 더하게</strong> 한다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mi>l</mi></msub><mo>+</mo><msub><mi>f</mi><mi>l</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex"> x_{l+1} = x_l + f_l(x_l) </annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>l</mi></msub><annotation encoding="application/x-tex">f_l</annotation></semantics></math>은 그 층이 하는 일(어텐션이나 MLP)이고, 원래 입력 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>l</mi></msub><annotation encoding="application/x-tex">x_l</annotation></semantics></math>은 덧셈으로 그대로 통과한다. 이렇게 입력을 우회시켜 더하는 길을 <strong>잔차 연결</strong> 또는 지름길 연결(shortcut)이라고 한다. "잔차"라는 이름은 층이 전체 답이 아니라 지금 값과 원하는 값의 <strong>차이(잔차)</strong>만 배우면 된다는 데서 왔다.</p>
+<p>기울기를 보자. 1.3의 손 계산에서 덧셈 노드는 들어온 기울기를 양쪽에 <strong>그대로</strong> 나눠 준다고 했다(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">L = a + b</annotation></semantics></math>이면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>a</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\partial L/\partial a = 1</annotation></semantics></math>). 그래서</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub></mrow><mrow><mi>∂</mi><msub><mi>x</mi><mi>l</mi></msub></mrow></mfrac><mo>=</mo><mn>1</mn><mo>+</mo><msubsup><mi>f</mi><mi>l</mi><mo>′</mo></msubsup><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\frac{\partial x_{l+1}}{\partial x_l} = 1 + f_l&#39;(x_l)</annotation></semantics></math></p>
+<p>이다. 층의 기울기 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>f</mi><mi>l</mi><mo>′</mo></msubsup><annotation encoding="application/x-tex">f_l&#39;</annotation></semantics></math>이 아무리 작아도 <strong>1</strong>이라는 길이 하나 남는다. 여러 층으로 펼치면 더 분명하다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>L</mi></msub><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub><mo>+</mo><munderover><mo>∑</mo><mrow><mi>l</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>f</mi><mi>l</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="2.0em"></mspace><mo>⇒</mo><mspace width="2.0em"></mspace><mfrac><mrow><mi>∂</mi><msub><mi>L</mi><mtext mathvariant="normal">손실</mtext></msub></mrow><mrow><mi>∂</mi><msub><mi>x</mi><mn>0</mn></msub></mrow></mfrac><mo>=</mo><mfrac><mrow><mi>∂</mi><msub><mi>L</mi><mtext mathvariant="normal">손실</mtext></msub></mrow><mrow><mi>∂</mi><msub><mi>x</mi><mi>L</mi></msub></mrow></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mfrac><mi>∂</mi><mrow><mi>∂</mi><msub><mi>x</mi><mn>0</mn></msub></mrow></mfrac><munder><mo>∑</mo><mi>l</mi></munder><msub><mi>f</mi><mi>l</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">x_L = x_0 + \sum_{l=0}^{L-1} f_l(x_l) \qquad\Longrightarrow\qquad \frac{\partial L_{\text{손실}}}{\partial x_0} = \frac{\partial L_{\text{손실}}}{\partial x_L} \left( 1 + \frac{\partial}{\partial x_0} \sum_{l} f_l(x_l) \right)</annotation></semantics></math></p>
+<p>맨 위의 기울기가 곱셈의 사슬을 거치지 않고 <strong>덧셈 하나만 지나서</strong> 1층에 바로 도착한다. 1.3의 "+= 누적"이 여기서는 기울기를 살리는 장치가 된다. He et al.은 이렇게 해서 ImageNet에서 152층, CIFAR-10에서 1,000층이 넘는 네트워크까지 학습했다(R2). 수십 층을 쌓는 LLM도 같은 장치 위에 서 있다.</p>
+<p>잔차 연결은 모델을 보는 그림도 바꾼다. 토큰마다 d [차원]짜리 벡터 하나가 맨 아래 임베딩에서 맨 위 언임베딩까지 쭉 흐르고, 각 층은 그 벡터를 <strong>읽어서</strong> 계산한 결과를 다시 그 벡터에 <strong>더해 쓴다</strong>. 이 흐름을 <strong>잔차 스트림(residual stream)</strong>이라고 부른다. 컴퓨터의 공용 버스(bus)에 비유할 수 있다. 모든 장치(층)가 같은 버스에서 데이터를 읽고 같은 버스에 결과를 올린다. 어텐션은 "다른 토큰의 버스에서 가져온 내용"을 올리고, MLP는 "저장된 사실"을 올린다(1.6의 "결과를 원래 벡터에 더한다"가 바로 이 덧셈이었다). 1.6에서 방향이 뜻을 갖는다고 했으므로 각 층은 버스 위의 벡터에 뜻을 하나씩 <strong>더해 가는</strong> 셈이다.</p>
+<p>깊이를 쌓을 때 잔차 연결이 얼마나 큰 차이를 내는지는 Welch Labs 「The most cited paper of the century is a brilliant hack」의 재현 실험이 숫자로 보여 준다. 제작진이 잔차 없이 ImageNet에서 학습시킨 74층 CNN은 정확도 38.9 %로 훨씬 얕은 8층보다도 낮았고, 앞쪽 층의 손실 지형이 어지러웠다. 같은 74층에 건너뛰는 연결을 넣어 다시 학습하니 72.6 %로 시험한 모델 중 가장 높았고, 앞쪽 층의 지형도 뒤쪽처럼 매끄러워졌다(두 값은 저장소 노트북 출력 0.38856·0.72574와 맞음, 학습 스텝 수는 모델마다 다름). 모두 같은 40,000스텝에서 비교하면(노트북 출력) 잔차 없는 모델은 14층 56.7 %가 가장 좋고 20층 53.1 %, 26층 48.0 %, 34층 41.0 %, 56층 28.7 %, 74층 11.6 %로 깊을수록 나빠지며, 같은 74층에 잔차만 넣으면 51.4 %(4.4배)다. 영상은 26층을 63.6 %라고 말하지만 노트북 출력은 63.3 %(70,000스텝)다. 덧셈 노드가 기울기를 그대로 넘겨 주는 1(위 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mi>/</mi><mi>∂</mi><msub><mi>x</mi><mi>l</mi></msub><mo>=</mo><mn>1</mn><mo>+</mo><msubsup><mi>f</mi><mi>l</mi><mo>′</mo></msubsup><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\partial x_{l+1}/\partial x_l = 1 + f_l&#39;(x_l)</annotation></semantics></math></span>)이 실제 학습에서 이만큼의 차이가 된다.</p>
+<h3 id="s9">4장. 숫자의 크기를 층마다 맞춘다: 정규화 [챕터 2.4]</h3>
+<p>잔차 연결에는 부작용이 있다. 층마다 무언가를 더하므로 버스 위의 벡터가 점점 커질 수 있다. 각 층이 더하는 값이 서로 독립이고 크기(분산)가 비슷하다면 분산은 더한 횟수만큼 쌓인다. 층마다 어텐션과 MLP 두 번을 더하는 61층 모델이라면 122번을 더하므로 출발 벡터까지 포함해 표준편차가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>123</mn></msqrt><mo>≈</mo><mn>11</mn></mrow><annotation encoding="application/x-tex">\sqrt{123} \approx 11</annotation></semantics></math>배쯤 될 수 있다(독립을 가정한 어림). 벡터의 크기가 층마다 다르면, 같은 가중치 행렬을 통과해도 결과의 크기가 들쭉날쭉해지고 학습이 불안정해진다. 네 번째 질문이다.</p>
+<p>그래서 층에 넣기 전에 벡터의 크기를 맞춘다. 가장 널리 쓰인 방법은 <strong>LayerNorm</strong>(Ba et al., R3)이다. 토큰 벡터 하나의 성분 d개에서 평균과 분산을 구해, 평균 0·분산 1로 바꾼 뒤 학습되는 크기 γ와 위치 β를 다시 입힌다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mfrac><mn>1</mn><mi>d</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></munderover><msub><mi>x</mi><mi>i</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><msup><mi>σ</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mi>d</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></munderover><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">LayerNorm</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><msub><mo stretchy="false" form="postfix">)</mo><mi>i</mi></msub><mo>=</mo><msub><mi>γ</mi><mi>i</mi></msub><mspace width="0.167em"></mspace><mfrac><mrow><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi></mrow><msqrt><mrow><msup><mi>σ</mi><mn>2</mn></msup><mo>+</mo><mi>ϵ</mi></mrow></msqrt></mfrac><mo>+</mo><msub><mi>β</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex"> \mu = \frac{1}{d} \sum_{i=1}^{d} x_i, \qquad \sigma^2 = \frac{1}{d} \sum_{i=1}^{d} \left( x_i - \mu \right)^2, \qquad \operatorname{LayerNorm}(x)_i = \gamma_i \, \frac{x_i - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta_i </annotation></semantics></math></p>
+<p>ε는 0으로 나누지 않게 넣는 아주 작은 수다. γ와 β는 d [개]씩 있는 파라미터이고, μ와 σ는 토큰마다 새로 계산되는 활성값이다(챕터 1의 구분이 여기서도 통한다). 평균과 분산을 <strong>한 토큰 벡터 안에서</strong> 구한다는 점이 중요하다. 다른 토큰이나 다른 문장과 섞지 않으므로 토큰 하나만 있어도 계산되고, 디코드 때 한 토큰씩 처리해도 결과가 같다.</p>
+<p><strong>RMSNorm</strong>(Zhang &amp; Sennrich, R4)은 여기서 평균 빼기를 없앤다. 크기만 맞추면 충분하다는 판단이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">RMS</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msqrt><mrow><mfrac><mn>1</mn><mi>d</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>d</mi></munderover><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>+</mo><mi>ϵ</mi></mrow></msqrt><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">RMSNorm</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><msub><mo stretchy="false" form="postfix">)</mo><mi>i</mi></msub><mo>=</mo><msub><mi>γ</mi><mi>i</mi></msub><mspace width="0.167em"></mspace><mfrac><msub><mi>x</mi><mi>i</mi></msub><mrow><mrow><mi mathvariant="normal">RMS</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\operatorname{RMS}(x) = \sqrt{\frac{1}{d} \sum_{i=1}^{d} x_i^2 + \epsilon}, \qquad \operatorname{RMSNorm}(x)_i = \gamma_i \, \frac{x_i}{\operatorname{RMS}(x)}</annotation></semantics></math></p>
+<p>평균 계산과 β가 빠지니 계산이 가볍다. 원 논문은 여러 모델에서 실행 시간이 7~64 [%] 줄었다고 보고한다(R4). 작은 예로 비교해 보자. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>3</mn><mo>,</mo><mn>6</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">x = [1, 2, 3, 6]</annotation></semantics></math>이면 평균 3, 분산 3.5, 표준편차 약 1.871이므로 LayerNorm(γ = 1, β = 0)은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>−</mi><mn>1.069</mn><mo>,</mo><mspace width="0.222em"></mspace><mo>−</mo><mn>0.535</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>0</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>1.604</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[-1.069,\ -0.535,\ 0,\ 1.604]</annotation></semantics></math></span>이다. RMS는 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>4</mn><mo>+</mo><mn>9</mn><mo>+</mo><mn>36</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>4</mn></mrow></msqrt><mo>=</mo><msqrt><mn>12.5</mn></msqrt><mo>≈</mo><mn>3.536</mn></mrow><annotation encoding="application/x-tex">\sqrt{(1 + 4 + 9 + 36)/4} = \sqrt{12.5} \approx 3.536</annotation></semantics></math></span>이므로 RMSNorm은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>0.283</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>0.566</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>0.849</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>1.697</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[0.283,\ 0.566,\ 0.849,\ 1.697]</annotation></semantics></math></span>이다. LayerNorm은 평균을 0으로 옮기고, RMSNorm은 방향은 그대로 둔 채 길이만 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>d</mi></msqrt><annotation encoding="application/x-tex">\sqrt{d}</annotation></semantics></math>로 맞춘다(제곱 평균이 1이 된다).</p>
+<p><strong>정규화를 어디에 두나.</strong> 원래 Transformer(R1)는 잔차 덧셈 <strong>뒤에</strong> 정규화를 놓았다. 논문 표현 그대로 각 부분층의 출력은 LayerNorm(x + Sublayer(x))이다. 이것을 <strong>Post-norm</strong>(Post-LN)이라고 한다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">Post-norm:</mtext><mspace width="2.0em"></mspace><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo>+</mo><msub><mi>f</mi><mi>l</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{Post-norm:}\qquad x_{l+1} = \operatorname{Norm}\left( x_l + f_l(x_l) \right)</annotation></semantics></math></p>
+<p>지금의 LLM은 대부분 정규화를 층 <strong>입구</strong>, 즉 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> 안쪽으로 옮긴다. 이것이 <strong>Pre-norm</strong>(Pre-LN)이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">Pre-norm:</mtext><mspace width="2.0em"></mspace><msub><mi>x</mi><mrow><mi>l</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>x</mi><mi>l</mi></msub><mo>+</mo><msub><mi>f</mi><mi>l</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi mathvariant="normal">Norm</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mi>l</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{Pre-norm:}\qquad x_{l+1} = x_l + f_l\left( \operatorname{Norm}(x_l) \right)</annotation></semantics></math></p>
+<p>차이는 3장의 지름길에 있다. Pre-norm에서는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>l</mi></msub><annotation encoding="application/x-tex">x_l</annotation></semantics></math>이 정규화를 거치지 않고 덧셈으로 그대로 다음 층에 간다. 그래서 3장의 펼친 식 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>L</mi></msub><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub><mo>+</mo><mo>∑</mo><msub><mi>f</mi><mi>l</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>⋅</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">x_L = x_0 + \sum f_l(\cdot)</annotation></semantics></math>이 그대로 성립하고, 기울기의 "1"짜리 길이 맨 위에서 맨 아래까지 끊기지 않는다. Post-norm에서는 덧셈 뒤마다 Norm이 끼어 있어 지름길도 층마다 정규화 함수를 통과해야 한다. 덧셈만 지나는 길이 사라지는 것이다. Xiong et al.(R5)은 평균장 이론으로 초기화 직후 Post-norm Transformer에서 <strong>출력층 근처 파라미터의 기울기가 크게</strong> 나온다는 것을 보였다. 이 상태에서 학습률을 처음부터 크게 주면 학습이 불안정해지므로 Post-norm은 학습률을 0에서 천천히 올리는 <strong>워밍업(warm-up)</strong> 단계에 민감하게 의존한다. 같은 논문은 Pre-norm이면 초기화 때 기울기가 고르게 유지되어 워밍업을 없애도 비슷한 성능에 더 짧은 학습 시간으로 도달한다고 보고한다(R5).</p>
+<p>Pre-norm에도 대가가 있다. 버스 위의 벡터 자체는 한 번도 정규화되지 않으므로 앞에서 본 것처럼 층을 지나며 커질 수 있다. 그래서 Pre-norm 모델은 맨 마지막 층 뒤, 언임베딩 직전에 정규화를 <strong>한 번 더</strong> 넣는다. 지금의 LLM이 흔히 쓰는 조합은 "Pre-norm + RMSNorm + 마지막 정규화 한 번"이고, 2부에서 K2도 그 계열임을 config로 확인한다.</p>
+<h3 id="s10">5장. 블록 한 장 [챕터 2.5]</h3>
+<p>이제 한 층의 설계도를 한 장에 그릴 수 있다. Pre-norm 블록 하나는 두 개의 부분 블록(sub-block)으로 되어 있고, 둘 다 "정규화 → 계산 → 버스에 더하기"라는 같은 모양이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">(1) 어텐션 부분 블록:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mi>h</mi><mo>=</mo><mi>x</mi><mo>+</mo><mrow><mi mathvariant="normal">MultiHead</mi><mo>&#8289;</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mn>1</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">(2) MLP 부분 블록:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><msub><mi>x</mi><mtext mathvariant="normal">다음</mtext></msub><mo>=</mo><mi>h</mi><mo>+</mo><mrow><mi mathvariant="normal">MLP</mi><mo>&#8289;</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mn>2</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>h</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">)</mo></mrow></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{(1) 어텐션 부분 블록:}\quad &amp; h = x + \operatorname{MultiHead}\!\left( \operatorname{Norm}_1(x) \right) \\ \text{(2) MLP 부분 블록:}\quad &amp; x_{\text{다음}} = h + \operatorname{MLP}\!\left( \operatorname{Norm}_2(h) \right) \end{aligned} </annotation></semantics></math></p>
+<p>(1)을 풀어 쓰면 1장의 계산 그대로다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mover><mi>x</mi><mo accent="true">̃</mo></mover></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mn>1</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>×</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mover><mi>x</mi><mo accent="true">̃</mo></mover><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><mspace width="0.222em"></mspace><mover><mi>x</mi><mo accent="true">̃</mo></mover><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><mspace width="0.222em"></mspace><mover><mi>x</mi><mo accent="true">̃</mo></mover><msub><mi>W</mi><mi>V</mi></msub></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">헤드별로 자름</mtext><mo stretchy="false" form="postfix">)</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><msup><mi>A</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mrow></msup></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><msub><mrow><mi mathvariant="normal">softmax</mi><mo>&#8289;</mo></mrow><mtext mathvariant="normal">행별</mtext></msub><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Q</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo></mrow></msup><msup><mi>K</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo><mi>⊤</mi></mrow></msup><mi>/</mi><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><mo>+</mo><mi>M</mi><mo stretchy="true" form="postfix">)</mo></mrow></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>×</mo><mi>n</mi><mo>,</mo><mspace width="0.222em"></mspace><mtext mathvariant="normal">헤드마다</mtext><mo stretchy="false" form="postfix">)</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mi>h</mi></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mi>x</mi><mo>+</mo><mrow><mi mathvariant="normal">Concat</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>A</mi><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><msup><mi>V</mi><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo>,</mo><mi>…</mi><mo>,</mo><msup><mi>A</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>h</mi><mo stretchy="false" form="postfix">)</mo></mrow></msup><msup><mi>V</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>h</mi><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><msub><mi>W</mi><mi>O</mi></msub></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>×</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \tilde{x} &amp;= \operatorname{Norm}_1(x) &amp;&amp; (n \times d) \\ Q, K, V &amp;= \tilde{x} W_Q,\ \tilde{x} W_K,\ \tilde{x} W_V &amp;&amp; (\text{헤드별로 자름}) \\ A^{(i)} &amp;= \operatorname{softmax}_{\text{행별}}\!\left( Q^{(i)} K^{(i)\top} / \sqrt{d_k} + M \right) &amp;&amp; (n \times n,\ \text{헤드마다}) \\ h &amp;= x + \operatorname{Concat}\left( A^{(1)} V^{(1)}, \ldots, A^{(h)} V^{(h)} \right) W_O &amp;&amp; (n \times d) \end{aligned} </annotation></semantics></math></p>
+<p>(2)는 1.6의 MLP다. 토큰마다 따로, 올림 투영 → 활성화 함수 → 내림 투영을 거쳐 버스에 더한다. K2처럼 SwiGLU를 쓰면 올림 행렬이 두 개다(챕터 1 2부 2.5).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">MLP</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi mathvariant="normal">SiLU</mi><mo stretchy="false" form="prefix">(</mo><mi>z</mi><msub><mi>W</mi><mtext mathvariant="normal">gate</mtext></msub><mo stretchy="false" form="postfix">)</mo><mo>⊙</mo><mi>z</mi><msub><mi>W</mi><mtext mathvariant="normal">up</mtext></msub><mo stretchy="true" form="postfix">)</mo></mrow><msub><mi>W</mi><mtext mathvariant="normal">down</mtext></msub></mrow><annotation encoding="application/x-tex">\operatorname{MLP}(z) = \left( \operatorname{SiLU}(z W_{\text{gate}}) \odot z W_{\text{up}} \right) W_{\text{down}}</annotation></semantics></math></p>
+<p>여기서 ⊙는 같은 자리끼리의 곱이다. 두 부분 블록의 역할이 분명히 갈린다. 어텐션은 토큰끼리 정보를 <strong>옮기는</strong>(통신) 유일한 곳이고, n×n 격자를 갖는 유일한 곳이다. MLP는 토큰을 섞지 않고 각자 <strong>계산</strong>하며, 파라미터 대부분이 여기 있다(K2는 99.2 %, 챕터 1). 챕터 20이 "통신(attention) 대 계산(MLP)을 코드 줄로 지목하라"고 하는 것이 이 구분이다.</p>
+<p>이 블록을 1.4의 조립도에 끼우면 GPT 전체가 된다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">토큰 번호</mtext><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">임베딩</mtext><mspace width="0.222em"></mspace></mrow></mover><msub><mi>x</mi><mn>0</mn></msub><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">블록 1</mtext><mspace width="0.222em"></mspace></mrow></mover><msub><mi>x</mi><mn>1</mn></msub><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">블록 2</mtext><mspace width="0.222em"></mspace></mrow></mover><mi>⋯</mi><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mrow><mtext mathvariant="normal">블록 </mtext><mspace width="0.333em"></mspace></mrow><mi>L</mi><mspace width="0.222em"></mspace></mrow></mover><msub><mi>x</mi><mi>L</mi></msub><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><msub><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mtext mathvariant="normal">최종</mtext></msub><mspace width="0.222em"></mspace></mrow></mover><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">언임베딩</mtext><mspace width="0.222em"></mspace></mrow></mover><mtext mathvariant="normal">로짓</mtext><mover><mo>→</mo><mrow><mspace width="0.222em"></mspace><mtext mathvariant="normal">softmax</mtext><mi>/</mi><mi>T</mi><mspace width="0.222em"></mspace></mrow></mover><mi>P</mi></mrow><annotation encoding="application/x-tex"> \text{토큰 번호} \xrightarrow{\ \text{임베딩}\ } x_0 \xrightarrow{\ \text{블록 1}\ } x_1 \xrightarrow{\ \text{블록 2}\ } \cdots \xrightarrow{\ \text{블록 } L\ } x_L \xrightarrow{\ \operatorname{Norm}_{\text{최종}}\ } \xrightarrow{\ \text{언임베딩}\ } \text{로짓} \xrightarrow{\ \text{softmax}/T\ } P </annotation></semantics></math></p>
+<p>블록 하나에 들어가는 것을 세면 다섯 번째 질문의 답이 된다. 정규화 두 개, 어텐션 하나(행렬 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><msub><mi>W</mi><mi>V</mi></msub><mo>,</mo><msub><mi>W</mi><mi>O</mi></msub></mrow><annotation encoding="application/x-tex">W_Q, W_K, W_V, W_O</annotation></semantics></math>와 n×n 격자), MLP 하나(행렬 두세 개), 잔차 덧셈 두 개. 그리고 이 한 장이 L [번] 반복된다. 원 논문은 인코더·디코더 각각 6층(R1), K2는 61층이다. 덧셈 두 개는 파라미터가 0개이고 계산도 거의 들지 않지만 이 두 개가 없으면 61층은 학습되지 않는다.</p>
+<p>층을 왜 여러 번 쌓을까? Welch Labs 「How Models Learn」 3부는 같은 뉴런 수를 넓게 놓을 때와 깊게 쌓을 때를 직접 비교한다. 지도의 벨기에·네덜란드 국경을 맞추는 문제에서, 한 층에 뉴런을 8개, 128개, 1,024개, 10만 개로 늘려도 국경 몇 군데를 끝내 못 맞춘다. 그런데 뉴런 128개를 32개씩 4층으로 쌓은 모델(출력 2개를 더해 130개)이 10만 개짜리 한 층보다 국경을 더 정확히 그린다(영상의 실험 결과). 뒤 층이 앞 층이 접어 놓은 지도를 다시 접기 때문에, 층마다 나눌 수 있는 영역 수가 곱으로 늘어난다는 것이 영상의 설명이다. 블록을 L번 쌓는 이유를 기하로 본 것이다. 다만 3장에서 본 것처럼 깊이를 쌓으려면 잔차 연결과 정규화가 함께 있어야 학습이 된다.</p>
+<p>여기까지가 첫 읽기다. 어텐션은 행렬 곱 네 번과 마스크·소프트맥스로 쓸 수 있고(2.1), 그중 활성값끼리 곱하는 두 번이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>을 만든다(2.2). 인과 마스크 덕분에 앞의 K, V를 캐시로 재사용할 수 있다(2.2). 층은 입력에 고칠 만큼만 더하므로 기울기가 덧셈을 타고 바닥까지 가고(2.3), 정규화를 층 입구에 두어 그 지름길을 끊지 않으면서 크기를 맞춘다(2.4). 이 모두가 블록 한 장에 들어 있다(2.5).</p>
+<h3 id="s11">직접 해 보기</h3>
+<p>종이와 계산기만 있으면 된다. 답은 접어 두었다.</p>
+<p><strong>① 모양 따라가기.</strong> 토큰 n = 5, 차원 d = 8, 헤드 h = 2인 멀티헤드 어텐션에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mi>d</mi><mi>/</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">d_k = d_v = d/h</annotation></semantics></math>로 잡는다. X, 헤드 하나의 Q, 헤드 하나의 S, 이어 붙인 결과, 최종 출력의 모양을 적고, 이 층의 파라미터 수(편향 제외)와 점수 칸 수를 구하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">d_k = 4</annotation></semantics></math>. X: 5 × 8, 헤드 하나의 Q: 5 × 4, S와 A: 5 × 5, 헤드 출력: 5 × 4, 이어 붙인 결과: 5 × 8, 최종 출력(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math>: 8 × 8을 곱한 뒤): 5 × 8. 파라미터는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>Q</mi></msub><mo>,</mo><msub><mi>W</mi><mi>K</mi></msub><mo>,</mo><msub><mi>W</mi><mi>V</mi></msub><mo>,</mo><msub><mi>W</mi><mi>O</mi></msub></mrow><annotation encoding="application/x-tex">W_Q, W_K, W_V, W_O</annotation></semantics></math>가 각각 8 × 8이라 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>64</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">4 \times 64 =</annotation></semantics></math> <strong>256 [개]</strong>. 점수 칸은 헤드 2 [개] × 25 [칸] = <strong>50 [칸]</strong>으로 활성값이다. n이 10이 되면 파라미터는 256 [개] 그대로이고 점수 칸은 200 [칸]이 된다.</p>
+</details>
+
+<p><strong>② 점수 연산과 투영 연산.</strong> n = 1,000, d = 512일 때 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math>의 FLOPs, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math>의 FLOPs, Q·K·V·출력 투영 네 개의 FLOPs를 구하라. 어느 쪽이 큰가?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math>: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>1</mn><mo>,</mo><msup><mn>000</mn><mn>2</mn></msup><mo>×</mo><mn>512</mn><mo>=</mo><mn>1.024</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">2 \times 1{,}000^2 \times 512 = 1.024 \times 10^9</annotation></semantics></math></span>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math>: 같은 값. 합 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.048</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">2.048 \times 10^9</annotation></semantics></math> [FLOPs]. 투영: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mo>×</mo><mn>1</mn><mo>,</mo><mn>000</mn><mo>×</mo><msup><mn>512</mn><mn>2</mn></msup><mo>=</mo><mn>2.097</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">8 \times 1{,}000 \times 512^2 = 2.097 \times 10^9</annotation></semantics></math></span> [FLOPs]. 거의 같고 투영이 조금 크다. n = 1,000이 교차점 2d = 1,024에 아주 가깝기 때문이다.</p>
+</details>
+
+<p><strong>③ 교차점.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>4</mn><mo>,</mo><mn>096</mn></mrow><annotation encoding="application/x-tex">d = 4{,}096</annotation></semantics></math>인 모델에서 어텐션 점수 연산이 투영 연산을 넘는 토큰 수는? MLP(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>=</mo><mn>4</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">d_{ff} = 4d</annotation></semantics></math>, 행렬 두 개)까지 포함한 층 전체의 선형 연산을 넘는 토큰 수는?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi><mo>=</mo></mrow><annotation encoding="application/x-tex">n = 2d =</annotation></semantics></math> <strong>8,192 [토큰]</strong>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>6</mn><mi>d</mi><mo>=</mo></mrow><annotation encoding="application/x-tex">n = 6d =</annotation></semantics></math> <strong>24,576 [토큰]</strong>. 같은 모델이라도 "무엇과 비교하느냐"에 따라 교차점이 세 배 차이 난다.</p>
+</details>
+
+<p><strong>④ 마스크 칸 세기.</strong> n = 4인 인과 마스크에서 살아남는 칸은 몇 개인가? 4행 1열에서 4열까지, 1행에서 살아남는 칸은?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>5</mn><mi>/</mi><mn>2</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">4 \times 5 / 2 =</annotation></semantics></math> <strong>10 [칸]</strong> (16칸 중). 1행(첫 토큰)은 자기 자신 1칸만 남으므로 소프트맥스 결과가 [1, 0, 0, 0]이다. 첫 토큰의 어텐션 출력은 언제나 자기 V 그대로다.</p>
+</details>
+
+<p><strong>⑤ 잔차의 기울기.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">y = x + f(x)</annotation></semantics></math>이고 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">f(x) = x^2</annotation></semantics></math>일 때 x = 3에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>y</mi><mi>/</mi><mi>d</mi><mi>x</mi></mrow><annotation encoding="application/x-tex">dy/dx</annotation></semantics></math>는? <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0.1</mn><mi>x</mi></mrow><annotation encoding="application/x-tex">f(x) = 0.1x</annotation></semantics></math>라면? 잔차 없이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0.1</mn><mi>x</mi></mrow><annotation encoding="application/x-tex">y = f(x) = 0.1x</annotation></semantics></math>를 61층 이어 붙이면 기울기는?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2</mn><mi>x</mi><mo>=</mo></mrow><annotation encoding="application/x-tex">1 + 2x =</annotation></semantics></math> <strong>7</strong>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mn>0.1</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">1 + 0.1 =</annotation></semantics></math> <strong>1.1</strong>. 잔차 없이 61층이면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>0.1</mn><mn>61</mn></msup><mo>=</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>61</mn></mrow></msup></mrow><annotation encoding="application/x-tex">0.1^{61} = 10^{-61}</annotation></semantics></math>로 사실상 0. 잔차가 있으면 같은 층 61개라도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>1.1</mn><mn>61</mn></msup><annotation encoding="application/x-tex">1.1^{61}</annotation></semantics></math>로 0이 되지는 않는다(대신 커지므로 정규화가 필요하다).</p>
+</details>
+
+<p><strong>⑥ 정규화 손 계산.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mn>2</mn><mo>,</mo><mi>−</mi><mn>2</mn><mo>,</mo><mn>2</mn><mo>,</mo><mi>−</mi><mn>2</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">x = [2, -2, 2, -2]</annotation></semantics></math>의 LayerNorm(γ = 1, β = 0, ε 무시)과 RMSNorm을 구하라. 왜 같은가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>평균 0, 분산 4, 표준편차 2 → LayerNorm <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1</mn><mo>,</mo><mi>−</mi><mn>1</mn><mo>,</mo><mn>1</mn><mo>,</mo><mi>−</mi><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1, -1, 1, -1]</annotation></semantics></math>. RMS = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mrow><mo stretchy="false" form="prefix">(</mo><mn>4</mn><mo>+</mo><mn>4</mn><mo>+</mo><mn>4</mn><mo>+</mo><mn>4</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>4</mn></mrow></msqrt><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\sqrt{(4+4+4+4)/4} = 2</annotation></semantics></math> → RMSNorm도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1</mn><mo>,</mo><mi>−</mi><mn>1</mn><mo>,</mo><mn>1</mn><mo>,</mo><mi>−</mi><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1, -1, 1, -1]</annotation></semantics></math>. 평균이 이미 0이면 분산과 제곱 평균이 같아 두 방법이 같은 답을 낸다. RMSNorm은 "평균은 대개 0 근처"라는 데 기대어 평균 빼기를 생략한 것이다.</p>
+</details>
+
+<hr />
+<h2 id="s12">2부 두 번째 읽기: K2로 다시 계산하고, 다른 얼굴을 알아보기</h2>
+<h3 id="s13">2.1 K2 config에서 읽는 숫자 [챕터 2.1·2.5 → 3.3]</h3>
+<p>K2 <code>config.json</code>(R6)에서 이 챕터에 필요한 값을 필드 이름 그대로 옮긴다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>필드</th>
+<th>값</th>
+<th>이 챕터에서 갖는 뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hidden_size</code></td>
+<td>7,168</td>
+<td>버스(잔차 스트림)의 차원 d</td>
+</tr>
+<tr>
+<td><code>num_hidden_layers</code></td>
+<td>61</td>
+<td>블록 수 L</td>
+</tr>
+<tr>
+<td><code>num_attention_heads</code></td>
+<td>64</td>
+<td>헤드 수 h</td>
+</tr>
+<tr>
+<td><code>num_key_value_heads</code></td>
+<td>64</td>
+<td>KV 헤드 수 (쿼리 헤드와 같음)</td>
+</tr>
+<tr>
+<td><code>qk_nope_head_dim</code></td>
+<td>128</td>
+<td>헤드 하나의 Q·K 중 위치 정보 없는 부분</td>
+</tr>
+<tr>
+<td><code>qk_rope_head_dim</code></td>
+<td>64</td>
+<td>헤드 하나의 Q·K 중 위치 정보(RoPE) 부분</td>
+</tr>
+<tr>
+<td><code>v_head_dim</code></td>
+<td>128</td>
+<td>헤드 하나의 V 길이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>v</mi></msub><annotation encoding="application/x-tex">d_v</annotation></semantics></math></td>
+</tr>
+<tr>
+<td><code>q_lora_rank</code></td>
+<td>1,536</td>
+<td>Q를 만들 때 거치는 압축 차원 (MLA)</td>
+</tr>
+<tr>
+<td><code>kv_lora_rank</code></td>
+<td>512</td>
+<td>K·V를 만들 때 거치는 압축 차원 (MLA)</td>
+</tr>
+<tr>
+<td><code>vocab_size</code></td>
+<td>163,840</td>
+<td>어휘 수</td>
+</tr>
+<tr>
+<td><code>max_position_embeddings</code></td>
+<td>131,072</td>
+<td>최대 문맥 길이</td>
+</tr>
+<tr>
+<td><code>rope_scaling.original_max_position_embeddings</code> · <code>factor</code></td>
+<td>4,096 · 32.0</td>
+<td>원래 문맥과 늘린 배수</td>
+</tr>
+<tr>
+<td><code>rms_norm_eps</code></td>
+<td>1e-06</td>
+<td>RMSNorm의 ε</td>
+</tr>
+<tr>
+<td><code>architectures</code></td>
+<td><code>DeepseekV3ForCausalLM</code></td>
+<td>DeepSeek-V3 구조를 그대로 씀</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 줄을 먼저 맞춰 본다. 최대 문맥은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>,</mo><mn>096</mn><mo>×</mo><mn>32</mn><mo>=</mo><mn>131</mn><mo>,</mo><mn>072</mn></mrow><annotation encoding="application/x-tex">4{,}096 \times 32 = 131{,}072</annotation></semantics></math></span> [토큰]으로, 원래 4K로 학습한 위치 정보를 32배로 늘려 128K를 만들었다는 뜻이다(늘리는 방법 YaRN은 챕터 3의 위치 인코딩에서 다룬다). 그리고 <code>rms_norm_eps</code>가 있다는 것은 정규화가 4장의 RMSNorm이라는 뜻이다. 블록마다 RMSNorm 두 개(γ가 7,168 [개]씩)와 마지막 정규화 하나를 세면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>×</mo><mn>61</mn><mo>+</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>=</mo><mn>881</mn><mo>,</mo><mn>664</mn></mrow><annotation encoding="application/x-tex">2 \times 7{,}168 \times 61 + 7{,}168 = 881{,}664</annotation></semantics></math></span> [개]다. 1조 개 모델에서 백만 개도 안 되는 다이얼이 61층 전체의 크기를 맞추고 있다. (DeepSeek-V3 구현의 MLA 내부 정규화는 여기서 세지 않았다. 부록 B.)</p>
+<h3 id="s14">2.2 K2의 어텐션은 모양이 조금 다르다: MLA [챕터 2.1 → 3.3]</h3>
+<p>1장의 공식에 K2 숫자를 넣으면 이상한 점이 하나 보인다. 헤드 하나의 Q·K 길이는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>128</mn><mo>+</mo><mn>64</mn><mo>=</mo><mn>192</mn></mrow><annotation encoding="application/x-tex">d_k = 128 + 64 = 192</annotation></semantics></math> [차원], V 길이는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">d_v = 128</annotation></semantics></math> [차원]이다. 그러면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mn>64</mn><mo>×</mo><mn>192</mn><mo>=</mo><mn>12</mn><mo>,</mo><mn>288</mn></mrow><annotation encoding="application/x-tex">h d_k = 64 \times 192 = 12{,}288</annotation></semantics></math></span>이고 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mn>64</mn><mo>×</mo><mn>128</mn><mo>=</mo><mn>8</mn><mo>,</mo><mn>192</mn></mrow><annotation encoding="application/x-tex">h d_v = 64 \times 128 = 8{,}192</annotation></semantics></math></span>로, 둘 다 버스 차원 7,168과 다르다. 1장에서 "보통 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>d</mi><mi>/</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">d_k = d / h</annotation></semantics></math>"라고 했지만 K2는 그 관례를 따르지 않는다. 헤드를 이어 붙인 8,192 [차원]은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math>(8,192 × 7,168)가 다시 7,168로 돌려놓는다. 1장의 모양 규칙은 그대로이고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">h d_k = d</annotation></semantics></math>라는 편의상의 가정만 빠졌다.</p>
+<p>또 하나는 K와 V를 만드는 길이다. K2는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><msub><mi>W</mi><mi>K</mi></msub></mrow><annotation encoding="application/x-tex">X W_K</annotation></semantics></math>로 바로 가지 않고, 토큰 벡터를 먼저 512 [차원] (<code>kv_lora_rank</code>)의 작은 <strong>잠재 벡터(latent vector)</strong>로 압축한 뒤, 거기서 헤드마다의 K(위치 없는 128 [차원])와 V(128 [차원])를 펼쳐 낸다. 위치 정보 64 [차원]은 따로 만들어 모든 헤드가 함께 쓴다. 이것이 <strong>MLA</strong>이고 DeepSeek-V2(R9)가 도입했다. Q도 1,536 [차원]으로 한 번 압축했다가 펼친다. 이 챕터에서 필요한 결론은 두 가지뿐이다. 점수를 구하는 내적은 여전히 헤드마다 192 [차원]짜리 q와 k의 내적이므로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>192</mn></msqrt><mo>≈</mo><mn>13.9</mn></mrow><annotation encoding="application/x-tex">\sqrt{192} \approx 13.9</annotation></semantics></math>로 나누고, 점수 격자는 여전히 헤드마다 n × n이다. 그리고 캐시에 무엇을 저장할지가 달라진다(2.4). 압축의 원리와 왜 위치 정보만 따로 떼는지는 챕터 3.3에서 다룬다.</p>
+<h3 id="s15">2.3 K2의 점수 비용: 4K, 32K, 128K [챕터 2.2 → 3.8]</h3>
+<p>2장의 계산을 K2 한 층에 그대로 적용한다. 헤드마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math>이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><msup><mi>n</mi><mn>2</mn></msup><mo>×</mo><mn>192</mn></mrow><annotation encoding="application/x-tex">2 n^2 \times 192</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math>가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><msup><mi>n</mi><mn>2</mn></msup><mo>×</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">2 n^2 \times 128</annotation></semantics></math> [FLOPs]이고 헤드가 64 [개]이므로</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">층당 점수 연산</mtext><mo>=</mo><mn>64</mn><mo>×</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo>×</mo><mn>192</mn><mo>+</mo><mn>2</mn><mo>×</mo><mn>128</mn><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>n</mi><mn>2</mn></msup><mo>=</mo><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><msup><mi>n</mi><mn>2</mn></msup><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs</mtext><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\text{층당 점수 연산} = 64 \times \left( 2 \times 192 + 2 \times 128 \right) n^2 = 40{,}960\, n^2\ [\text{FLOPs}]</annotation></semantics></math></p>
+<p>이다(마스크로 지워질 칸까지 모두 계산한 경우. 지워질 칸을 건너뛰면 절반). 투영 쪽은 챕터 1 부록 A의 K2 한 층 어텐션 파라미터 101,122,048 [개]를 쓴다. 토큰마다 2 [FLOPs/개]이므로 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>101</mn><mo>,</mo><mn>122</mn><mo>,</mo><mn>048</mn><mo>×</mo><mi>n</mi></mrow><annotation encoding="application/x-tex">2 \times 101{,}122{,}048 \times n</annotation></semantics></math></span> [FLOPs]다. 점수 행렬을 bf16으로 통째로 저장한다면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><msup><mi>n</mi><mn>2</mn></msup><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">64 \times n^2 \times 2</annotation></semantics></math> [bytes]가 든다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문맥 n [토큰]</th>
+<th>층당 점수 연산 [FLOPs]</th>
+<th>마스크 절반</th>
+<th>층당 투영 연산 [FLOPs]</th>
+<th>점수 ÷ 투영</th>
+<th>층당 점수 행렬 (bf16)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4,096</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.87</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">6.87 \times 10^{11}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.44</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">3.44 \times 10^{11}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8.28</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">8.28 \times 10^{11}</annotation></semantics></math></td>
+<td>0.83</td>
+<td>2.15 GB</td>
+</tr>
+<tr>
+<td>32,768</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.40</mn><mo>×</mo><msup><mn>10</mn><mn>13</mn></msup></mrow><annotation encoding="application/x-tex">4.40 \times 10^{13}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.20</mn><mo>×</mo><msup><mn>10</mn><mn>13</mn></msup></mrow><annotation encoding="application/x-tex">2.20 \times 10^{13}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.63</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">6.63 \times 10^{12}</annotation></semantics></math></td>
+<td>6.6</td>
+<td>137 GB</td>
+</tr>
+<tr>
+<td>131,072</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7.04</mn><mo>×</mo><msup><mn>10</mn><mn>14</mn></msup></mrow><annotation encoding="application/x-tex">7.04 \times 10^{14}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.52</mn><mo>×</mo><msup><mn>10</mn><mn>14</mn></msup></mrow><annotation encoding="application/x-tex">3.52 \times 10^{14}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.65</mn><mo>×</mo><msup><mn>10</mn><mn>13</mn></msup></mrow><annotation encoding="application/x-tex">2.65 \times 10^{13}</annotation></semantics></math></td>
+<td>26.5</td>
+<td>2,199 GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>문맥이 32배(4K → 128K) 늘 때 투영은 32 [배], 점수는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>32</mn><mn>2</mn></msup><mo>=</mo><mn>1</mn><mo>,</mo><mn>024</mn></mrow><annotation encoding="application/x-tex">32^2 = 1{,}024</annotation></semantics></math> [배] 늘었다. 4K에서는 점수가 투영보다 작지만 128K에서는 26.5배가 된다. 마지막 열은 점수 행렬을 통째로 저장하면 128K에서 <strong>한 층에만</strong> 2 TB가 넘게 든다는 뜻이다. 2장에서 말한 FlashAttention 같은 조각 계산 없이는 128K 문맥이 아예 불가능한 이유다. 챕터 20의 "<code>block_size</code> 16 → 128" 실험은 n을 8 [배] 늘리므로 점수 부분만 보면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>8</mn><mn>2</mn></msup><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">8^2 = 64</annotation></semantics></math> [배]의 일이 생긴다. 실측 시간이 64배보다 작게 나온다면 그 작은 모델에서는 아직 투영 쪽 비용이 크다는 뜻이다.</p>
+<p>디코드(토큰 하나씩)로 보면 같은 비용이 n에 비례하는 모양으로 나타난다. 128K 번째 토큰 하나를 쓸 때, 새 쿼리 하나가 캐시의 131,072 [개] 키·값과 계산하는 양은 층당 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>40</mn><mo>,</mo><mn>960</mn><mo>×</mo><mn>131</mn><mo>,</mo><mn>072</mn><mo>≈</mo><mn>5.37</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">40{,}960 \times 131{,}072 \approx 5.37 \times 10^9</annotation></semantics></math></span> [FLOPs]이고 61층이면 약 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.27</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">3.27 \times 10^{11}</annotation></semantics></math> [FLOPs]다. 식 ③의 토큰당 파라미터 연산 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mo>≈</mo><mn>6.57</mn><mo>×</mo><msup><mn>10</mn><mn>10</mn></msup></mrow><annotation encoding="application/x-tex">2 \times 32{,}860{,}471{,}296 \approx 6.57 \times 10^{10}</annotation></semantics></math></span> [FLOPs]의 약 5.0 [배]다. 문맥이 충분히 길면 토큰 하나를 쓰는 데도 "다이얼을 쓰는 일"보다 "앞 문장을 다시 보는 일"이 더 커진다. (이 계산은 MLA를 펼친 형태로 센 것이다. 실제 서빙 커널이 쓰는 흡수(absorb) 형태에서는 내적 길이가 달라진다. 부록 B.)</p>
+<h3 id="s16">2.4 K2의 교차점 [챕터 2.2]</h3>
+<p>2장의 교차점을 K2로 구한다. 두 가지 기준이 있다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">어텐션 투영과 비교:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><msup><mi>n</mi><mn>2</mn></msup><mo>=</mo><mn>2</mn><mo>×</mo><mn>101</mn><mo>,</mo><mn>122</mn><mo>,</mo><mn>048</mn><mspace width="0.167em"></mspace><mi>n</mi></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>⇒</mo><mspace width="0.222em"></mspace><mi>n</mi><mo>≈</mo><mn>4</mn><mo>,</mo><mn>938</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">토큰</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">모델 전체(식 ③)와 비교:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mn>61</mn><mo>×</mo><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><msup><mi>n</mi><mn>2</mn></msup><mo>=</mo><mn>2</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mspace width="0.167em"></mspace><mi>n</mi></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>⇒</mo><mspace width="0.222em"></mspace><mi>n</mi><mo>≈</mo><mn>26</mn><mo>,</mo><mn>304</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">토큰</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{어텐션 투영과 비교:}\quad &amp; 40{,}960\, n^2 = 2 \times 101{,}122{,}048\, n &amp;&amp;\Rightarrow\ n \approx 4{,}938\ [\text{토큰}] \\ \text{모델 전체(식 ③)와 비교:}\quad &amp; 61 \times 40{,}960\, n^2 = 2 \times 32{,}860{,}471{,}296\, n &amp;&amp;\Rightarrow\ n \approx 26{,}304\ [\text{토큰}] \end{aligned} </annotation></semantics></math></p>
+<p>마스크로 지워질 칸을 건너뛰는 커널이라면 둘 다 두 배가 되어 약 9,875 [토큰]과 약 52,607 [토큰]이다. 정리하면 K2에서 어텐션 점수 연산은 문맥 약 5K~10K에서 어텐션 자체의 투영을 넘고, 약 26K~53K에서 <strong>모델 전체의 파라미터 연산</strong>을 넘는다. 2장의 단순한 규칙 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi><mo>=</mo><mn>14</mn><mo>,</mo><mn>336</mn></mrow><annotation encoding="application/x-tex">n = 2d = 14{,}336</annotation></semantics></math>과 다른 것은 K2의 헤드 차원이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>/</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">d/h</annotation></semantics></math>가 아니고(2.2), MLA의 압축 덕분에 투영 파라미터가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">4d^2</annotation></semantics></math>보다 작기 때문이다(<span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><mn>7</mn><mo>,</mo><msup><mn>168</mn><mn>2</mn></msup><mo>≈</mo><mn>2.06</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup></mrow><annotation encoding="application/x-tex">4 \times 7{,}168^2 \approx 2.06 \times 10^8</annotation></semantics></math></span> 대 실제 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.01</mn><mo>×</mo><msup><mn>10</mn><mn>8</mn></msup></mrow><annotation encoding="application/x-tex">1.01 \times 10^8</annotation></semantics></math>). 그리고 MoE(챕터 3.5) 덕분에 활성 파라미터가 작아 "모델 전체" 기준의 교차점이 생각보다 가깝다. 128K를 지원하는 모델에게 26K는 문맥 범위의 앞쪽 5분의 1이다. 챕터 3의 선형 어텐션 계열이 이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> 항 자체를 없애려는 이유가 여기 있다.</p>
+<h3 id="s17">2.5 K2의 KV 캐시: 식 ②와 MLA [챕터 2.2 → 3.3, 3.8]</h3>
+<p>식 ②는 K와 V의 길이가 같다고 보고 "2 × 헤드 차원"으로 적었다. K2는 K가 192, V가 128 [차원]이라 길이가 다르므로 "K 길이 + V 길이"로 바꿔 쓴다. MLA 없이 헤드마다 K와 V를 그대로 캐시한다면 토큰 하나에</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">층</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>64</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">헤드</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>192</mn><mo>+</mo><mn>128</mn><mo stretchy="false" form="postfix">)</mo><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">차원</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes</mtext><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mn>2</mn><mo>,</mo><mn>498</mn><mo>,</mo><mn>560</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>2.50</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">MB</mtext></mrow><annotation encoding="application/x-tex">61\ [\text{층}] \times 64\ [\text{헤드}] \times (192 + 128)\ [\text{차원}] \times 2\ [\text{bytes}] = 2{,}498{,}560\ [\text{bytes}] \approx 2.50\ \text{MB}</annotation></semantics></math></p>
+<p>가 든다. 128K 문맥 하나면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.50</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">MB</mtext><mo>×</mo><mn>131</mn><mo>,</mo><mn>072</mn><mo>≈</mo><mn>327</mn></mrow><annotation encoding="application/x-tex">2.50\ \text{MB} \times 131{,}072 \approx 327</annotation></semantics></math></span> GB다. 가중치(FP8 약 1,026 GB, 챕터 1)의 3분의 1을 문맥 하나가 차지한다.</p>
+<p>MLA는 헤드별 K, V 대신 압축된 잠재 벡터 512 [차원]과 공유 위치 키 64 [차원]만 캐시하고, 필요할 때 펼친다(R9). 그러면 토큰 하나에</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>512</mn><mo>+</mo><mn>64</mn><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mn>2</mn><mo>=</mo><mn>70</mn><mo>,</mo><mn>272</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>70.3</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">KB</mtext></mrow><annotation encoding="application/x-tex">61 \times (512 + 64) \times 2 = 70{,}272\ [\text{bytes}] \approx 70.3\ \text{KB}</annotation></semantics></math></p>
+<p>이고 128K 문맥 하나에 약 9.21 GB다. 헤드별 저장의 약 35.6분의 1이다. 문맥별로 정리하면 이렇다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문맥 n [토큰]</th>
+<th>헤드별 K·V 저장 (bf16)</th>
+<th>MLA 잠재 벡터 저장 (bf16)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4,096</td>
+<td>10.2 GB</td>
+<td>0.29 GB</td>
+</tr>
+<tr>
+<td>32,768</td>
+<td>81.9 GB</td>
+<td>2.30 GB</td>
+</tr>
+<tr>
+<td>131,072</td>
+<td>327 GB</td>
+<td>9.21 GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 열 모두 정확히 n에 비례한다. 2장에서 본 대로 캐시는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> 연산을 n으로 바꾸는 대가로 n에 비례하는 메모리를 들고 다니고, 디코드 때마다 이것을 <strong>전부 읽는다</strong>. 식 ⑤의 "토큰당 읽는 바이트"에 KV가 들어가는 이유이고, MLA가 줄이려는 것이 바로 이 바이트다. 캐시 정밀도를 bf16으로 둔 것은 가정이다(부록 B). DeepSeek-V2 논문은 MLA로 KV 캐시를 DeepSeek 67B 대비 93.3 [%] 줄였다고 보고한다(R9). 위의 35.6분의 1(약 97.2 [%] 감소)은 비교 대상이 다르므로 그 숫자와 직접 맞추지 않는다.</p>
+<h3 id="s18">2.6 같은 놈의 다른 얼굴 (가가 가다)</h3>
+<p><strong>가중합</strong>은 이 챕터에서 행렬 곱이라는 얼굴로 모든 곳에 있다. 1.1의 뉴런, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><msub><mi>W</mi><mi>Q</mi></msub></mrow><annotation encoding="application/x-tex">XW_Q</annotation></semantics></math> 같은 투영, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math>의 점수, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math>의 섞기, MLP의 올림·내림이 모두 "곱해서 더하기"를 줄 단위로 모은 것이다. 2장의 비용 계산이 "<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>a</mi><mi>b</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">2abc</annotation></semantics></math>" 한 규칙으로 끝난 이유다. 달라지는 것은 곱하는 상대가 파라미터인가 활성값인가이고, 그 차이가 n에 비례하는 비용과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>에 비례하는 비용을 가른다.</p>
+<p><strong>덧셈 노드</strong>는 1.3의 손 계산에서 "기울기를 그대로 나눠 주는 곳"이었고, 이 챕터에서는 잔차 연결, 잔차 스트림, ResNet의 지름길, 블록 안의 <code>x = x + attn(norm(x))</code> 한 줄로 나타난다. 모두 같은 "+"다.</p>
+<p><strong>인과 마스크</strong>는 학습에서는 "답을 미리 보지 않기", 추론에서는 "KV 캐시를 쓸 수 있음", 비용에서는 "점수 칸이 절반"으로 세 번 얼굴을 바꾼다. 챕터 20의 "causal = KV cache"가 이 동일성을 줄인 말이다.</p>
+<p><strong>온도</strong>는 세 번째 자리를 얻었다. 1.4의 샘플링 온도 T, 1.5와 이 챕터의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math> 나누기에 이어, 정규화도 크기를 맞춰 소프트맥스와 활성화 함수에 들어가는 숫자의 범위를 다스린다는 점에서 같은 걱정을 한다. 다만 정규화는 나누는 수를 고정하지 않고 토큰마다 계산한다.</p>
+<p><strong>정규화</strong>는 이름이 많다. LayerNorm, RMSNorm, config의 <code>rms_norm_eps</code>, 코드의 <code>ln_1</code>·<code>ln_2</code>·<code>ln_f</code>나 <code>input_layernorm</code>·<code>post_attention_layernorm</code>·<code>norm</code> 같은 이름이 모두 4장의 장치다. 특히 <code>post_attention_layernorm</code>은 이름과 달리 Post-norm이 아니라 <strong>MLP 부분 블록 입구</strong>의 Pre-norm이다. 이름이 "어텐션 뒤"인 것은 위치가 어텐션 부분 블록 다음이기 때문이다.</p>
+<h3 id="s19">2.7 닮았지만 다른 놈</h3>
+<p><strong>Pre-norm과 Post-norm</strong>은 정규화를 쓰는 횟수가 같고 모양도 비슷해 보이지만 지름길이 정규화를 거치는가에서 갈린다. Pre-norm은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>+</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">x + f(\operatorname{Norm}(x))</annotation></semantics></math></span>로 지름길이 깨끗하고, Post-norm은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Norm</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>+</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\operatorname{Norm}(x + f(x))</annotation></semantics></math></span>로 지름길이 층마다 정규화를 통과한다. 그 결과 워밍업 의존성과 깊이에 대한 안정성이 다르다(R5).</p>
+<p><strong>LayerNorm과 RMSNorm</strong>은 둘 다 토큰 하나 안에서 크기를 맞추지만 LayerNorm은 평균을 빼고 β를 더하며 RMSNorm은 둘 다 하지 않는다. 평균이 0인 벡터에서는 같은 답을 낸다(직접 해 보기 ⑥). 한편 BatchNorm은 이름이 닮았지만 <strong>여러 샘플에 걸친</strong> 통계를 쓰므로 토큰 하나씩 처리하는 디코드와 맞지 않는다.</p>
+<p><strong>점수 S와 어텐션 가중치 A</strong>는 둘 다 n × n이지만 S는 소프트맥스 전의 아무 크기나 될 수 있는 내적 값이고, A는 소프트맥스 뒤의 행별 합이 1인 비율이다. 마스크는 S에 −∞를 더하는 것이고, A에서 보면 0이 된다. 둘 다 활성값이며 파라미터 수에 들어가지 않는다.</p>
+<p><strong>KV 캐시와 가중치 메모리</strong>는 둘 다 GPU 메모리를 차지하지만 식이 다르다. 가중치(식 ①)는 파라미터라 문맥과 무관하게 고정이고, KV 캐시(식 ②)는 활성값이라 문맥 길이와 동시 사용자 수에 비례한다. 챕터 1의 "레시피와 요리" 구분이 메모리 계획에서 이렇게 나타난다.</p>
+<p><strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub><annotation encoding="application/x-tex">d_{\text{model}}</annotation></semantics></math>과 헤드 차원</strong>도 헷갈린다. 버스 차원 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>(K2 7,168)는 블록 사이를 흐르는 벡터의 길이이고, 헤드 차원(K2의 Q·K 192, V 128)은 헤드 하나 안에서만 쓰는 길이다. 원 논문에서는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo>×</mo><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">h \times d_k = d</annotation></semantics></math>였지만 K2에서는 그렇지 않다(2.2).</p>
+<hr />
+<h2 id="s20">3부 정리와 점검</h2>
+<h3 id="s21">3.1 분류 지도 (챕터 2 하위 지도)</h3>
+<p>대분류는 "그 개념이 블록에서 무엇을 하는가" 하나의 기준으로 나눴다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대분류</th>
+<th>중분류</th>
+<th>소분류</th>
+<th>챕터</th>
+<th>다섯 식과의 관계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 토큰끼리 섞기</td>
+<td>1.1 행렬로 쓴 어텐션</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>→</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi></mrow><annotation encoding="application/x-tex">X \to Q, K, V</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mi>/</mi><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow><annotation encoding="application/x-tex">QK^\top/\sqrt{d_k}</annotation></semantics></math> / 행별 소프트맥스 / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math></td>
+<td>2.1</td>
+<td>투영 = 식 ③, 점수·섞기 = 식 ④</td>
+</tr>
+<tr>
+<td></td>
+<td>1.2 가리기</td>
+<td>인과 마스크(−∞) / 아래 삼각형 n(n+1)/2</td>
+<td>2.1, 2.2</td>
+<td>KV 캐시가 성립하는 조건 → 식 ②</td>
+</tr>
+<tr>
+<td></td>
+<td>1.3 여러 번 동시에</td>
+<td>멀티헤드 / 자르기 / Concat / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>O</mi></msub><annotation encoding="application/x-tex">W_O</annotation></semantics></math></td>
+<td>2.1</td>
+<td>헤드 수·헤드 차원 → 식 ② 계수</td>
+</tr>
+<tr>
+<td>2. 비용</td>
+<td>2.1 연산</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>a</mi><mi>b</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">2abc</annotation></semantics></math> 규칙 / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi></mrow><annotation encoding="application/x-tex">4n^2 d</annotation></semantics></math> 대 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">8nd^2</annotation></semantics></math> / 교차점 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">n = 2d</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">6d</annotation></semantics></math></td>
+<td>2.2</td>
+<td>식 ③ 대 식 ④</td>
+</tr>
+<tr>
+<td></td>
+<td>2.2 메모리</td>
+<td>점수 행렬 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> / 조각 계산(FlashAttention)</td>
+<td>2.2</td>
+<td>— (활성값 메모리)</td>
+</tr>
+<tr>
+<td></td>
+<td>2.3 재사용</td>
+<td>KV 캐시 / 프리필 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> · 디코드 n / MLA 압축</td>
+<td>2.2, 3.3</td>
+<td>식 ②, 식 ⑤의 KV 읽기</td>
+</tr>
+<tr>
+<td>3. 높이 쌓기</td>
+<td>3.1 지름길</td>
+<td>잔차 연결 / 잔차 스트림 / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><msup><mi>f</mi><mo>′</mo></msup></mrow><annotation encoding="application/x-tex">1 + f&#39;</annotation></semantics></math></td>
+<td>2.3</td>
+<td>— (학습 가능성)</td>
+</tr>
+<tr>
+<td></td>
+<td>3.2 크기 맞추기</td>
+<td>LayerNorm / RMSNorm / ε / 최종 정규화</td>
+<td>2.4</td>
+<td>파라미터 미미 (K2 약 88만 개)</td>
+</tr>
+<tr>
+<td></td>
+<td>3.3 놓는 자리</td>
+<td>Post-norm / Pre-norm / 워밍업</td>
+<td>2.4</td>
+<td>— (학습 안정성)</td>
+</tr>
+<tr>
+<td>4. 조립</td>
+<td>4.1 블록 한 장</td>
+<td>정규화 2 / 어텐션 1 / MLP 1 / 덧셈 2</td>
+<td>2.5</td>
+<td>블록 수 L = 식 ②의 층 수</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s22">3.2 통과 기준</h3>
+<p>다섯 가지가 모두 되면 챕터 2를 통과한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>기준</th>
+<th>할 수 있어야 하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 말로 설명</td>
+<td>책을 덮고 1~5장을 각각 한 문장으로 말한다 (행렬 곱 네 번과 마스크 / 활성값끼리의 곱이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math> / 앞을 못 보니 앞을 다시 안 계산 / 고칠 만큼만 더하는 버스 / 입구에서 크기 맞추기)</td>
+</tr>
+<tr>
+<td>② 손으로 계산</td>
+<td>임의의 n, d, h로 모든 단계의 모양, 점수·투영 FLOPs, 교차점, 식 ②의 KV 캐시, LayerNorm·RMSNorm 값을 단위까지 계산한다</td>
+</tr>
+<tr>
+<td>③ 분류</td>
+<td>3.1 표를 백지에 대분류 → 중분류까지 쓰고, 1장 표의 숫자 각각이 파라미터인지 활성값인지, n에 몇 제곱으로 자라는지 말한다</td>
+</tr>
+<tr>
+<td>④ 알아보기</td>
+<td>코드의 <code>x = x + attn(norm(x))</code>, <code>keys.append(k)</code>, <code>scores.masked_fill(mask, -inf)</code>, <code>post_attention_layernorm</code>이 각각 이 챕터의 무엇인지 알아본다</td>
+</tr>
+<tr>
+<td>⑤ 이웃과 구분</td>
+<td>Pre-norm vs Post-norm, LayerNorm vs RMSNorm, 점수 S vs 어텐션 가중치 A, KV 캐시 vs 가중치 메모리를 한 문장씩 구분한다</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s23">3.3 확인문제와 답</h3>
+<p><strong>Q1. (말로 설명)</strong> 읽기 전 질문 1번에 답하라. 문장이 두 배가 되면 일은 몇 배가 되나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>부분마다 다르다. 토큰마다 파라미터를 쓰는 투영과 MLP는 2 [배]이고, 토큰끼리 내적하는 점수 계산(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">AV</annotation></semantics></math>)은 4 [배]다. 짧은 문장에서는 앞쪽이 크므로 전체가 2배에 가깝고, 문장이 길수록 4배에 가까워진다. 경계는 투영만과 비교하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">n = 2d</annotation></semantics></math> 근처다 (2.2).</p>
+</details>
+
+<p><strong>Q2. (계산)</strong> 원 논문 기본 모델(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">d = 512</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">h = 8</annotation></semantics></math>, MLP <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>=</mo><mn>2</mn><mo>,</mo><mn>048</mn></mrow><annotation encoding="application/x-tex">d_{ff} = 2{,}048</annotation></semantics></math>)의 한 층에서 어텐션 파라미터(편향 제외)와 MLP 파라미터(편향 제외)는 각각 몇 개인가? 문맥이 512에서 2,048로 늘면 각각 어떻게 바뀌나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>어텐션 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><msup><mn>512</mn><mn>2</mn></msup><mo>=</mo></mrow><annotation encoding="application/x-tex">4 \times 512^2 =</annotation></semantics></math> <strong>1,048,576 [개]</strong>, MLP <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>512</mn><mo>×</mo><mn>2</mn><mo>,</mo><mn>048</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">2 \times 512 \times 2{,}048 =</annotation></semantics></math></span> <strong>2,097,152 [개]</strong>. 문맥이 늘어도 둘 다 그대로다. 문맥을 따라 바뀌는 것은 활성값(Q, K, V, 점수 행렬)과 연산량이다 (2.1).</p>
+</details>
+
+<p><strong>Q3. (계산)</strong> n = 4,096, 헤드 32 [개], bf16에서 한 층의 점수 행렬을 통째로 저장하면 몇 바이트인가? 이 모델이 32층이면?</p>
+<details>
+
+<summary>답</summary>
+
+<p><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>,</mo><msup><mn>096</mn><mn>2</mn></msup><mo>×</mo><mn>32</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>1</mn><mo>,</mo><mn>073</mn><mo>,</mo><mn>741</mn><mo>,</mo><mn>824</mn></mrow><annotation encoding="application/x-tex">4{,}096^2 \times 32 \times 2 = 1{,}073{,}741{,}824</annotation></semantics></math></span> [bytes] <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> <strong>1.07 GB/층</strong>, 32층이면 약 <strong>34.4 GB</strong>. 그래서 실제 구현은 점수 행렬을 통째로 쓰지 않고 조각으로 계산한다(FlashAttention). 연산량은 줄지 않는다 (2.2).</p>
+</details>
+
+<p><strong>Q4. (계산)</strong> 층 32 [개], KV 헤드 8 [개], 헤드 차원 128, bf16인 모델의 토큰당 KV 캐시와 32K 문맥 하나의 KV 캐시를 식 ②로 구하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>토큰당 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>8</mn><mo>×</mo><mn>128</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>131</mn><mo>,</mo><mn>072</mn></mrow><annotation encoding="application/x-tex">2 \times 32 \times 8 \times 128 \times 2 = 131{,}072</annotation></semantics></math></span> [bytes] = <strong>128 KiB</strong>. 32K(32,768) 토큰이면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>131</mn><mo>,</mo><mn>072</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>768</mn><mo>=</mo><mn>4</mn><mo>,</mo><mn>294</mn><mo>,</mo><mn>967</mn><mo>,</mo><mn>296</mn></mrow><annotation encoding="application/x-tex">131{,}072 \times 32{,}768 = 4{,}294{,}967{,}296</annotation></semantics></math></span> [bytes] = <strong>4 GiB</strong>. KV 헤드를 쿼리 헤드보다 적게 두는 방식(GQA)과 K2의 MLA는 이 숫자를 줄이는 서로 다른 방법이다(챕터 3.3).</p>
+</details>
+
+<p><strong>Q5. (설명)</strong> 읽기 전 질문 2번에 답하라. 앞 문장의 계산을 재사용해도 되는 조건은 무엇이고, 그 조건이 깨지는 모델은?</p>
+<details>
+
+<summary>답</summary>
+
+<p>인과 마스크다. 어느 층에서든 토큰 i의 값은 토큰 1~i에만 의존하므로 뒤에 토큰이 붙어도 앞 토큰들의 K, V가 바뀌지 않는다. 그래서 KV 캐시로 저장해 재사용한다. 앞뒤를 모두 보는 모델(BERT 계열)은 새 토큰이 앞 토큰의 표현을 바꾸므로 2층부터 다시 계산해야 한다 (2.2).</p>
+</details>
+
+<p><strong>Q6. (계산)</strong> 20층 네트워크의 각 층이 하는 일 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math>의 기울기가 층마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>f</mi><mo>′</mo></msup><mo>=</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">f&#39; = 0.05</annotation></semantics></math>로 작다. 잔차 연결 없이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">y = f(x)</annotation></semantics></math>를 20번 이어 붙이면 1층에 도착하는 기울기는 몇 배인가? <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">y = x + f(x)</annotation></semantics></math>로 바꾸면?</p>
+<details>
+
+<summary>답</summary>
+
+<p>잔차 없이 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>0.05</mn><mn>20</mn></msup><mo>≈</mo><mn>9.5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>27</mn></mrow></msup></mrow><annotation encoding="application/x-tex">0.05^{20} \approx 9.5 \times 10^{-27}</annotation></semantics></math></span> [배]로 사실상 0이다. 잔차가 있으면 층마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mn>0.05</mn><mo>=</mo><mn>1.05</mn></mrow><annotation encoding="application/x-tex">1 + 0.05 = 1.05</annotation></semantics></math>이므로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>1.05</mn><mn>20</mn></msup><mo>≈</mo><mn>2.65</mn></mrow><annotation encoding="application/x-tex">1.05^{20} \approx 2.65</annotation></semantics></math> [배]다. 층이 하는 일이 작아도 덧셈의 "1"이 남아 기울기가 사라지지 않는다. 반대로 1보다 큰 값이 쌓여 커질 수 있으므로 정규화가 함께 필요하다 (2.3, 2.4).</p>
+</details>
+
+<p><strong>Q7. (구분)</strong> 어떤 코드에서 <code>x = norm(x + attn(x))</code>를 봤다. Pre-norm인가 Post-norm인가? 이 모델을 60층으로 깊게 만들 때 무엇을 조심해야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>Post-norm이다(원래 Transformer, R1의 LayerNorm(x + Sublayer(x))). 지름길이 층마다 정규화를 통과하므로 초기화 직후 출력층 근처 기울기가 커서 학습률 워밍업에 민감하다(R5). Pre-norm <code>x = x + attn(norm(x))</code>으로 바꾸고 마지막에 정규화를 하나 두는 것이 지금의 표준이다 (2.4).</p>
+</details>
+
+<p><strong>Q8. (알아보기)</strong> 어떤 문서가 "각 층은 공유된 표현 벡터를 읽어 계산하고, 그 결과를 원래 벡터에 누적한다. 표현 벡터는 입력에서 출력까지 하나로 이어진다"고 썼다. 이 챕터의 무엇인가? 1.3의 어떤 계산과 같은 놈인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>잔차 연결이 만드는 잔차 스트림이다. "누적한다"는 덧셈 노드이고, 1.3의 손 계산에서 덧셈 노드가 기울기를 그대로 양쪽에 넘긴 것과 같은 "+"다. 이 덕분에 기울기가 덧셈만 타고 맨 아래까지 간다 (2.3, 2.6).</p>
+</details>
+
+<p><strong>Q9. (K2 계산)</strong> K2에서 문맥 32,768 [토큰]의 프리필 한 번을 할 때, 61층 전체의 어텐션 점수 연산(마스크 칸 포함)과 식 ③으로 센 파라미터 연산을 비교하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>점수: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mo>×</mo><mn>40</mn><mo>,</mo><mn>960</mn><mo>×</mo><mn>32</mn><mo>,</mo><msup><mn>768</mn><mn>2</mn></msup><mo>≈</mo></mrow><annotation encoding="application/x-tex">61 \times 40{,}960 \times 32{,}768^2 \approx</annotation></semantics></math></span> <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.68</mn><mo>×</mo><msup><mn>10</mn><mn>15</mn></msup></mrow><annotation encoding="application/x-tex">2.68 \times 10^{15}</annotation></semantics></math> FLOPs</strong>. 파라미터: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>768</mn><mo>≈</mo></mrow><annotation encoding="application/x-tex">2 \times 32{,}860{,}471{,}296 \times 32{,}768 \approx</annotation></semantics></math></span> <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.15</mn><mo>×</mo><msup><mn>10</mn><mn>15</mn></msup></mrow><annotation encoding="application/x-tex">2.15 \times 10^{15}</annotation></semantics></math> FLOPs</strong>. 이미 점수 쪽이 약 1.25 [배] 크다. 교차점 약 26,304 [토큰]을 넘었기 때문이다. 마스크 칸을 건너뛰면 점수가 절반이 되어 파라미터 쪽이 다시 크다 (2부 2.3, 2.4).</p>
+</details>
+
+<p><strong>Q10. (설명)</strong> 읽기 전 질문 5번에 답하라. Pre-norm 블록 한 장에 무엇이 몇 개 들어가며, 그중 파라미터가 0개인 것은?</p>
+<details>
+
+<summary>답</summary>
+
+<p>정규화 2 개, 멀티헤드 어텐션 1 개, MLP 1 개, 잔차 덧셈 2 [개]. 덧셈 두 개와 마스크, 소프트맥스는 파라미터가 0개다. 이 블록을 L번 쌓고 맨 위에 최종 정규화를 한 번 둔다 (2.5).</p>
+</details>
+
+<hr />
+<h2 id="s24">부록</h2>
+<h3 id="s25">부록 A. 측정값·계산표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>계산</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>내적의 분산 (성분 분산 1 가정)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>k</mi></msub><annotation encoding="application/x-tex">d_k</annotation></semantics></math></td>
+<td>원 논문 64 → 표준편차 8, K2 192 → 표준편차 약 13.9</td>
+</tr>
+<tr>
+<td>점수 연산 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">hd_k = d</annotation></semantics></math>)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mi>⊤</mi></msup><mo>+</mo><mi>A</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">QK^\top + AV</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi></mrow><annotation encoding="application/x-tex">4 n^2 d</annotation></semantics></math> [FLOPs]</td>
+</tr>
+<tr>
+<td>투영 연산</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>,</mo><mi>O</mi></mrow><annotation encoding="application/x-tex">Q, K, V, O</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">8 n d^2</annotation></semantics></math> [FLOPs]</td>
+</tr>
+<tr>
+<td>교차점 (투영 기준 / 층 전체 기준)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><msup><mi>n</mi><mn>2</mn></msup><mi>d</mi><mo>=</mo><mn>8</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">4n^2 d = 8nd^2</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mn>24</mn><mi>n</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">= 24nd^2</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>2</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">n = 2d</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>6</mn><mi>d</mi></mrow><annotation encoding="application/x-tex">n = 6d</annotation></semantics></math></td>
+</tr>
+<tr>
+<td>원 논문 교차점</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">d = 512</annotation></semantics></math></td>
+<td>1,024 / 3,072 [토큰]</td>
+</tr>
+<tr>
+<td>원 논문 층당 파라미터</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>⋅</mo><msup><mn>512</mn><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">4 \cdot 512^2</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>⋅</mo><mn>512</mn><mo>⋅</mo><mn>2</mn><mo>,</mo><mn>048</mn></mrow><annotation encoding="application/x-tex">2 \cdot 512 \cdot 2{,}048</annotation></semantics></math></td>
+<td>1,048,576 / 2,097,152 [개]</td>
+</tr>
+<tr>
+<td>인과 마스크 남는 칸 (n = 4,096)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">n(n+1)/2</annotation></semantics></math></td>
+<td>8,390,656 / 16,777,216 [칸]</td>
+</tr>
+<tr>
+<td>점수 행렬 1헤드 (n = 4,096, bf16)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>,</mo><msup><mn>096</mn><mn>2</mn></msup><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">4{,}096^2 \times 2</annotation></semantics></math></td>
+<td>33,554,432 [bytes]</td>
+</tr>
+<tr>
+<td>잔차 없는 61층 (층당 0.5 / 0.9배)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>0.5</mn><mn>61</mn></msup><annotation encoding="application/x-tex">0.5^{61}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>0.9</mn><mn>61</mn></msup><annotation encoding="application/x-tex">0.9^{61}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.3</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>19</mn></mrow></msup></mrow><annotation encoding="application/x-tex">4.3 \times 10^{-19}</annotation></semantics></math> / 0.0016</td>
+</tr>
+<tr>
+<td>잔차 스트림 표준편차 어림 (122번 더함)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>123</mn></msqrt><annotation encoding="application/x-tex">\sqrt{123}</annotation></semantics></math></td>
+<td>약 11.1</td>
+</tr>
+<tr>
+<td>LayerNorm [1, 2, 3, 6]</td>
+<td>평균 3, 분산 3.5</td>
+<td>[−1.069, −0.535, 0, 1.604]</td>
+</tr>
+<tr>
+<td>RMSNorm [1, 2, 3, 6]</td>
+<td>RMS <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>12.5</mn></msqrt><annotation encoding="application/x-tex">\sqrt{12.5}</annotation></semantics></math></td>
+<td>[0.283, 0.566, 0.849, 1.697]</td>
+</tr>
+<tr>
+<td>K2 최대 문맥</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>,</mo><mn>096</mn><mo>×</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">4{,}096 \times 32</annotation></semantics></math></td>
+<td>131,072 [토큰]</td>
+</tr>
+<tr>
+<td>K2 헤드 이어 붙인 차원</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><mn>192</mn></mrow><annotation encoding="application/x-tex">64 \times 192</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">64 \times 128</annotation></semantics></math></td>
+<td>12,288 (Q·K) / 8,192 (V)</td>
+</tr>
+<tr>
+<td>K2 블록 정규화 γ</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>×</mo><mn>61</mn><mo>+</mo><mn>7</mn><mo>,</mo><mn>168</mn></mrow><annotation encoding="application/x-tex">2 \times 7{,}168 \times 61 + 7{,}168</annotation></semantics></math></span></td>
+<td>881,664 [개]</td>
+</tr>
+<tr>
+<td>K2 층당 점수 연산 계수</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mo>⋅</mo><mn>192</mn><mo>+</mo><mn>2</mn><mo>⋅</mo><mn>128</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">64 \times (2 \cdot 192 + 2 \cdot 128)</annotation></semantics></math></span></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><msup><mi>n</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">40{,}960\, n^2</annotation></semantics></math> [FLOPs]</td>
+</tr>
+<tr>
+<td>K2 층당 투영 연산</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>101</mn><mo>,</mo><mn>122</mn><mo>,</mo><mn>048</mn><mo>×</mo><mi>n</mi></mrow><annotation encoding="application/x-tex">2 \times 101{,}122{,}048 \times n</annotation></semantics></math></span> (챕터 1 부록 A)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>202</mn><mo>,</mo><mn>244</mn><mo>,</mo><mn>096</mn><mspace width="0.167em"></mspace><mi>n</mi></mrow><annotation encoding="application/x-tex">202{,}244{,}096\, n</annotation></semantics></math> [FLOPs]</td>
+</tr>
+<tr>
+<td>K2 점수 연산 (4K / 32K / 128K)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><msup><mi>n</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">40{,}960\, n^2</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.87</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">6.87 \times 10^{11}</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.40</mn><mo>×</mo><msup><mn>10</mn><mn>13</mn></msup></mrow><annotation encoding="application/x-tex">4.40 \times 10^{13}</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7.04</mn><mo>×</mo><msup><mn>10</mn><mn>14</mn></msup></mrow><annotation encoding="application/x-tex">7.04 \times 10^{14}</annotation></semantics></math></td>
+</tr>
+<tr>
+<td>K2 점수 ÷ 투영 (4K / 32K / 128K)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>40</mn><mo>,</mo><mn>960</mn><mspace width="0.167em"></mspace><mi>n</mi><mi>/</mi><mn>202</mn><mo>,</mo><mn>244</mn><mo>,</mo><mn>096</mn></mrow><annotation encoding="application/x-tex">40{,}960\, n / 202{,}244{,}096</annotation></semantics></math></span></td>
+<td>0.83 / 6.6 / 26.5</td>
+</tr>
+<tr>
+<td>K2 층당 점수 행렬 (bf16)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><msup><mi>n</mi><mn>2</mn></msup><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">64 \times n^2 \times 2</annotation></semantics></math></td>
+<td>2.15 / 137 / 2,199 GB</td>
+</tr>
+<tr>
+<td>K2 교차점 (어텐션 투영 기준)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>101</mn><mo>,</mo><mn>122</mn><mo>,</mo><mn>048</mn><mi>/</mi><mn>40</mn><mo>,</mo><mn>960</mn></mrow><annotation encoding="application/x-tex">2 \times 101{,}122{,}048 / 40{,}960</annotation></semantics></math></span></td>
+<td>약 4,938 (마스크 절반 시 9,875) [토큰]</td>
+</tr>
+<tr>
+<td>K2 교차점 (모델 전체 기준)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>61</mn><mo>×</mo><mn>40</mn><mo>,</mo><mn>960</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">2 \times 32{,}860{,}471{,}296 / (61 \times 40{,}960)</annotation></semantics></math></span></td>
+<td>약 26,304 (마스크 절반 시 52,607) [토큰]</td>
+</tr>
+<tr>
+<td>K2 디코드 128K 번째 토큰 어텐션</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mo>×</mo><mn>40</mn><mo>,</mo><mn>960</mn><mo>×</mo><mn>131</mn><mo>,</mo><mn>072</mn></mrow><annotation encoding="application/x-tex">61 \times 40{,}960 \times 131{,}072</annotation></semantics></math></span></td>
+<td>약 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.27</mn><mo>×</mo><msup><mn>10</mn><mn>11</mn></msup></mrow><annotation encoding="application/x-tex">3.27 \times 10^{11}</annotation></semantics></math> [FLOPs] (식 ③의 약 5.0배)</td>
+</tr>
+<tr>
+<td>K2 KV 캐시 (헤드별 저장, bf16)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mo>×</mo><mn>64</mn><mo>×</mo><mn>320</mn><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">61 \times 64 \times 320 \times 2</annotation></semantics></math></span> [bytes/토큰]</td>
+<td>2.50 MB/토큰 → 10.2 / 81.9 / 327 GB</td>
+</tr>
+<tr>
+<td>K2 KV 캐시 (MLA 잠재 벡터, bf16)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>61</mn><mo>×</mo><mn>576</mn><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">61 \times 576 \times 2</annotation></semantics></math> [bytes/토큰]</td>
+<td>70.3 KB/토큰 → 0.29 / 2.30 / 9.21 GB</td>
+</tr>
+<tr>
+<td>헤드별 ÷ MLA</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>64</mn><mo>×</mo><mn>320</mn><mi>/</mi><mn>576</mn></mrow><annotation encoding="application/x-tex">64 \times 320 / 576</annotation></semantics></math></td>
+<td>약 35.6 [배]</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s26">부록 B. 추정과 가정</h3>
+<ul>
+<li><strong>FLOPs 세는 법</strong>: 행렬 곱만 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>a</mi><mi>b</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">2abc</annotation></semantics></math>로 셌다. 소프트맥스, 마스크, 정규화, 활성화 함수, RoPE의 연산은 뺐다. 점수 연산은 마스크로 지워질 칸까지 계산하는 경우를 기본으로 적고, 건너뛰는 경우(절반)를 따로 적었다. 실제 커널이 어느 쪽인지는 구현마다 다르다.</li>
+<li><strong>K2 점수 연산의 내적 길이</strong>: MLA를 펼친(naive) 형태, 즉 헤드마다 192 [차원] q·k와 128 [차원] v로 셌다. 디코드에서 흔히 쓰는 흡수(absorb) 형태는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>U</mi><mi>K</mi></mrow></msub><annotation encoding="application/x-tex">W_{UK}</annotation></semantics></math>를 쿼리 쪽에 미리 곱해 잠재 공간(512 + 64 [차원])에서 내적하므로 토큰당 연산 계수가 달라진다. 이 노트는 그 형태의 연산량을 계산하지 않았다(챕터 3.3에서 다룸).</li>
+<li><strong>K2 투영 파라미터 101,122,048 [개/층]</strong>: 챕터 1 노트 부록 A의 값을 그대로 썼다. 이 노트에서 다시 계산하지 않았다.</li>
+<li><strong>KV 캐시 정밀도 bf16</strong>: 캐시를 2 [bytes/값]으로 둔 것은 가정이다. 서빙 엔진은 FP8 캐시 등을 쓸 수 있다. 또한 MLA 캐시 내용(잠재 벡터 512 + 공유 위치 키 64)은 DeepSeek-V2(R9)의 설계와 <code>kv_lora_rank</code>·<code>qk_rope_head_dim</code> 값에서 추론한 것이며, 특정 서빙 엔진의 실제 캐시 배치를 확인하지 않았다.</li>
+<li><strong>잔차 스트림 표준편차 약 11배</strong>: 부분 블록 출력이 서로 독립이고 분산이 같다고 가정한 어림이다. 실제 모델의 층별 노름은 측정하지 않았다.</li>
+<li><strong>K2 정규화 파라미터 881,664 [개]</strong>: 블록당 RMSNorm 두 개와 최종 정규화만 셌다. DeepSeek-V3 구현에는 MLA 내부(Q 압축 1,536 [차원], KV 압축 512 [차원] 뒤)에도 정규화가 있는 것으로 알려져 있으나 이 노트에서 코드로 확인하지 않았다.</li>
+<li><strong>K2가 Pre-norm이라는 판단</strong>: <code>config.json</code>에는 정규화 위치를 나타내는 필드가 없다. <code>architectures</code>가 <code>DeepseekV3ForCausalLM</code>이고 <code>rms_norm_eps</code>가 있다는 것까지가 config에서 읽은 사실이고, Pre-norm 배치는 DeepSeek-V3 계열의 일반적 구현을 근거로 한 판단이다. 모델링 코드는 직접 읽지 않았다.</li>
+<li><strong>"지금의 LLM 대부분이 Pre-norm + RMSNorm"</strong>: 업계 경향에 대한 일반적 서술이며, 이 노트에서 모델별로 집계하지 않았다.</li>
+</ul>
+<h3 id="s27">부록 C. 참고 자료</h3>
+<ul>
+<li>R1. Vaswani et al., <em>Attention Is All You Need</em> (2017) — <a href="https://arxiv.org/abs/1706.03762">https://arxiv.org/abs/1706.03762</a> (2026-10-27 확인. LayerNorm(x + Sublayer(x)), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mtext mathvariant="normal">model</mtext></msub><mo>=</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">d_{\text{model}} = 512</annotation></semantics></math>, N = 6, h = 8, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><msub><mi>d</mi><mi>v</mi></msub><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">d_k = d_v = 64</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>=</mo><mn>2</mn><mo>,</mo><mn>048</mn></mrow><annotation encoding="application/x-tex">d_{ff} = 2{,}048</annotation></semantics></math>, 내적 분산 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>k</mi></msub><annotation encoding="application/x-tex">d_k</annotation></semantics></math>, Table 1의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>n</mi><mn>2</mn></msup><mo>⋅</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n^2 \cdot d)</annotation></semantics></math> 대 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>⋅</mo><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(n \cdot d^2)</annotation></semantics></math>를 PDF 본문에서 확인)</li>
+<li>R2. He, Zhang, Ren, Sun, <em>Deep Residual Learning for Image Recognition</em> (2015) — <a href="https://arxiv.org/abs/1512.03385">https://arxiv.org/abs/1512.03385</a> (2026-10-27 확인. ImageNet 152층, CIFAR-10 100층·1,000층)</li>
+<li>R3. Ba, Kiros, Hinton, <em>Layer Normalization</em> (2016) — <a href="https://arxiv.org/abs/1607.06450">https://arxiv.org/abs/1607.06450</a> (2026-10-27 확인)</li>
+<li>R4. Zhang &amp; Sennrich, <em>Root Mean Square Layer Normalization</em> (NeurIPS 2019) — <a href="https://arxiv.org/abs/1910.07467">https://arxiv.org/abs/1910.07467</a> (2026-10-27 확인. 실행 시간 7~64 % 감소)</li>
+<li>R5. Xiong et al., <em>On Layer Normalization in the Transformer Architecture</em> (ICML 2020) — <a href="https://arxiv.org/abs/2002.04745">https://arxiv.org/abs/2002.04745</a> (2026-10-27 확인. Post-LN 초기화 시 출력층 근처 기울기 큼, 워밍업, Pre-LN은 워밍업 없이 학습)</li>
+<li>R6. Kimi K2 <code>config.json</code> — <a href="https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json">https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json</a> (2026-10-27 원문 확인)</li>
+<li>R7. 3Blue1Brown, <em>Attention in transformers, step-by-step</em> (Deep Learning 6장) — <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">https://www.youtube.com/watch?v=eMlx5fFNoYc</a> (2026-10-27 확인.)</li>
+<li>R8. Dao et al., <em>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</em> (2022) — <a href="https://arxiv.org/abs/2205.14135">https://arxiv.org/abs/2205.14135</a> (2026-10-27 확인. 조각 계산으로 GPU 메모리 읽기·쓰기를 줄임)</li>
+<li>R9. DeepSeek-AI, <em>DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</em> (2024) — <a href="https://arxiv.org/abs/2405.04434">https://arxiv.org/abs/2405.04434</a> (2026-10-27 확인. MLA가 KV 캐시를 잠재 벡터로 압축, DeepSeek 67B 대비 93.3 % 감소)</li>
+<li>R10. 1장 신경망 기초 노트 — K2 전체·활성 파라미터, 층당 어텐션 파라미터, 다섯 식의 이름</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Vaswani et al., Attention Is All You Need (2017)</li><li>3Blue1Brown, Attention in transformers, step-by-step</li><li>Welch Labs, &quot;The most cited paper of the century is a brilliant hack&quot;</li><li>Welch Labs, &quot;Why Deep Learning Works Unreasonably Well [How Models Learn Part 3]&quot;</li><li>Kimi K2 config.json (Moonshot AI, Hugging Face)</li><li>DeepSeek-AI, DeepSeek-V2 (2024)</li><li>He et al. 2015 · Ba et al. 2016 · Zhang &amp; Sennrich 2019 · Xiong et al. 2020 · Dao et al. 2022 (본문 참고 자료 R2~R5, R8)</li></ul></section>
+<p class="turn"><a href="neural-nets.html">← 신경망 기초</a><a href="architecture.html">LLM 구조의 진화 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

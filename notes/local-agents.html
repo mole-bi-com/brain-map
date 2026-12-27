@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로컬 멀티 에이전트 팀 · 공부 노트</title>
+<meta name="description" content="llama.cpp 서버 하나로 여러 에이전트를 돌리며 재 보기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>로컬 멀티 에이전트 팀</h1>
+<p class="sub">llama.cpp 서버 하나로 여러 에이전트를 돌리며 재 보기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s8">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s11">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>44장은 llama.cpp 서버 하나에 여러 에이전트(슬롯)를 띄워 팀으로 일하게 하는 장이다. 41·42장에서 쓴 로컬 모델(Qwen3.5-0.8B)로 팀을 꾸리기 전에 알아야 할 세 가지를 쟀다: 슬롯 하나가 메모리를 얼마나 먹나, 대화가 길어지면 얼마나 느려지나, 여럿이 동시에 돌면 처리량이 어떻게 되나. 6장에서는 llama.cpp 서버로 슬롯과 팀을 직접 쟀다. 값은 모두 직접 잰 것이다.</p>
+<blockquote>
+<p>에이전트 넷을 동시에 띄우면 메모리가 넷 배로 드나? 넷이 동시에 쓰면 넷 배로 빨라지나, 넷 배로 느려지나?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>슬롯</td>
+<td>slot</td>
+<td>槽位</td>
+</tr>
+<tr>
+<td>동시 처리</td>
+<td>batching</td>
+<td>批处理</td>
+</tr>
+<tr>
+<td>처리량</td>
+<td>throughput</td>
+<td>吞吐量</td>
+</tr>
+<tr>
+<td>고정 상태</td>
+<td>fixed state</td>
+<td>固定状态</td>
+</tr>
+<tr>
+<td>서브 에이전트</td>
+<td>sub-agent</td>
+<td>子智能体</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>슬롯 여러 개는 가중치를 함께 쓰고, 각자 자기 KV cache를 가진다. 그래서 메모리 = 가중치 한 벌 + 슬롯 수 × (고정 상태 + 문맥 길이 × 토큰당 KV)이다. 이 모델은 41장에서 잰 대로 고정 상태 10.3 MB(선형 어텐션 18층), 토큰당 12,288바이트(전체 어텐션 6층)다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 슬롯 메모리</h3>
+<p>배치 b(슬롯 b개)로 257토큰과 289토큰까지 생성한 뒤 cache 크기를 쟀다. 모든 b에서 cache = b × (고정 상태 + 길이 × 12,288)와 바이트 단위로 같았다. 이 기계의 메모리 48 GiB(sysctl)로 계획을 세우면:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>슬롯 수</th>
+<th>슬롯당 문맥</th>
+<th>슬롯 하나</th>
+<th>가중치 + 슬롯 전부</th>
+<th>기계 메모리 대비</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>8,192</td>
+<td>111 MB</td>
+<td>1.86 GB</td>
+<td>3.6%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>8,192</td>
+<td>111 MB</td>
+<td>2.19 GB</td>
+<td>4.3%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>32,768</td>
+<td>413 MB</td>
+<td>3.40 GB</td>
+<td>6.6%</td>
+</tr>
+<tr>
+<td>8</td>
+<td>32,768</td>
+<td>413 MB</td>
+<td>5.05 GB</td>
+<td>9.8%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>131,072</td>
+<td>1,621 MB</td>
+<td>8.23 GB</td>
+<td>16.0%</td>
+</tr>
+<tr>
+<td>8</td>
+<td>131,072</td>
+<td>1,621 MB</td>
+<td>14.71 GB</td>
+<td>28.5%</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 모델은 KV가 작아 128K 문맥 슬롯 8개도 메모리의 29%다. 모든 층이 전체 어텐션인 모델이면 같은 계산의 KV 몫이 4배가 된다(41장).</p>
+<h3 id="s5">2장. 긴 대화 감속</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문맥 길이</th>
+<th>첫 토큰까지</th>
+<th>토큰당</th>
+<th>토큰/초</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128</td>
+<td>149 ms</td>
+<td>38.6 ms</td>
+<td>25.9</td>
+</tr>
+<tr>
+<td>512</td>
+<td>291 ms</td>
+<td>42.1 ms</td>
+<td>23.7</td>
+</tr>
+<tr>
+<td>1,024</td>
+<td>518 ms</td>
+<td>43.2 ms</td>
+<td>23.2</td>
+</tr>
+<tr>
+<td>2,048</td>
+<td>977 ms</td>
+<td>46.6 ms</td>
+<td>21.5</td>
+</tr>
+<tr>
+<td>4,096</td>
+<td>1980 ms</td>
+<td>52.8 ms</td>
+<td>18.9</td>
+</tr>
+</tbody>
+</table></div>
+<p>문맥이 128 → 4,096으로 32배가 되는 동안 토큰당 시간은 1.37배로 늘었다. 전체 어텐션이 6층뿐이라 감속이 완만하다. 반면 첫 토큰까지 시간은 문맥에 거의 비례해 늘었다. 서브 에이전트에게 긴 문맥을 새로 넘기면 그 길이만큼 prefill을 다시 치른다는 뜻이다.</p>
+<h3 id="s6">3장. 여럿이 동시에</h3>
+<p>256토큰 문맥 b개를 한꺼번에 이어 쓰게 했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>동시 수</th>
+<th>한 걸음</th>
+<th>전체 토큰/초</th>
+<th>슬롯 하나 토큰/초</th>
+<th>cache</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>44.3 ms</td>
+<td>22.6</td>
+<td>22.6</td>
+<td>13.5 MB</td>
+</tr>
+<tr>
+<td>2</td>
+<td>51.5 ms</td>
+<td>38.8</td>
+<td>19.4</td>
+<td>26.9 MB</td>
+</tr>
+<tr>
+<td>4</td>
+<td>66.0 ms</td>
+<td>60.6</td>
+<td>15.2</td>
+<td>53.9 MB</td>
+</tr>
+<tr>
+<td>8</td>
+<td>94.1 ms</td>
+<td>85.0</td>
+<td>10.6</td>
+<td>107.7 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>8개를 동시에 돌리면 전체 처리량은 3.8배가 되지만 슬롯 하나는 느려진다. 가중치를 한 번 읽어 여러 슬롯에 쓰니(26장의 decode = 메모리 병목) 묶을수록 이득이다. 팀원 넷이 동시에 생각하면 혼자 넷 번 하는 것보다 빠르다는 것이 이 표의 뜻이다. 다만 사람이 기다리는 한 슬롯의 응답은 늦어진다.</p>
+<h3 id="s7">4장. 이 모델이 느린 이유 한 가지</h3>
+<p>실행 기록에 "fast path is not available ... Falling back to torch implementation"(flash-linear-attention, causal-conv1d 미설치)이 찍혔다. 선형 어텐션 층이 전용 커널 없이 파이썬 쪽 구현으로 돈다는 뜻이다. 41장에서 decode가 이론 상한의 13.5%에 그친 원인 후보다. 얼마만큼이 이 때문인지는 재지 않았다.</p>
+<h2 id="s8">2부. 두 번째 읽기</h2>
+<h3 id="s9">5장. 팀을 꾸리기 전 계산 순서</h3>
+<ol type="1">
+<li>가중치 크기(식 ①)는 한 번만 낸다.</li>
+<li>슬롯당 메모리 = 고정 상태 + 문맥 × 토큰당 KV(식 ②). config.json에서 전체 어텐션 층 수를 먼저 센다.</li>
+<li>동시 처리량은 묶을수록 오르지만 슬롯 하나는 느려진다. 사람이 기다리는 슬롯과 뒤에서 도는 슬롯을 나눈다.</li>
+<li>서브 에이전트에 문맥을 넘길 때는 prefill 시간(2장 첫 토큰까지)을 비용으로 센다.</li>
+</ol>
+<h3 id="s10">6장. llama.cpp 서버로 다시: 칸막이·동시·캐시·팀</h3>
+<p>llama.cpp(Homebrew, build 12359) 서버로 슬롯 실험을 했다. 모델은 Qwen3-1.7B Q8_0 GGUF(1.83 GB, Hugging Face <code>Qwen/Qwen3-1.7B-GGUF</code>)다. 0.8B가 아닌 이유는 공식 GGUF가 있고 42장 14장에서 이미 쓴 모델이기 때문이다. 팀은 에이전트 프레임워크 없이 파이썬 스레드로 직접 짰다.</p>
+<p><strong>칸막이 함정.</strong> <code>-c 8192</code>는 슬롯 전체가 나눠 쓰는 문맥이다. <code>-np 4</code>면 슬롯 하나는 2,048토큰이고, 3,001토큰 질문은 서버가 400 오류("exceeds the available context size")로 거절했다. KV는 슬롯 수와 상관없이 8,192 × 114,688바이트 = 896 MiB다(config.json: 28층 × KV 헤드 8 × 128차원 × f16 K·V. 이 서버 빌드는 KV 크기를 로그에 찍지 않아 계산으로 냈다). 슬롯을 늘리면 메모리가 늘지 않는 대신 슬롯 하나의 문맥이 준다. 슬롯마다 문맥을 지키려면 <code>-c</code>를 슬롯 수만큼 곱해야 한다.</p>
+<p><strong>동시 처리량.</strong> 슬롯마다 문맥 4,096, 요청 n개가 128토큰씩 동시에 생성했다(서버 timings).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>동시 수</th>
+<th>전체 토큰/초</th>
+<th>슬롯 하나 토큰/초</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>108</td>
+<td>108.7</td>
+</tr>
+<tr>
+<td>2</td>
+<td>187</td>
+<td>94.9</td>
+</tr>
+<tr>
+<td>4</td>
+<td>351</td>
+<td>91.3</td>
+</tr>
+<tr>
+<td>8</td>
+<td>643</td>
+<td>83.4</td>
+</tr>
+</tbody>
+</table></div>
+<p>8개 동시면 전체 6.0배, 슬롯 하나는 77% 속도다. 3장(transformers, 0.8B)의 3.8배보다 묶는 이득이 크다. 모델이 다르니 원인을 하나로 말할 수는 없다.</p>
+<p><strong>프롬프트 캐시 = 서브 에이전트 프리필 손익.</strong> 같은 문서에 질문만 바꿔 두 번 보냈다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>앞부분 토큰</th>
+<th>첫 번째</th>
+<th>두 번째</th>
+<th>차이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>512</td>
+<td>234 ms</td>
+<td>12 ms</td>
+<td>20배</td>
+</tr>
+<tr>
+<td>2,010</td>
+<td>982 ms</td>
+<td>14 ms</td>
+<td>72배</td>
+</tr>
+<tr>
+<td>8,010</td>
+<td>5139 ms (5.1초)</td>
+<td>20 ms</td>
+<td>256배</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 번째는 바뀐 6토큰만 계산했다. 서브 에이전트에게 문맥을 "새 슬롯에 새로" 넘기면 첫 번째 값을, 같은 슬롯에 이어 붙이면 두 번째 값을 치른다.</p>
+<p><strong>혼자 대 검토자 대 팀.</strong> 쉬운 문제(두 물건, 거스름돈) 10개와 어려운 문제(세 물건, 개당 할인, 5,000달러에서 거스름돈) 20개를 시드로 만들고 정답은 코드로 냈다. 슬롯 4개에 문제 4개씩 동시에, 생각 모드 끔, 온도 0, 답 길이 512토큰, 마지막 줄 "Final answer: 숫자"로 채점했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>쉬움 10</th>
+<th>어려움 20</th>
+<th>시간(어려움)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>혼자</td>
+<td>10/10</td>
+<td>17/20</td>
+<td>16.4초 (1.0배)</td>
+</tr>
+<tr>
+<td>혼자 + 검토자</td>
+<td>10/10</td>
+<td>17/20</td>
+<td>35.0초 (2.1배)</td>
+</tr>
+<tr>
+<td>팀 셋(계획 → 풀이 → 검토)</td>
+<td>10/10</td>
+<td>19/20</td>
+<td>50.0초 (3.0배)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>검토자는 어려운 20문제에서 혼자의 답을 하나도 바꾸지 않았다(바꾼 것 0). 같은 모델이 같은 풀이를 다시 하면 같은 답을 낸다.</li>
+<li>팀 셋은 2문제를 더 맞혔지만 시간이 3배다. 계획을 따로 쓰게 한 효과로 보이지만 20문제로는 차이가 작다.</li>
+<li><strong>함정 하나.</strong> 처음에는 답 길이를 256토큰으로 잘랐다. 그때는 혼자 13 · 검토자 12 · 팀 11로 팀이 가장 나빠 보였다. 팀의 마지막 검토 답이 길어 잘리면서 마지막 숫자를 못 읽은 것이었다. 512토큰으로 늘리자 순서가 뒤집혔다. 27장의 채점 하네스 함정이 에이전트 비교에서도 그대로 나온다.</li>
+</ul>
+<h2 id="s11">3부. 정리와 점검</h2>
+<h3 id="s12">하지 않은 것</h3>
+<ul>
+<li>OpenClaw 같은 에이전트 프레임워크로 꾸린 팀은 재지 않았다. 혼자 대 검토자 대 팀 비교는 6장에 있다.</li>
+</ul>
+<h3 id="s13">확인문제</h3>
+<ol type="1">
+<li>같은 모델로 슬롯 6개, 문맥 64K면 가중치 포함 몇 GB인가? (식: 1.75 + 6 × (0.0103 + 65,536 × 12,288 / 10⁹)) (답: 약 6.64 GB, 기계 메모리 48 GiB의 약 12.9%)</li>
+<li>동시 4개일 때 슬롯 하나의 속도는 혼자일 때의 몇 배인가? (표에서 계산) (답: 15.2 ÷ 22.6 ≈ 0.67배)</li>
+<li>전체 어텐션 층이 24개인 모델이면 1장 표의 마지막 줄은 어떻게 바뀌나?</li>
+</ol>
+<h3 id="s14">부록 A. 측정 조건</h3>
+<p>transformers 5.5.4, Qwen/Qwen3.5-0.8B bf16, MPS, Hugging Face generate, 탐욕. 토큰당 시간 = (33토큰 생성 − 1토큰 생성) ÷ 32, 각 3번의 중앙값.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Qwen3.5-0.8B · Qwen3-1.7B (Qwen 팀, Hugging Face 공개 모델)</li><li>llama.cpp (ggml-org)</li></ul></section>
+<p class="turn"><a href="agent-from-scratch.html">← 에이전트 처음부터 만들기</a><a href="power.html">전력 산업 한눈에 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

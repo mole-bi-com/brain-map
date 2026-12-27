@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구동, 제어, 통신 · 공부 노트</title>
+<meta name="description" content="감속비, 임피던스 제어, 통신 대역폭">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 몸: 손과 센서</p>
+<h1>구동, 제어, 통신</h1>
+<p class="sub">감속비, 임피던스 제어, 통신 대역폭</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s3">0부 큰 그림: 토크는 모터에서 나와 기어를 지나 손끝에 닿는다</a></li><li class="l2"><a href="#s6">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s17">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s23">3부 정리와 점검</a></li><li class="l2"><a href="#s27">부록</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>위치</strong> 5부 체화 축(embodied axis) 챕터 46 (46.1 감속비·반사 관성·역구동 / 46.2 위치·임피던스·어드미턴스·영토크, MIT 모드 / 46.3 RS-485·CAN FD·EtherCAT, 대역폭·전력 예산) <strong>앞 챕터와의 연결</strong> 챕터 45는 "손끝 힘 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>를 내려면 관절 토크 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau = J^{\mathsf T}F</annotation></semantics></math>가 필요하다"에서 멈췄다. 이 챕터는 그 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>를 <strong>누가, 어떻게, 어떤 신호로</strong> 만드는지를 본다. <strong>목적</strong> BrainCo Revo 2·Revo 3 사양서의 구동·제어·통신·전원 줄을 첫 원리로 읽는다. <strong>기준</strong> 사양 값은 BrainCo 공식 문서(R1·R2, 2026-11-14 확인)에서 가져왔다. 계산은 모두 파이썬으로 검산했다(부록 A).</p>
+</blockquote>
+<hr />
+<h2 id="s1">용어 대조표</h2>
+<p>본문에서는 각 용어가 처음 나올 때 <code>한국어(English, 中文)</code>로 적었다. 中文은 중국 로봇 논문·교재와 중국 업체 문서에서 쓰는 간체자 표기다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+<th>처음 나오는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MCP 관절(손허리손가락 관절)</td>
+<td>metacarpophalangeal joint</td>
+<td>掌指关节</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>토크</td>
+<td>torque</td>
+<td>力矩</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>기어(감속기)</td>
+<td>gear reducer</td>
+<td>齿轮减速器</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>기어비</td>
+<td>gear ratio</td>
+<td>传动比</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>대역폭</td>
+<td>bandwidth</td>
+<td>带宽</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>전력 예산</td>
+<td>power budget</td>
+<td>功率预算</td>
+<td>0부 큰 그림 · 이 챕터가 하는 일</td>
+</tr>
+<tr>
+<td>감속비</td>
+<td>reduction ratio</td>
+<td>减速比</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>효율</td>
+<td>efficiency</td>
+<td>效率</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>반사 관성</td>
+<td>reflected inertia</td>
+<td>反射惯量</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>캡스턴 식</td>
+<td>capstan equation</td>
+<td>绞盘方程</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>힘줄</td>
+<td>tendon</td>
+<td>腱绳</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>도르래</td>
+<td>pulley</td>
+<td>滑轮</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>관절 토크</td>
+<td>joint torque</td>
+<td>关节力矩</td>
+<td>0부 큰 그림 · 이 챕터의 숫자 기준과 비용 식</td>
+</tr>
+<tr>
+<td>감속기</td>
+<td>speed reducer (gearbox)</td>
+<td>减速器</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>DIP 관절(먼쪽 손가락뼈사이 관절)</td>
+<td>distal interphalangeal joint</td>
+<td>远端指间关节</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>직구동(직접구동)</td>
+<td>direct drive</td>
+<td>直驱</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>관성</td>
+<td>inertia</td>
+<td>惯量</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>회전자</td>
+<td>rotor</td>
+<td>转子</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>운동 에너지</td>
+<td>kinetic energy</td>
+<td>动能</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>각속도</td>
+<td>angular velocity</td>
+<td>角速度</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>역구동성</td>
+<td>backdrivability</td>
+<td>反向驱动性</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>웜기어</td>
+<td>worm gear</td>
+<td>蜗轮蜗杆</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>스스로 잠김(자기 잠금)</td>
+<td>self-locking</td>
+<td>自锁</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>고유수용 감각</td>
+<td>proprioception</td>
+<td>本体感觉</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>구동기</td>
+<td>actuator</td>
+<td>驱动器</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>준직접구동</td>
+<td>quasi-direct drive (QDD)</td>
+<td>准直驱</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>마찰계수</td>
+<td>friction coefficient</td>
+<td>摩擦系数</td>
+<td>1부 이야기 (첫 읽기) · 1장</td>
+</tr>
+<tr>
+<td>위치 제어</td>
+<td>position control</td>
+<td>位置控制</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>이득</td>
+<td>gain</td>
+<td>增益</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>강성</td>
+<td>stiffness</td>
+<td>刚度</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>감쇠</td>
+<td>damping</td>
+<td>阻尼</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>앞먹임(피드포워드)</td>
+<td>feedforward</td>
+<td>前馈</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>임피던스 모드(임피던스 제어)</td>
+<td>impedance control</td>
+<td>阻抗控制</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>영토크 모드</td>
+<td>zero-torque mode</td>
+<td>零力矩模式</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>직접 교시</td>
+<td>direct (kinesthetic) teaching</td>
+<td>拖动示教 (直接示教)</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>MIT 모드</td>
+<td>MIT mode</td>
+<td>MIT模式</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>제어 모드</td>
+<td>control mode</td>
+<td>控制模式</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>어드미턴스(어드미턴스 제어)</td>
+<td>admittance control</td>
+<td>导纳控制</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>촉각</td>
+<td>tactile sensing</td>
+<td>触觉</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>통신 주파수</td>
+<td>communication frequency</td>
+<td>通信频率</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>제어 루프</td>
+<td>control loop</td>
+<td>控制回路</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>멈춤(스톨)</td>
+<td>stall</td>
+<td>堵转</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>사양서</td>
+<td>datasheet</td>
+<td>规格书</td>
+<td>1부 이야기 (첫 읽기) · 2장</td>
+</tr>
+<tr>
+<td>버스</td>
+<td>bus</td>
+<td>总线</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>폴링</td>
+<td>polling</td>
+<td>轮询</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>무부하</td>
+<td>no-load</td>
+<td>空载</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>순간 최대(피크)</td>
+<td>peak</td>
+<td>峰值</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>휴머노이드</td>
+<td>humanoid robot</td>
+<td>人形机器人</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>변환기(DC-DC 컨버터)</td>
+<td>DC-DC converter</td>
+<td>DC-DC变换器</td>
+<td>1부 이야기 (첫 읽기) · 3장</td>
+</tr>
+<tr>
+<td>변압기</td>
+<td>transformer</td>
+<td>变压器</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>권선비</td>
+<td>turns ratio</td>
+<td>匝数比</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>정역학</td>
+<td>statics</td>
+<td>静力学</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>모방학습</td>
+<td>imitation learning</td>
+<td>模仿学习</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>궤적</td>
+<td>trajectory</td>
+<td>轨迹</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>능동 자유도</td>
+<td>active (actuated) DoF</td>
+<td>主动自由度</td>
+<td>2부 두 번째 읽기 · 2.2</td>
+</tr>
+<tr>
+<td>중력 보상</td>
+<td>gravity compensation</td>
+<td>重力补偿</td>
+<td>2부 두 번째 읽기 · 2.3</td>
+</tr>
+<tr>
+<td>저구동(과소구동)</td>
+<td>underactuation</td>
+<td>欠驱动</td>
+<td>2부 두 번째 읽기 · 2.3</td>
+</tr>
+<tr>
+<td>지연</td>
+<td>latency</td>
+<td>延迟</td>
+<td>2부 두 번째 읽기 · 2.3</td>
+</tr>
+<tr>
+<td>동기</td>
+<td>synchronization</td>
+<td>同步</td>
+<td>2부 두 번째 읽기 · 2.3</td>
+</tr>
+<tr>
+<td>직구동</td>
+<td>direct drive</td>
+<td>直驱</td>
+<td>46.1b</td>
+</tr>
+<tr>
+<td>힘줄 구동</td>
+<td>tendon drive</td>
+<td>腱驱动</td>
+<td>46.1b</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">읽기 전에: 용어 없이 던지는 질문 다섯 개</h2>
+<ol type="1">
+<li>자전거 저단 기어는 오르막에 강하다. 그런데 누가 뒤에서 바퀴를 손으로 돌리려 하면 왜 뻑뻑할까? 로봇 손가락에도 같은 일이 생길까?</li>
+<li>계란을 "목표 위치까지 반드시 간다"는 명령으로 집으면 왜 깨지기 쉬울까?</li>
+<li>사람이 로봇 손을 잡고 직접 움직여 가르치려면, 로봇 손은 어떤 상태여야 할까?</li>
+<li>관절 21개의 각도·속도·전류를 1초에 500번 보내려면 전선 하나로 충분할까?</li>
+<li>같은 손인데 Basic은 12–28 V, Pro는 12–64 V다. 이 차이는 "편의 기능"일까, 아니면 다른 이야기일까?</li>
+</ol>
+<hr />
+<h2 id="s3">0부 큰 그림: 토크는 모터에서 나와 기어를 지나 손끝에 닿는다</h2>
+<h3 id="s4">이 챕터가 하는 일</h3>
+<p>챕터 45에서 굽힌 검지 MCP(metacarpophalangeal joint, 掌指关节)는 손끝 20 N에 0.86 N·m, 편 검지는 1.48 N·m가 필요했다. 이 토크(torque, 力矩)를 손가락 마디 안에 들어가는 작은 모터로 내야 한다. 작은 모터는 빨리 돌지만 힘이 약하다. 그래서 거의 모든 로봇 손은 <strong>기어(감속기, gear reducer, 齿轮减速器)</strong>로 속도를 깎아 토크를 키운다. 그런데 기어는 공짜가 아니다. 기어비(gear ratio, 传动比)를 키울수록 손이 "밀어도 안 밀리는" 손이 되고, 그 대가로 부드러운 접촉과 "전류로 힘을 아는" 감각을 잃는다(46.1).</p>
+<p>토크를 만드는 방법이 정해지면, 그 토크를 <strong>어떤 규칙으로</strong> 낼지가 남는다. 목표 위치를 고집할지, 용수철처럼 눌린 만큼만 힘을 낼지, 아예 힘을 빼고 따라 움직일지다. 이 선택이 한 줄의 식 ④로 정리된다(46.2).</p>
+<p>마지막으로 그 명령과 측정값이 <strong>전선을 타고</strong> 오간다. 관절 수 × 값 수 × 바이트 × 주파수가 대역폭(bandwidth, 带宽)이고, 전류 × 전압이 전력 예산(power budget, 功率预算)이다(46.3).</p>
+<h3 id="s5">이 챕터의 숫자 기준과 비용 식</h3>
+<ul>
+<li>감속비(reduction ratio, 减速比) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>, 효율(efficiency, 效率) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>: 출력 토크 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><mi>N</mi><mi>η</mi><mspace width="0.167em"></mspace><msub><mi>τ</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">\tau_{\text{out}} = N\eta\,\tau_m</annotation></semantics></math></span>, 출력 속도 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ω</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><msub><mi>ω</mi><mi>m</mi></msub><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">\omega_{\text{out}} = \omega_m / N</annotation></semantics></math></span>.</li>
+<li>반사 관성(reflected inertia, 反射惯量): <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">J_r = N^2 J_m</annotation></semantics></math>.</li>
+<li>캡스턴 식(capstan equation, 绞盘方程; 힘줄(tendon, 腱绳)이 도르래(pulley, 滑轮)를 감고 지날 때): <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><msub><mi>T</mi><mtext mathvariant="normal">in</mtext></msub><mspace width="0.167em"></mspace><msup><mi>e</mi><mrow><mi>−</mi><mi>μ</mi><mi>θ</mi></mrow></msup></mrow><annotation encoding="application/x-tex">T_{\text{out}} = T_{\text{in}}\,e^{-\mu\theta}</annotation></semantics></math></span>.</li>
+<li>식 ④ 관절 토크(joint torque, 关节力矩) 명령: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msub><mi>K</mi><mi>p</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>q</mi><mi>d</mi></msub><mo>−</mo><mi>q</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>K</mi><mi>d</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>q</mi><mo accent="true">̇</mo></mover><mi>d</mi></msub><mo>−</mo><mover><mi>q</mi><mo accent="true">̇</mo></mover><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\tau = K_p(q_d - q) + K_d(\dot q_d - \dot q) + \tau_{ff}</annotation></semantics></math></span>.</li>
+<li>대역폭 = 관절 수 × 값 수 × 바이트 × 주파수, 전력 = 전류 × 전압.</li>
+</ul>
+<hr />
+<h2 id="s6">1부 이야기 (첫 읽기)</h2>
+<h3 id="s7">1장. 기어는 힘을 키우고 관성을 제곱으로 키운다 [챕터 46.1]</h3>
+<p>모터는 대개 "빠르고 약하다". 분당 1만 바퀴를 돌지만 토크는 작다. 손가락 관절은 반대로 "느리고 세야" 한다. 이 차이를 메우는 장치가 <strong>감속기(reducer, 减速器)</strong>다. 감속비 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>인 기어를 지나면 속도는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">1/N</annotation></semantics></math>이 되고 토크는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배(효율 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>만큼 손해)가 된다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><mi>N</mi><mspace width="0.167em"></mspace><mi>η</mi><mspace width="0.167em"></mspace><msub><mi>τ</mi><mi>m</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ω</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><mfrac><msub><mi>ω</mi><mi>m</mi></msub><mi>N</mi></mfrac></mrow><annotation encoding="application/x-tex"> \tau_{\text{out}} = N\,\eta\,\tau_m, \qquad \omega_{\text{out}} = \frac{\omega_m}{N} </annotation></semantics></math></p>
+<p>숫자로 보자. 손가락 마디 안에 들어가는 소형 모터가 0.02 N·m를 낸다고 하고(설명용 가정), 효율을 0.8로 두면, 챕터 45의 편 검지 MCP 1.48 N·m를 내려면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>1.48</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>0.8</mn><mo>×</mo><mn>0.02</mn><mo stretchy="false" form="postfix">)</mo><mo>≈</mo><mn>92.5</mn></mrow><annotation encoding="application/x-tex">N = 1.48 / (0.8 \times 0.02) \approx 92.5</annotation></semantics></math></span>, DIP(distal interphalangeal joint, 远端指间关节) 0.30 N·m에는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>≈</mo><mn>18.8</mn></mrow><annotation encoding="application/x-tex">N \approx 18.8</annotation></semantics></math>이 필요하다. 반대로 기어 없이(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N = 1</annotation></semantics></math>) 1.48 N·m를 내려면 모터 자체가 1.48 N·m를 내야 하는데, 이 정도 모터는 손가락 마디에 들어가기 어렵다. 그래서 "모든 관절 직구동(direct drive, 直驱)"이라는 말은 늘 "감속비가 실제로 얼마인가"라는 질문을 부른다(2부 2.1).</p>
+<p>기어의 대가는 <strong>관성(inertia, 惯量)</strong>이다. 기어 너머에서 손가락을 손으로 움직이면, 모터 회전자(rotor, 转子)는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배 빨리 돌아야 한다. 운동 에너지(kinetic energy, 动能) <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><msub><mi>J</mi><mi>m</mi></msub><msubsup><mi>ω</mi><mi>m</mi><mn>2</mn></msubsup><mo>=</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><msub><mi>J</mi><mi>m</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>N</mi><msub><mi>ω</mi><mtext mathvariant="normal">out</mtext></msub><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\tfrac12 J_m \omega_m^2 = \tfrac12 J_m (N\omega_{\text{out}})^2</annotation></semantics></math></span>를 출력 쪽 각속도(angular velocity, 角速度)로 다시 쓰면, 출력 쪽에서 느끼는 관성은</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex"> J_r = N^2 J_m </annotation></semantics></math></p>
+<p>이다. 이것이 <strong>반사 관성(reflected inertia)</strong>이다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">N = 50</annotation></semantics></math>이면 모터 관성이 2,500배, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">N = 100</annotation></semantics></math>이면 10,000배로 느껴진다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">N = 10</annotation></semantics></math>이면 100배다.</p>
+<blockquote>
+<p><strong>그림 46-1</strong> — 감속비와 반사 관성 배수 (직접 작성)</p>
+<pre><code>  N = 1    ▏                     1배     직접구동
+  N = 10   ▇                   100배     준직접구동(QDD)
+  N = 50   ▇▇▇▇▇▇▇▇▇▇▇▇▇     2,500배
+  N = 100  ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇  10,000배</code></pre>
+<p><strong>볼 것은</strong> 기어비를 두 배로 늘리면 관성은 네 배가 된다는 점이다. 막대 길이는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>N</mi><mn>2</mn></msup><annotation encoding="application/x-tex">N^2</annotation></semantics></math>에 비례한다(위 막대는 눈으로 보기 쉽게 줄인 것).</p>
+</blockquote>
+<p>반사 관성이 크면 두 가지가 나빠진다. 첫째, 손가락이 물체에 부딪힐 때 그 큰 관성이 한꺼번에 물체를 때린다. 둘째, 바깥에서 손가락을 밀어도 잘 밀리지 않는다. 기어 마찰도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배 이상 커지기 때문이다. 바깥에서 힘을 가해 모터를 거꾸로 돌릴 수 있는 정도를 <strong>역구동성(backdrivability, 反向驱动性)</strong>이라고 한다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>이 작고 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>가 높을수록 좋고, 웜기어(worm gear, 蜗轮蜗杆)처럼 스스로 잠기는(self-locking, 自锁) 기어는 역구동이 안 된다.</p>
+<p>1번 질문의 답이 이것이다. 저단 기어 자전거의 뒷바퀴를 손으로 돌리면 페달과 다리까지 같이 돌려야 해서 뻑뻑하다. 고감속 손은 "밀면 안 밀리는 손", 저감속 손은 "밀면 부드럽게 밀리는 손"이다.</p>
+<p>역구동성은 안전 기능만이 아니라 <strong>감각 기능</strong>이다. 모터 토크는 전류에 비례한다(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><msub><mi>k</mi><mi>t</mi></msub><mi>i</mi></mrow><annotation encoding="application/x-tex">\tau_m = k_t i</annotation></semantics></math>). <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>이 작고 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>가 높으면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">out</mtext></msub><mo>≈</mo><mi>N</mi><msub><mi>k</mi><mi>t</mi></msub><mi>i</mi></mrow><annotation encoding="application/x-tex">\tau_{\text{out}} \approx N k_t i</annotation></semantics></math></span>가 거의 정확히 성립하므로, 전류만 재도 관절 토크를 추정해 접촉을 안다. 이것을 <strong>고유수용 감각(proprioception, 本体感觉)</strong>이라고 부른다. 고감속에서는 기어 마찰이 크고 비선형이라 이 추정이 무너진다(R3, MIT Cheetah 구동기(actuator, 驱动器) 논문).</p>
+<blockquote>
+<p><strong>읽을거리</strong> — Wensing 외, 「Proprioceptive Actuator Design in the MIT Cheetah」 (R3) <a href="https://fab.cba.mit.edu/classes/865.18/motion/papers/mit-cheetah-actuator.pdf">https://fab.cba.mit.edu/classes/865.18/motion/papers/mit-cheetah-actuator.pdf</a> <strong>볼 것은</strong> 감속비를 작게(한 자릿수) 두고 큰 지름 모터를 쓰면 반사 관성이 줄고, 전류만으로 힘을 추정할 수 있다는 논리 흐름이다. 이 설계를 <strong>준직접구동(quasi-direct drive, QDD, 准直驱)</strong>이라고 한다.</p>
+</blockquote>
+<p>모터를 손가락 안이 아니라 <strong>팔뚝</strong>에 두는 방법도 있다. 모터가 힘줄(tendon)을 당기고, 힘줄은 손목과 손가락 관절의 도르래를 감고 지나 손가락을 굽힌다. 손은 가벼워지지만, 힘줄이 도르래를 감은 각도만큼 마찰로 힘을 잃는다. 이것이 <strong>캡스턴 식(capstan equation)</strong>이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><msub><mi>T</mi><mtext mathvariant="normal">in</mtext></msub><mspace width="0.167em"></mspace><msup><mi>e</mi><mrow><mi>−</mi><mi>μ</mi><mi>θ</mi></mrow></msup></mrow><annotation encoding="application/x-tex"> T_{\text{out}} = T_{\text{in}}\,e^{-\mu\theta} </annotation></semantics></math></p>
+<p>마찰계수(coefficient of friction, 摩擦系数) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mu = 0.1</annotation></semantics></math>, 감긴 각 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mn>180</mn><mi>°</mi></mrow><annotation encoding="application/x-tex">\theta = 180°</annotation></semantics></math>(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>π</mi><annotation encoding="application/x-tex">\pi</annotation></semantics></math> rad)면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mn>0.1</mn><mi>π</mi></mrow></msup><mo>≈</mo><mn>0.73</mn></mrow><annotation encoding="application/x-tex">e^{-0.1\pi} \approx 0.73</annotation></semantics></math>, 27 %를 잃는다. 360°면 0.53으로 47 %를 잃는다. 감긴 각이 늘면 손실은 더해지는 것이 아니라 <strong>곱해진다</strong>. 관절을 여러 개 지나는 힘줄은 손실이 빠르게 쌓인다. Shadow Dexterous Hand와 테슬라 옵티머스 3세대 손이 이 방식을 쓴다.</p>
+<p>Revo 2·Revo 3는 어느 쪽인가? Revo 3 공식 문서는 "Total DoF: 21 (Direct-driven and backdrivable)"라고만 적고 감속비는 밝히지 않는다(R2). <strong>2026-12-03 기준으로 감속비 수치는 찾을 수 없다</strong>: 공식 URDF(<code>github.com/BrainCoTech/brainco-description</code>, <code>revo3_system/urdf/revo3_right.urdf</code>)의 관절은 <code>effort="0" velocity="0"</code>으로 토크·속도 제한이 비어 있고 <code>&lt;dynamics&gt;</code> 태그도 없다. 공식 GitHub에 <code>armature</code> 값이 있긴 하지만(RevoLab <code>hora_rotation/assets.py</code> 0.001, RevoSim <code>scene.py</code> 0.00005) 둘 다 전 관절에 같은 값을 넣은 강화학습 시뮬 설정이라 <strong>하드웨어 반사 관성으로 인용하면 안 된다</strong>. Revo 2 공식 문서에는 구동 방식 문구가 없고 "closed-loop servo control"만 있다(R1). 둘 다 <strong>감속비는 확인 필요</strong>다. 공식 문서·설명서·판매처 표 어디에도 감속비 숫자는 없다. Revo 3 공식 사양 페이지의 표현은 "21 (fully direct-drive, backdrivable)"이고(<code>https://www.brainco.tech/docs/revolimb-hand/en/revo3/parameters.html</code>), 출시 기사 한 곳(큐빗AI, 제3자)은 "자체 개발 고밀도 모터와 감속기"를 함께 쓴다고 적었다(<code>https://www.qbitai.com/2026/04/399681.html</code>). 감속기는 있되 비율은 공개되지 않은 셈이다.</p>
+<h4 id="s8">그림: 46.1 감속비와 역구동</h4>
+<blockquote>
+<p><strong>그림 46.1-1</strong> — 기어는 토크를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배로 키운다 <img src="../img/notes/actuation/vid461_01_torque-370.webp" width="1280" height="720" alt="영상 46.1 캡처 1" loading="lazy"> <strong>볼 것은</strong> 설명용 소형 모터(0.02 N·m, 효율 0.8)로 챕터 45의 MCP 1.48 N·m를 내려면 감속비 92.5, DIP 0.30 N·m에는 18.75가 필요하다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1-2</strong> — 관성은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>N</mi><mn>2</mn></msup><annotation encoding="application/x-tex">N^2</annotation></semantics></math>배 <img src="../img/notes/actuation/vid461_02_inertia-371.webp" width="1280" height="720" alt="영상 46.1 캡처 2" loading="lazy"> <strong>볼 것은</strong> 운동 에너지 한 줄에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">J_r = N^2J_m</annotation></semantics></math>이 나오고, 막대가 1·100·2,500·10,000배로 늘어난다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1-3</strong> — 같은 힘으로 밀면 <img src="../img/notes/actuation/vid461_03_backdrive-372.webp" width="1280" height="720" alt="영상 46.1 캡처 3" loading="lazy"> <strong>볼 것은</strong> 같은 0.002 N·m를 0.1초 가했을 때 감속비 5는 76.4°, 50은 2.2° 움직인다는 대비다(링크 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-6}</annotation></semantics></math>, 모터 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>7</mn></mrow></msup><annotation encoding="application/x-tex">10^{-7}</annotation></semantics></math> kg·m², 마찰 무시, 모두 설명용).</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1-4</strong> — 캡스턴 곡선 <img src="../img/notes/actuation/vid461_05_capstan-373.webp" width="1280" height="720" alt="영상 46.1 캡처 4" loading="lazy"> <strong>볼 것은</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mu = 0.1</annotation></semantics></math>에서 90°·180°·360°에 남는 힘 0.85·0.73·0.53이 한 곡선 위에 있다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1-5</strong> — "직구동"에서 물을 것 <img src="../img/notes/actuation/vid461_06_revo-374.webp" width="1280" height="720" alt="영상 46.1 캡처 5" loading="lazy"> <strong>볼 것은</strong> 공식 문서 문구 "Direct-driven and backdrivable" 옆에 감속비·반사 관성·전류 기반 힘 추정 정확도라는 세 질문이 붙는다는 점이다.</p>
+</blockquote>
+<h4 id="s9">시뮬레이션: 46.1a 물리 엔진으로 다시 풀기</h4>
+<p>46.1 영상의 "같은 힘으로 밀면" 계산을 두 프로그램에 그대로 풀게 했다. <strong>MuJoCo</strong>(DeepMind의 오픈소스 물리 엔진, R7)는 관절에 <code>armature</code> 값을 넣을 수 있는데, 이것이 바로 반사 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">N^2 J_m</annotation></semantics></math>이다. <strong>modern_robotics</strong>(교과서 《Modern Robotics》 공식 파이썬 코드, R8)로는 같은 관절의 순동역학(forward dynamics, 正向动力学)을 적분했다. 조건은 영상 46.1과 같다(링크 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-6}</annotation></semantics></math>, 모터 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>7</mn></mrow></msup><annotation encoding="application/x-tex">10^{-7}</annotation></semantics></math> kg·m², 0.002 N·m를 0.1초, 중력 없음).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>감속비</th>
+<th>손 계산</th>
+<th>MuJoCo</th>
+<th>modern_robotics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5</td>
+<td>76.39°</td>
+<td>76.39°</td>
+<td>76.32°</td>
+</tr>
+<tr>
+<td>50</td>
+<td>2.25°</td>
+<td>2.25°</td>
+<td>2.24°</td>
+</tr>
+</tbody>
+</table></div>
+<p>modern_robotics가 0.1 % 작은 것은 0.1 ms씩 끊는 오일러 적분(Euler integration, 欧拉积分) 때문이다. 여기에 모터 쪽 마른 마찰(dry friction, 干摩擦) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-5}</annotation></semantics></math> N·m(설명용 가정)를 넣으면 출력 쪽 마찰은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배가 되어 감속비 5는 0.00025, 50은 0.0025 N·m다. 50 쪽은 마찰이 미는 힘 0.002 N·m보다 커서 <strong>아예 밀리지 않는다</strong>(MuJoCo 0.04°, 감속비 5는 66.8°). 0이 아니라 0.04°인 것은 MuJoCo가 마찰을 부드러운 제약(soft constraint, 软约束)으로 풀어 아주 조금 미끄러지기 때문이다. 진짜 기어의 정지 마찰과 다른 점이다.</p>
+<blockquote>
+<p><strong>그림 46.1a-1</strong> — MuJoCo의 <code>armature</code> = 반사 관성 <img src="../img/notes/actuation/vid461a_02_armature-375.webp" width="1280" height="720" alt="영상 46.1a 캡처 1" loading="lazy"> <strong>볼 것은</strong> 관절 정의 한 줄에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">N^2 J_m</annotation></semantics></math>이 들어가고, 감속비 5는 모터 관성의 25배, 50은 2,500배라는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1a-2</strong> — 세 방법이 같은 답 <img src="../img/notes/actuation/vid461a_03_compare-376.webp" width="1280" height="720" alt="영상 46.1a 캡처 2" loading="lazy"> <strong>볼 것은</strong> 시뮬레이션 화면(40배 느리게)과 손 계산·MuJoCo·modern_robotics 표가 나란히 있다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1a-3</strong> — 마찰이 미는 힘보다 크면 <img src="../img/notes/actuation/vid461a_04_friction-377.webp" width="1280" height="720" alt="영상 46.1a 캡처 3" loading="lazy"> <strong>볼 것은</strong> 감속비 50 손가락(초록)이 같은 힘에 꿈쩍도 하지 않는다는 점이다.</p>
+</blockquote>
+<h4 id="s10">시뮬레이션: 46.1b 힘줄과 직구동</h4>
+<p>캡스턴 식이 손끝에서 실제로 얼마의 힘 손실이 되는지 MuJoCo로 쟀다. 평면 손가락(마디 4.5·2.5·2.0 cm, 누르는 자세로 굽힘)의 손끝을 힘 센서 역할의 구속(connect, 마디 셋은 weld)에 붙이고, 같은 모터 힘 20 N·도르래 반지름 8 mm(둘 다 설명용 값)로 세 가지를 비교했다.</p>
+<ul>
+<li><strong>직구동(direct drive, 直驱)</strong>: 관절마다 모터, 토크 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mi>i</mi></msub><mo>=</mo><mi>r</mi><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau_i = rF</annotation></semantics></math>.</li>
+<li><strong>힘줄 구동(tendon drive, 腱驱动), 마찰 없음</strong>: MuJoCo 고정 힘줄 하나가 모든 관절을 계수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>로 묶고 모터 하나가 당긴다.</li>
+<li><strong>힘줄 + 마찰</strong>: MuJoCo 힘줄에는 도르래 마찰이 없어서, 캡스턴 식(μ 0.1, 도르래마다 90°)을 <strong>가정해</strong> 관절 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>의 장력을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><msup><mi>e</mi><mrow><mi>−</mi><mn>0.1</mn><mo>⋅</mo><mi>i</mi><mo>⋅</mo><mn>90</mn><mi>°</mi></mrow></msup></mrow><annotation encoding="application/x-tex">F e^{-0.1 \cdot i \cdot 90°}</annotation></semantics></math>로 넣었다. 손끝 힘은 MuJoCo가 계산한다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>마디</th>
+<th>직구동</th>
+<th>힘줄(마찰 없음)</th>
+<th>힘줄 + 마찰</th>
+<th>비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>3.56 N</td>
+<td>3.56 N</td>
+<td>3.04 N</td>
+<td>85.5 %</td>
+</tr>
+<tr>
+<td>2</td>
+<td>12.15 N</td>
+<td>12.15 N</td>
+<td>8.20 N</td>
+<td>67.4 %</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>마찰이 없으면 힘줄 하나로도 직구동과 손끝 힘이 같다(두 경우 모두 1 mN 안). 힘줄의 약점은 구조가 아니라 마찰이다.</li>
+<li>마디 하나는 비율이 캡스턴 90° 값(85.5 %)과 정확히 같다. 손끝 힘이 토크에 그대로 비례하기 때문이다.</li>
+<li>마디 둘은 67.4 %로, 첫 관절(85.5 %)과 둘째 관절(73.0 %) 어느 쪽보다도 낮다. 관절마다 토크가 다르게 줄어 두 토크의 균형이 바뀌기 때문이다. 같은 자세에서 손으로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo>=</mo><msup><mi>J</mi><mrow><mi>−</mi><mi>⊤</mi></mrow></msup><mi>τ</mi></mrow><annotation encoding="application/x-tex">F = J^{-\top}\tau</annotation></semantics></math>를 풀면 12.24 N → 8.23 N으로, 시뮬과 1 % 안에서 맞는다(차이는 부드러운 구속의 처짐).</li>
+<li>마디 셋은 손끝을 점으로 잡으면 관절 셋이 정해지지 않아 weld로 고정했다. 이때 세 관절 토크가 같으면(직구동·마찰 없는 힘줄) 손끝은 미는 힘 없이 비트는 힘 0.16 N·m만 낸다. 마찰을 넣으면 토크가 달라져 미는 힘 0.73 N이 생기고 비트는 힘은 0.13 N·m가 된다. 관절 토크의 배분이 손끝 힘의 방향을 정한다는 예이고, 비율 하나로 줄이기 어려워 표에서 뺐다.</li>
+</ul>
+<p>직구동은 이 손실이 없는 대신 관절마다 모터가 들어가 손가락이 무거워진다. 삼성 휴머노이드 손은 손가락마다 모터 2개(굽힘 + 회전), 손 하나에 10개를 넣는 쪽으로 보도·특허에서 추정된다(<strong>보도·특허 기반 추정</strong>, 영상 k1ERJFLbx2E).</p>
+<blockquote>
+<p><strong>그림 46.1b-1</strong> — 마디 하나 <img src="../img/notes/actuation/vid461b_01_one-378.webp" width="1280" height="720" alt="영상 46.1b 캡처 1" loading="lazy"> <strong>볼 것은</strong> 3.04 / 3.56 = 85.5 %가 캡스턴 90° 값과 같다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1b-2</strong> — 마디 둘 <img src="../img/notes/actuation/vid461b_02_two-379.webp" width="1280" height="720" alt="영상 46.1b 캡처 2" loading="lazy"> <strong>볼 것은</strong> 67.4 %가 73.0 %와 85.5 %보다 낮다는 점과 손 계산 대조다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.1b-3</strong> — 직구동의 값 <img src="../img/notes/actuation/vid461b_03_trade-380.webp" width="1280" height="720" alt="영상 46.1b 캡처 3" loading="lazy"> <strong>볼 것은</strong> 힘줄과 직구동의 맞바꿈, 그리고 손가락당 모터 2개 × 5 = 10개(추정)다.</p>
+</blockquote>
+<h3 id="s11">2장. 한 줄의 식이 네 가지 제어 모드를 만든다 [챕터 46.2]</h3>
+<p>손가락이 토크를 낼 수 있게 되면, 이제 "어떤 규칙으로 낼지"를 정해야 한다. 가장 단순한 규칙은 <strong>위치 제어(position control, 位置控制)</strong>다. 목표 각도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>q</mi><mi>d</mi></msub><annotation encoding="application/x-tex">q_d</annotation></semantics></math>와 지금 각도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math>의 차이에 큰 이득(gain, 增益)을 곱해 토크를 낸다. 목표에 닿을 때까지 얼마든지 세게 민다. 2번 질문의 답이 여기 있다. 계란 표면에 닿았는데 목표 각도가 계란 안쪽이면, 위치 제어는 오차를 줄이려고 힘을 계속 키운다.</p>
+<p>그래서 로봇 손은 다음 한 줄을 쓴다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msub><mi>K</mi><mi>p</mi></msub><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><msub><mi>q</mi><mi>d</mi></msub><mo>−</mo><mi>q</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>K</mi><mi>d</mi></msub><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>q</mi><mo accent="true">̇</mo></mover><mi>d</mi></msub><mo>−</mo><mover><mi>q</mi><mo accent="true">̇</mo></mover><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mspace width="2.0em"></mspace><mtext mathvariant="normal">(식 ④)</mtext></mrow><annotation encoding="application/x-tex"> \tau = K_p\,(q_d - q) + K_d\,(\dot q_d - \dot q) + \tau_{ff} \qquad \text{(식 ④)} </annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>는 <strong>강성(stiffness, 刚度)</strong>, 즉 보이지 않는 용수철의 단단함이다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>d</mi></msub><annotation encoding="application/x-tex">K_d</annotation></semantics></math>는 <strong>감쇠(damping, 阻尼)</strong>, 댐퍼의 끈적임이다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">\tau_{ff}</annotation></semantics></math>는 <strong>앞먹임(feedforward, 前馈) 토크</strong>, 미리 정해 둔 힘이다. 이 다섯 값(<span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>q</mi><mi>d</mi></msub><mo>,</mo><msub><mover><mi>q</mi><mo accent="true">̇</mo></mover><mi>d</mi></msub><mo>,</mo><msub><mi>K</mi><mi>p</mi></msub><mo>,</mo><msub><mi>K</mi><mi>d</mi></msub><mo>,</mo><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">q_d, \dot q_d, K_p, K_d, \tau_{ff}</annotation></semantics></math></span>)을 어떻게 고르느냐에 따라 모드가 갈린다.</p>
+<blockquote>
+<p><strong>그림 46-3</strong> — 식 ④는 손가락을 보이지 않는 용수철과 댐퍼에 매단다 (직접 작성)</p>
+<pre><code>  목표 q_d ──/\/\/\/\── 용수철 K_p ──┐
+                                    ├──● 손가락 q ──▶ 물체
+  목표 q̇_d ──[=====]── 댐퍼 K_d ────┘
+
+  K_p 크게                  → 위치 모드 (단단함)
+  K_p·K_d 알맞게            → 임피던스 모드 (말랑함)
+  K_p = K_d = 0, τ_ff만     → 힘(토크) 모드
+  전부 0 (또는 중력 보상만) → 영토크 모드</code></pre>
+<p><strong>볼 것은</strong> 모드가 서로 다른 프로그램이 아니라, 같은 식의 손잡이 다섯 개를 다르게 돌린 것이라는 점이다.</p>
+</blockquote>
+<p>숫자로 보자. 임피던스 모드(impedance control, 阻抗控制)에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">K_p = 0.5</annotation></semantics></math> N·m/rad, 손가락이 목표보다 0.2 rad 덜 굽혀진 채 물체에 막혔다면 관절 토크는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.5</mn><mo>×</mo><mn>0.2</mn><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">0.5 \times 0.2 = 0.1</annotation></semantics></math> N·m다. 관절에서 손끝까지 5 cm면 손끝 힘은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.1</mn><mi>/</mi><mn>0.05</mn><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">0.1 / 0.05 = 2</annotation></semantics></math> N이다(챕터 45의 편 검지 MCP처럼 74 mm면 1.35 N). <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>를 바꾸면 "얼마나 세게 누를지"가 바로 정해진다. 계란은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>를 작게, 망치 손잡이는 크게 하면 된다.</p>
+<p>3번 질문의 답은 <strong>영토크 모드(zero-torque mode, 零力矩模式)</strong>다. 다섯 값을 모두 0으로 두면(실제로는 중력을 이기는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">\tau_{ff}</annotation></semantics></math>만 남긴다) 손이 힘을 빼고, 사람이 손을 잡고 움직이는 대로 따라간다. 이렇게 사람이 직접 움직여 가르치는 것을 <strong>직접 교시(kinesthetic teaching, 拖动示教)</strong>라고 한다. 단, 영토크 모드가 잘 되려면 1장의 역구동성이 좋아야 한다. 고감속 손은 모터 토크를 0으로 해도 기어가 뻑뻑해서 사람 손에 따라오지 않는다.</p>
+<p><strong>MIT 모드(MIT mode, MIT模式)</strong>는 MIT Cheetah 계열 모터 드라이버에서 이 다섯 값을 한 번에 보내는 명령 형식을 부르는 업계 이름이다(R3). Revo 3 판매처 사양표는 제어 모드(control mode, 控制模式)를 위치 / MIT 힘-위치(MIT Force-Position) / <strong>어드미턴스(admittance, 导纳控制)</strong> / 영토크로 적는다(R5). 공식 문서 사양 페이지에는 모드 표가 없다(R2, 2026-11-14 확인). Revo 2 공식 문서의 모드는 위치+시간 / 위치+속도 / 속도 / 전류 / PWM 다섯이고, Pro·Touch에는 "Cascaded control, compliance control"이 더해진다(R1). Revo 2에는 MIT 모드가 없다.</p>
+<p>공식 문서 가운데 프로토콜 문서에는 모드가 적혀 있다(2026-12-01 확인). 이 문서의 7장은 "Revo 3 supports position, velocity, current, impedance, damping, and MIT control"이라고 쓰고, 관절별 모드 번호를 0 위치 · 1 속도 · 2 전류 · 4 임피던스 · 5 댐핑으로 둔다(<code>https://www.brainco-hz.com/docs/revolimb-hand/en/revo3/protocol.html</code>). MIT 명령은 식 ④와 같은 꼴 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msub><mi>K</mi><mi>p</mi></msub><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">PosRef</mtext><mo>−</mo><mtext mathvariant="normal">Pos</mtext><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>K</mi><mi>d</mi></msub><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">VelRef</mtext><mo>−</mo><mtext mathvariant="normal">Vel</mtext><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\tau = K_p(\text{PosRef}-\text{Pos}) + K_d(\text{VelRef}-\text{Vel}) + \tau_{ff}</annotation></semantics></math></span>이고, 21개 관절마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>·<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>d</mi></msub><annotation encoding="application/x-tex">K_d</annotation></semantics></math>를 따로 넣는 레지스터(1300~1320 Kp 목록, 1321~1341 Kd 목록)가 있다. 영토크는 모드 번호가 아니라 SDK의 따로 된 스위치다: <code>set_zero_force_enabled(enabled)</code> — "whole-hand zero-torque/backdrive mode"(<code>https://app.brainco.cn/universal/bc-revo3-sdk/docs/api/v2.0.0/en-US/REVO3_API.html</code>). <strong>어드미턴스</strong>는 공식 제품 페이지(<code>brainco.tech/product/revo3</code>)의 "Control Modes" 줄에만 있고, 프로토콜·SDK·ROS 2 문서 어디에도 없다. 그래서 판매처 표의 "어드미턴스"는 제품 소개 문구로 보고, 쓸 수 있는 모드의 기준은 프로토콜 문서로 둔다.</p>
+<p>여기서 임피던스와 어드미턴스를 구분해야 한다. <strong>임피던스</strong>는 위치 오차를 재서 힘을 낸다(식 ④, "위치 → 힘"). <strong>어드미턴스</strong>는 힘을 재서 그만큼 위치 목표를 옮긴다(<span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mover><mi>x</mi><mo accent="true">̈</mo></mover><mo>+</mo><mi>D</mi><mover><mi>x</mi><mo accent="true">̇</mo></mover><mo>+</mo><mi>K</mi><mi>x</mi><mo>=</mo><msub><mi>F</mi><mtext mathvariant="normal">측정</mtext></msub></mrow><annotation encoding="application/x-tex">M\ddot x + D\dot x + Kx = F_{\text{측정}}</annotation></semantics></math></span>, "힘 → 위치"). 입력과 출력이 뒤집힌 쌍이다. 어드미턴스는 힘을 재야 하므로 손바닥 촉각(tactile sensing, 触觉)이나 모터 전류 같은 힘 측정원이 필요하다. 고감속·고마찰 손은 위치 제어가 정확한 대신 임피던스를 흉내 내기 어렵고, 그래서 힘을 재서 위치를 고치는 어드미턴스를 쓰는 경우가 많다. 역구동이 좋은 손은 임피던스가 자연스럽다.</p>
+<p>Revo 3의 통신 주파수(communication frequency, 通信频率)는 500 Hz다(R2). 한 주기는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">1/500 = 2</annotation></semantics></math> ms다. 식 ④를 1초에 500번 다시 계산한다는 뜻이다(제어 루프(control loop, 控制回路)가 손 안에서 더 빠르게 도는지는 공식 문서에 없다).</p>
+<p>Revo 2에는 "Turbo mode"라는 동작도 있다. 손가락이 물체에 막혀 멈추면(stall, 堵转), 설정한 시간만큼 쉬었다가 500 ms 간격으로 다시 쥔다(R1). 모터가 막힌 채 계속 전류를 먹어 과열되는 것을 막으면서, 물체를 놓치지도 않으려는 절충이다. 위치 제어 손이 "막힘"을 다루는 방법이다.</p>
+<h4 id="s12">그림: 46.2 제어 모드와 식 ④</h4>
+<blockquote>
+<p><strong>그림 46.2-1</strong> — 식 ④는 용수철과 댐퍼다 <img src="../img/notes/actuation/vid462_01_law-381.webp" width="1280" height="720" alt="영상 46.2 캡처 1" loading="lazy"> <strong>볼 것은</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>(초록 용수철)와 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>d</mi></msub><annotation encoding="application/x-tex">K_d</annotation></semantics></math>(파란 댐퍼)가 손가락을 목표 위치에 매단 그림이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2-2</strong> — <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>가 누르는 힘을 정한다 <img src="../img/notes/actuation/vid462_02_squeeze-382.webp" width="1280" height="720" alt="영상 46.2 캡처 2" loading="lazy"> <strong>볼 것은</strong> 막힌 오차 0.2 rad, 손끝 5 cm에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5 / 2 / 10이 손끝 2 / 8 / 40 N이 된다는 점이다(0.5만 노트 값, 나머지는 설명용).</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2-3</strong> — 네 모드 = 같은 식, 다른 손잡이 <img src="../img/notes/actuation/vid462_03_modes-383.webp" width="1280" height="720" alt="영상 46.2 캡처 3" loading="lazy"> <strong>볼 것은</strong> 위치·임피던스·힘·영토크가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>d</mi></msub><annotation encoding="application/x-tex">K_d</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">\tau_{ff}</annotation></semantics></math> 설정만 다르다는 점이고, 영토크가 직접 교시로 이어진다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2-4</strong> — 임피던스 ↔︎ 어드미턴스 <img src="../img/notes/actuation/vid462_04_admittance-384.webp" width="1280" height="720" alt="영상 46.2 캡처 4" loading="lazy"> <strong>볼 것은</strong> 위 줄(위치 → 힘)과 아래 줄(힘 → 위치)의 화살표 방향이 반대라는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2-5</strong> — 사양서(datasheet, 规格书)의 제어 모드 <img src="../img/notes/actuation/vid462_05_revo-385.webp" width="1280" height="720" alt="영상 46.2 캡처 5" loading="lazy"> <strong>볼 것은</strong> 두 손 모두 공식 문서가 출처라는 점과, 영토크는 모드 번호가 아니라 SDK 스위치이고 어드미턴스는 제품 소개 문구에만 있다는 점이다. 500 Hz는 한 주기 2 ms다.</p>
+</blockquote>
+<h4 id="s13">시뮬레이션: 46.2a MuJoCo에서 식 ④ 돌리기</h4>
+<p>식 ④를 MuJoCo 안에서 매 순간(0.01 ms마다) 계산해 관절에 넣고, 세 가지를 확인했다. 숫자는 모두 마지막 0.1초 평균이다(한 걸음마다 접촉이 손가락을 멈추는 미세한 떨림을 평균으로 지운다).</p>
+<ol type="1">
+<li><strong>판에 막힌 손가락</strong>. 손끝 5 cm, 목표는 판보다 0.2 rad 안쪽. 판은 <strong>마찰이 없게</strong> 했다. 관절이 하나면 식(모멘트 평형)도 하나라서, 마찰이 있으면 누르는 힘과 마찰력을 나눌 수 없다(정역학적으로 부정(statically indeterminate, 静不定)).</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> (N·m/rad)</th>
+<th>손 계산 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mi mathvariant="normal">Δ</mi><mi>q</mi><mi>/</mi><mi>L</mi></mrow><annotation encoding="application/x-tex">K_p \Delta q / L</annotation></semantics></math></th>
+<th>MuJoCo 접촉력</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5 (노트 값)</td>
+<td>2 N</td>
+<td>2.00 N</td>
+</tr>
+<tr>
+<td>2 (설명용)</td>
+<td>8 N</td>
+<td>8.00 N</td>
+</tr>
+<tr>
+<td>10 (설명용)</td>
+<td>40 N</td>
+<td>39.94 N</td>
+</tr>
+</tbody>
+</table></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 10에서 0.14 % 작은 것은 손끝이 판에 0.014 mm 파묻혀 오차가 그만큼 줄었기 때문이다. 시뮬레이션의 접촉은 아주 단단한 용수철이다.</p>
+<ol start="2" type="1">
+<li><p><strong>같은 힘으로 밀기</strong>. 판 없이 손끝을 링크에 수직으로 0.02 N, 0.1초 밀었다(설명용). 영토크는 76.4° 따라오고(손 계산 76.4°), 임피던스 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5는 0.11°, 위치 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 10은 0.006°만 움직인다. 용수철이 있으면 밀린 각도는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>q</mi><mo>=</mo><mi>τ</mi><mi>/</mi><msub><mi>K</mi><mi>p</mi></msub></mrow><annotation encoding="application/x-tex">\Delta q = \tau / K_p</annotation></semantics></math>이고, 시뮬레이션 값이 이 식과 소수 셋째 자리까지 같다. 직접 교시가 영토크 모드에서 되는 이유가 숫자로 보인다.</p></li>
+<li><p><strong>마디가 두 개인 손가락</strong>(45 + 29 = 74 mm, 챕터 45 검지 길이를 나눈 설명용 값, 마찰계수 1). 관절이 둘이면 식도 둘이라 손끝 힘 두 성분이 정해진다. 멈춘 뒤 관절 토크 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>0.111</mn><mo>,</mo><mspace width="0.222em"></mspace><mn>0.042</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tau = (0.111,\ 0.042)</annotation></semantics></math> N·m에서 modern_robotics로 자코비안을 구해 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo>=</mo><msup><mi>J</mi><mrow><mi>−</mi><mi mathvariant="sans-serif">𝖳</mi></mrow></msup><mi>τ</mi></mrow><annotation encoding="application/x-tex">F = J^{-\mathsf T}\tau</annotation></semantics></math>로 거꾸로 풀면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mn>0.94</mn><mo>,</mo><mspace width="0.222em"></mspace><mo>−</mo><mn>1.25</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(-0.94,\ -1.25)</annotation></semantics></math> N(왼쪽·아래, 손끝이 판을 미는 힘)이고, MuJoCo가 잰 접촉력은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mn>0.94</mn><mo>,</mo><mspace width="0.222em"></mspace><mo>−</mo><mn>1.25</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(-0.94,\ -1.25)</annotation></semantics></math> N이다. 옆 힘이 누르는 힘의 0.75배라 마찰원뿔(챕터 45.3) 안에 있어, 닿는 순간 2 mm쯤 미끄러진 뒤로는 그 자리에서 버틴다. 챕터 45의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau = J^{\mathsf T}F</annotation></semantics></math>를 물리 엔진이 1 % 안에서 확인해 준 셈이다.</p></li>
+</ol>
+<blockquote>
+<p><strong>그림 46.2a-1</strong> — <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>가 누르는 힘을 정한다 <img src="../img/notes/actuation/vid462a_01_sweep-386.webp" width="1280" height="720" alt="영상 46.2a 캡처 1" loading="lazy"> <strong>볼 것은</strong> 세 손가락이 같은 0.2 rad 오차로 판을 누르는데 힘이 2·8·40 N으로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>에 비례한다는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2a-2</strong> — 같은 힘, 세 모드 <img src="../img/notes/actuation/vid462a_02_push-387.webp" width="1280" height="720" alt="영상 46.2a 캡처 2" loading="lazy"> <strong>볼 것은</strong> 영토크(파랑)만 크게 따라오고 나머지 둘은 거의 그대로라는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.2a-3</strong> — 두 마디 손가락과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau = J^{\mathsf T}F</annotation></semantics></math> <img src="../img/notes/actuation/vid462a_03_twolink-388.webp" width="1280" height="720" alt="영상 46.2a 캡처 3" loading="lazy"> <strong>볼 것은</strong> 노란 화살표(손끝이 판을 미는 힘)와 modern_robotics 예측, MuJoCo 측정이 같은 값이라는 점이다.</p>
+</blockquote>
+<h3 id="s14">3장. 관절 수 × 값 수 × 바이트 × 주파수 [챕터 46.3]</h3>
+<p>명령과 측정값은 전선을 타고 오간다. 로봇 손에 쓰는 버스(bus, 总线, 여러 장치가 함께 쓰는 통신선)는 세 가지다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>버스</th>
+<th>성격</th>
+<th>손에서의 의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RS-485</td>
+<td>차동 직렬. 제어기가 장치에 차례로 묻고 답을 받는다(폴링)</td>
+<td>단순하고 싸다</td>
+</tr>
+<tr>
+<td>CAN FD</td>
+<td>여러 장치가 우선순위로 말할 차례를 다툰다. 데이터 단계는 수 Mbps</td>
+<td>자동차·로봇 관절의 표준, 견고하다</td>
+</tr>
+<tr>
+<td>EtherCAT</td>
+<td>이더넷 기반 실시간 버스, 100 Mbps. 한 프레임이 장치를 차례로 지나가며 각자 읽고 쓴다</td>
+<td>관절·센서가 많을 때 같은 시각에 묶기 좋다</td>
+</tr>
+</tbody>
+</table></div>
+<p>비유하면 RS-485는 "한 줄로 서서 차례로 말하는 회의", CAN FD는 "우선순위가 있는 회의", EtherCAT은 "열차가 칸마다 데이터를 싣고 내리며 한 바퀴 도는 것"이다.</p>
+<p>4번 질문을 계산해 보자. 관절마다 위치·속도·전류 3값을 2 byte씩, 500 Hz로 보내면</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">Revo 3:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mn>21</mn><mo>×</mo><mn>3</mn><mo>×</mo><mn>2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">B</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>500</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">Hz</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>8</mn><mo>=</mo><mn>504</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">kbps</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">Revo 2:</mtext><mspace width="1.0em"></mspace></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mn>6</mn><mo>×</mo><mn>3</mn><mo>×</mo><mn>2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">B</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>500</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">Hz</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>8</mn><mo>=</mo><mn>144</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">kbps</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{Revo 3:}\quad &amp; 21 \times 3 \times 2\ [\text{B}] \times 500\ [\text{Hz}] \times 8 = 504\ [\text{kbps}] \\ \text{Revo 2:}\quad &amp; 6 \times 3 \times 2\ [\text{B}] \times 500\ [\text{Hz}] \times 8 = 144\ [\text{kbps}] \end{aligned} </annotation></semantics></math></p>
+<p>이다(Revo 2에 500 Hz를 쓴 것은 비교용 가정). 504 kbps는 EtherCAT 100 Mbps의 약 0.5 %다. 관절 데이터만 보면 어느 버스로도 된다. 문제는 <strong>촉각</strong>이다. 손끝 촉각 모듈 5개 × 1,000 화소 × 180 프레임/s × 8 bit만 해도 7.2 Mbps다(설명용 값). 관절 데이터의 14배가 넘는다. 그래서 촉각이 붙는 Revo 2 Pro·Touch와 Revo 3에 EtherCAT이 들어간다(R1·R2). 대역폭 말고도 이유가 있다. EtherCAT은 한 프레임이 모든 장치를 지나가므로, 21개 관절과 촉각을 <strong>같은 시각의 값</strong>으로 묶기 쉽다. 학습 데이터에서 "손가락 위치와 촉각이 같은 순간의 것"이어야 하는 이유는 챕터 47에서 다시 나온다.</p>
+<blockquote>
+<p><strong>그림 46-4</strong> — RS-485는 차례로 묻고, EtherCAT은 한 프레임이 지나가며 읽고 쓴다 (직접 작성)</p>
+<pre><code>  RS-485:   제어기 ─&quot;1번?&quot;→ 관절1 ─응답→ 제어기 ─&quot;2번?&quot;→ 관절2 ─응답→ … (21번 왕복)
+  EtherCAT: 제어기 → [관절1 읽고·쓰고] → [관절2] → … → [관절21] → [촉각] → 제어기 (한 바퀴)</code></pre>
+<p><strong>볼 것은</strong> 관절이 늘수록 폴링(polling, 轮询) 왕복이 늘어나는 위쪽과, 프레임 하나가 한 바퀴 도는 아래쪽의 차이다.</p>
+</blockquote>
+<p>전력은 전류 × 전압이다(R1·R2).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>손</th>
+<th>최대 전류</th>
+<th>최대 전력 @24 V</th>
+<th>정지 전류</th>
+<th>정지 전력</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revo 2 Basic</td>
+<td>4.6 A</td>
+<td>110.4 W</td>
+<td>65 mA</td>
+<td>1.56 W</td>
+</tr>
+<tr>
+<td>Revo 2 Pro·Touch</td>
+<td>4.65 A</td>
+<td>111.6 W</td>
+<td>115 mA</td>
+<td>2.76 W</td>
+</tr>
+<tr>
+<td>Revo 3</td>
+<td>10 A</td>
+<td>240 W</td>
+<td>(문서에 없음)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Revo 2 Pro·Touch가 다섯 손가락을 굽혔다 펴는 동안의 무부하(no-load, 空载) 평균 전류는 390 mA, 약 9.4 W다(R1). 최대 전력은 평균의 열 배가 넘는다(111.6 ÷ 9.4 ≈ <strong>11.9배</strong>). 본체 쪽 전원은 평균이 아니라 <strong>순간 최대(peak, 峰值)</strong>를 견뎌야 한다. Revo 3 문서는 "24 V, 100 W 이상의 안정된 전원"을 권한다(R2).</p>
+<p>5번 질문의 답은 <strong>통합 비용</strong>이다. Revo 2 Basic은 12–28 V, Pro·Touch는 12–64 V, Revo 3는 16–85 V다(R1·R2). 휴머노이드(humanoid robot, 人形机器人) 본체 버스가 48 V라면 Basic은 변환기(DC-DC 컨버터, DC-DC converter, DC-DC变换器)를 하나 더 달아야 하고, Pro나 Revo 3는 바로 물린다. 변환기는 무게·발열·고장 지점 하나를 더한다. 전압 범위는 편의가 아니라 "본체에 붙이는 데 드는 부품 수"다.</p>
+<h4 id="s15">그림: 46.3 통신과 전력</h4>
+<blockquote>
+<p><strong>그림 46.3-1</strong> — 대역폭 식 <img src="../img/notes/actuation/vid463_01_bandwidth-389.webp" width="1280" height="720" alt="영상 46.3 캡처 1" loading="lazy"> <strong>볼 것은</strong> 관절 21 × 값 3 × 2 B × 500 Hz × 8 = 504 kbps, Revo 2(6관절, 500 Hz 가정)는 144 kbps라는 점이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.3-2</strong> — 폴링과 프레임 열차 <img src="../img/notes/actuation/vid463_02_buses-390.webp" width="1280" height="720" alt="영상 46.3 캡처 2" loading="lazy"> <strong>볼 것은</strong> 위 줄(RS-485)은 제어기가 하나씩 왕복하고, 아래 줄(EtherCAT)은 프레임 하나가 모든 장치를 지나간다는 차이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.3-3</strong> — 짐은 촉각이다 <img src="../img/notes/actuation/vid463_03_tactile-391.webp" width="1280" height="720" alt="영상 46.3 캡처 3" loading="lazy"> <strong>볼 것은</strong> 관절 0.504 Mbps, 손끝 촉각 7.2 Mbps(설명용), EtherCAT 100 Mbps의 막대 길이 차이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.3-4</strong> — 전력 표 <img src="../img/notes/actuation/vid463_04_power-392.webp" width="1280" height="720" alt="영상 46.3 캡처 4" loading="lazy"> <strong>볼 것은</strong> 같은 24 V에서 최대 110.4 / 111.6 / 240 W, 정지 1.56 / 2.76 W다. Revo 3 정지 전류는 공식 문서에 없다.</p>
+</blockquote>
+<blockquote>
+<p><strong>그림 46.3-5</strong> — 전압 범위와 48 V 버스 <img src="../img/notes/actuation/vid463_05_voltage-393.webp" width="1280" height="720" alt="영상 46.3 캡처 5" loading="lazy"> <strong>볼 것은</strong> 48 V 점선이 Basic 막대(12–28 V)에는 닿지 않고 Pro·Touch(12–64 V)와 Revo 3(16–85 V)에는 닿는다는 점이다.</p>
+</blockquote>
+<h3 id="s16">직접 해 보기</h3>
+<ol type="1">
+<li><p>감속비 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">N = 30</annotation></semantics></math>, 모터 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>1</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">J_m = 1\times10^{-7}</annotation></semantics></math> kg·m²일 때 반사 관성은? (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub><mo>=</mo><mn>9</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">N^2 J_m = 9\times10^{-5}</annotation></semantics></math> kg·m²)</p></li>
+<li><p>힘줄이 90°(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>π</mi><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">\pi/2</annotation></semantics></math>) 도르래 두 개를 지난다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mu = 0.1</annotation></semantics></math>이면 남는 힘은 몇 %인가? (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mn>0.1</mn><mi>π</mi></mrow></msup><mo>≈</mo><mn>73</mn></mrow><annotation encoding="application/x-tex">e^{-0.1\pi} \approx 73</annotation></semantics></math> %, 90° 하나는 85 %, 두 개는 곱해서 73 %)</p></li>
+<li><p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mo>=</mo><mn>1.0</mn></mrow><annotation encoding="application/x-tex">K_p = 1.0</annotation></semantics></math> N·m/rad, 막힌 오차 0.1 rad, 관절에서 손끝 4 cm. 손끝 힘은? (0.1 N·m ÷ 0.04 m = 2.5 N)</p></li>
+<li><p>Revo 3 관절 데이터를 1,000 Hz로 올리면 대역폭은? (1,008 kbps)</p></li>
+<li><p>Revo 2 Pro 두 개를 한 24 V 전원에 물린다. 전원은 최소 몇 W가 필요한가? (최대 기준 223.2 W)</p></li>
+<li><p>감속비 30에 모터 쪽 마찰 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-5}</annotation></semantics></math> N·m면 출력 쪽 마찰은 0.0015 N·m로 미는 힘 0.002 N·m보다 작다. 0.1초 밀면 몇 도 밀리나? (<span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mfrac><mrow><mn>0.0005</mn><mo>×</mo><msup><mn>0.1</mn><mn>2</mn></msup></mrow><mrow><mn>2</mn><mo stretchy="false" form="prefix">(</mo><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><mo>+</mo><mn>9</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><annotation encoding="application/x-tex">\frac{0.0005 \times 0.1^2}{2(5\times10^{-6} + 9\times10^{-5})}</annotation></semantics></math></span> rad ≈ 1.5°)</p></li>
+</ol>
+<hr />
+<h2 id="s17">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</h2>
+<h3 id="s18">2.1 "직구동"을 감속비로 다시 읽기 [챕터 46.1 × 45.2]</h3>
+<p>Revo 3 공식 문서의 "Direct-driven and backdrivable"을 학술 정의(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N = 1</annotation></semantics></math>)로 읽으면, 각 관절 모터가 챕터 45의 관절 토크(편 검지 MCP 1.48 N·m)를 직접 내야 한다. 1부 1장의 설명용 소형 모터(0.02 N·m)라면 약 74배가 모자란다. 그래서 업계의 "직구동(直驱)"은 대개 "저감속·역구동 가능" 설계를 넓게 부르는 말로 쓰인다. 사양서에서 이 단어를 보면 <strong>감속비가 실제로 얼마인지, 그리고 그 결과 반사 관성이 몇 배인지</strong>를 묻는 것이 맞다. 감속비 10이면 100배, 50이면 2,500배다.</p>
+<h4 id="s19">감속비를 공개한 사례, 1X NEO</h4>
+<p>1X는 NEO 손의 힘줄 구동기를 "약 5:1 ~ 15:1"의 낮은 감속비라고 공개하고 "준직접 구동(quasi-direct-drive)"이라 부른다(공식 블로그 2026-07-09, 확인). 위 식 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">J_r = N^2 J_m</annotation></semantics></math>으로 읽으면 모터 관성이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">N = 5</annotation></semantics></math>에서 25배, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>15</mn></mrow><annotation encoding="application/x-tex">N = 15</annotation></semantics></math>에서 225배로 보인다(5² = 25, 15² = 225). 사양서에 "직구동"만 적힌 경우와 달리 비율이 적혀 있어, 이 절이 권하는 질문("감속비가 실제로 얼마인가")의 답이 이미 나와 있는 드문 사례다. 다만 이 비율을 어느 지점에서(모터 축 대 힘줄 드럼 등) 잰 값인지, 모터 관성 값은 적지 않았다(미확인). 모터를 팔뚝에 두고 힘줄로 당기는 구조이므로 1장의 캡스턴 손실이 이 반사 관성에 더해진다. 그 손실량은 1X가 공개하지 않았다(미확인).</p>
+<h3 id="s20">2.2 같은 놈의 다른 얼굴 (가가 가다)</h3>
+<p><strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>N</mi><mn>2</mn></msup><annotation encoding="application/x-tex">N^2</annotation></semantics></math></strong>는 뜻밖의 곳에 다시 나온다. 기어를 지나면 토크는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배, 속도는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">1/N</annotation></semantics></math>배, 관성은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>N</mi><mn>2</mn></msup><annotation encoding="application/x-tex">N^2</annotation></semantics></math>배가 된다. 이것은 변압기(transformer, 变压器)에서 전압이 권선비(turns ratio, 匝数比) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>배가 되면 임피던스가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>배로 보이는 것과 같은 모양이다. "한쪽을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>배 키우고 다른 쪽을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">1/N</annotation></semantics></math>배 줄이는 변환기"를 지나면 에너지에 관한 양은 제곱으로 바뀐다.</p>
+<p><strong>식 ④</strong>는 챕터 45 2.4에서 본 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><annotation encoding="application/x-tex">J^{\mathsf T}</annotation></semantics></math>와 이어진다. 관절 공간의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>를 손끝 공간에서 보면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>x</mi></msub><mo>=</mo><msup><mi>J</mi><mrow><mi>−</mi><mi mathvariant="sans-serif">𝖳</mi></mrow></msup><msub><mi>K</mi><mi>p</mi></msub><msup><mi>J</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">K_x = J^{-\mathsf T} K_p J^{-1}</annotation></semantics></math></span>이고, 손끝에서 원하는 강성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>x</mi></msub><annotation encoding="application/x-tex">K_x</annotation></semantics></math>를 관절로 옮기면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><msub><mi>K</mi><mi>x</mi></msub><mi>J</mi></mrow><annotation encoding="application/x-tex">K_p = J^{\mathsf T}K_x J</annotation></semantics></math>다. 힘을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><annotation encoding="application/x-tex">J^{\mathsf T}</annotation></semantics></math>로 되돌리던 정역학(statics, 静力学)이 강성에도 그대로 쓰인다.</p>
+<p><strong>영토크 모드</strong>는 학습 쪽 얼굴이 있다. 사람이 손을 잡고 움직이는 직접 교시는 모방학습(imitation learning, 模仿学习; 챕터 49)의 데이터 수집 방법 중 하나이고, 이때 손이 기록하는 "부드럽게 밀린 궤적(trajectory, 轨迹)"이 그대로 학습 데이터가 된다.</p>
+<p><strong>대역폭 식</strong>은 챕터 45 2.3의 행동 차원과 같은 숫자에서 출발한다. 능동 자유도(active degrees of freedom, 主动自由度) 21은 VLA가 매 순간 내놓는 숫자 수이면서, 통신선이 매 주기 실어 나르는 관절 수다. 손이 영리해질수록 모델도 느려지고(식 ⑤), 전선도 굵어진다.</p>
+<h3 id="s21">2.3 닮았지만 다른 놈</h3>
+<p><strong>임피던스와 어드미턴스</strong>는 둘 다 "부드러운 손"을 만들지만 방향이 반대다. 임피던스는 위치를 재서 힘을 내고(역구동이 좋은 손에 자연스럽다), 어드미턴스는 힘을 재서 위치를 움직인다(힘 측정원이 필요하고, 위치 제어가 정확한 고감속 손에 자연스럽다). Revo 3 판매처 표가 "임피던스"가 아니라 "어드미턴스"라고 적은 것은 이 차이 때문일 수 있다(추정).</p>
+<p><strong>영토크 모드와 전원 끄기</strong>도 다르다. 전원을 끄면 고감속 손은 기어에 잠긴 채 버티고, 영토크 모드는 전원이 켜진 채 중력 보상(gravity compensation, 重力补偿) 등 필요한 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">\tau_{ff}</annotation></semantics></math>만 내며 사람 손을 따라간다.</p>
+<p><strong>역구동성과 저구동(underactuation, 欠驱动)</strong>은 이름이 비슷하지만 전혀 다르다. 역구동성은 "밖에서 밀면 모터가 거꾸로 도는가"(구동기의 성질), 저구동은 "모터 수가 관절 수보다 적고 물체에 맞춰 감싸는가"(손 구조의 성질, 챕터 45 2.5)다.</p>
+<p><strong>대역폭과 지연(latency, 延迟)</strong>도 구분해야 한다. 504 kbps는 1초에 실어 나르는 양이고, 지연은 명령 하나가 도착하는 데 걸리는 시간이다. EtherCAT이 좋은 이유는 대역폭보다 <strong>같은 시각에 모두 읽는 동기(synchronization, 同步)</strong>와 짧고 일정한 지연에 있다.</p>
+<p><strong>최대 전력과 평균 전력</strong>: Revo 2 Pro는 무부하 평균 약 9.4 W, 최대 111.6 W다. 배터리 시간은 평균으로, 전원 부품 크기는 최대로 계산한다.</p>
+<h4 id="s22">그림: 2부 "직구동"이라고 적혀 있으면</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><img src="../img/notes/actuation/vid464_01_ratio-394.webp" width="1280" height="720" alt="감속비로 다시 읽기" loading="lazy"></th>
+<th><img src="../img/notes/actuation/vid464_02_pairs-395.webp" width="1280" height="720" alt="닮았지만 다른 놈" loading="lazy"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>그림 2-1</strong> 74배와 92.5는 같은 질문의 두 얼굴이다(효율을 넣었나)</td>
+<td><strong>그림 2-2</strong> 섞어 쓰면 틀리는 다섯 쌍</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>그림 2-3</strong> — 사양서에서 묻는 세 가지 <img src="../img/notes/actuation/vid464_03_ask-396.webp" width="1280" height="720" alt="묻는 세 가지" loading="lazy"> <strong>볼 것은</strong> 두 번째 질문(촉각까지 합친 대역폭)이 왜 중요한지가 숫자로 붙어 있다는 점이다. 관절만 보면 504 kbps로 EtherCAT 100 Mbps의 0.5 %지만, 설명용 촉각 7.2 Mbps만 더해도 관절의 14.3배다.</p>
+</blockquote>
+<hr />
+<h2 id="s23">3부 정리와 점검</h2>
+<h3 id="s24">3.1 분류 지도 (챕터 46 하위 지도)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>갈래</th>
+<th>하위 개념</th>
+<th>대표 식·값</th>
+<th>이어지는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>46.1 구동·전달</td>
+<td>감속비, 효율, 반사 관성, 역구동성</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mtext mathvariant="normal">out</mtext></msub><mo>=</mo><mi>N</mi><mi>η</mi><msub><mi>τ</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">\tau_{\text{out}} = N\eta\tau_m</annotation></semantics></math></span>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>r</mi></msub><mo>=</mo><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">J_r = N^2J_m</annotation></semantics></math></td>
+<td>45.2, 47(전류 기반 접촉 감지)</td>
+</tr>
+<tr>
+<td></td>
+<td>직접구동 / 준직접구동 / 고감속 / 힘줄</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N = 1</annotation></semantics></math> / 한 자릿수 / 수십~백 / 캡스턴 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><mi>−</mi><mi>μ</mi><mi>θ</mi></mrow></msup><annotation encoding="application/x-tex">e^{-\mu\theta}</annotation></semantics></math></td>
+<td>—</td>
+</tr>
+<tr>
+<td>46.2 제어</td>
+<td>위치 / 임피던스 / 힘 / 영토크</td>
+<td>식 ④</td>
+<td>49 직접 교시, 50 제어 주기</td>
+</tr>
+<tr>
+<td></td>
+<td>어드미턴스, MIT 모드</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mover><mi>x</mi><mo accent="true">̈</mo></mover><mo>+</mo><mi>D</mi><mover><mi>x</mi><mo accent="true">̇</mo></mover><mo>+</mo><mi>K</mi><mi>x</mi><mo>=</mo><mi>F</mi></mrow><annotation encoding="application/x-tex">M\ddot x + D\dot x + Kx = F</annotation></semantics></math></td>
+<td>47 촉각</td>
+</tr>
+<tr>
+<td>46.3 통신·전력</td>
+<td>RS-485 / CAN FD / EtherCAT</td>
+<td>504 / 144 kbps, 촉각 7.2 Mbps</td>
+<td>47 데이터량</td>
+</tr>
+<tr>
+<td></td>
+<td>전력 예산, 전압 범위</td>
+<td>111.6 W, 240 W, 12–85 V</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s25">3.2 통과 기준</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>기준</th>
+<th>과제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 계산</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> = 10·50·100의 반사 관성 배수, 캡스턴 180°·360° 손실, 식 ④의 손끝 힘, Revo 3 대역폭을 손으로 낸다</td>
+</tr>
+<tr>
+<td>② 설명</td>
+<td>"역구동이 좋은 손은 힘 센서 없이 접촉을 안다"를 식 두 줄로 설명한다</td>
+</tr>
+<tr>
+<td>③ 사양 읽기</td>
+<td>Revo 2 Basic과 Pro의 통신·전압 차이를 한 문장으로 말한다</td>
+</tr>
+<tr>
+<td>④ 질문</td>
+<td>"직구동"을 보고 물어야 할 질문 두 개(감속비, 반사 관성)를 말한다</td>
+</tr>
+<tr>
+<td>⑤ 이웃과 구분</td>
+<td>임피던스 vs 어드미턴스, 영토크 vs 전원 끄기, 역구동 vs 저구동을 한 문장씩 구분한다</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s26">3.3 확인문제와 답</h3>
+<p><strong>Q1. (계산)</strong> 감속비 50, 효율 0.8, 모터 토크 0.02 N·m. 출력 토크와 반사 관성 배수는?</p>
+<p><strong>A1.</strong> <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mo>×</mo><mn>0.8</mn><mo>×</mo><mn>0.02</mn><mo>=</mo><mn>0.8</mn></mrow><annotation encoding="application/x-tex">50 \times 0.8 \times 0.02 = 0.8</annotation></semantics></math></span> N·m, 반사 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>50</mn><mn>2</mn></msup><mo>=</mo><mn>2</mn><mo>,</mo><mn>500</mn></mrow><annotation encoding="application/x-tex">50^2 = 2{,}500</annotation></semantics></math>배. 챕터 45 굽힌 검지 MCP 0.86 N·m에 조금 모자란다.</p>
+<p><strong>Q2. (계산)</strong> 힘줄이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\mu = 0.1</annotation></semantics></math>로 180°를 감고 지난다. 손끝에서 10 N이 필요하면 팔뚝 모터는 힘줄을 몇 N으로 당겨야 하나?</p>
+<p><strong>A2.</strong> <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mi>/</mi><msup><mi>e</mi><mrow><mi>−</mi><mn>0.1</mn><mi>π</mi></mrow></msup><mo>=</mo><mn>10</mn><mi>/</mi><mn>0.73</mn><mo>≈</mo><mn>13.7</mn></mrow><annotation encoding="application/x-tex">10 / e^{-0.1\pi} = 10 / 0.73 \approx 13.7</annotation></semantics></math></span> N.</p>
+<p><strong>Q3. (설명)</strong> 위치 제어로 계란을 집으면 왜 깨지기 쉽고, 식 ④에서 무엇을 바꾸면 되나?</p>
+<p><strong>A3.</strong> 위치 제어는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>가 커서, 계란에 막힌 작은 오차에도 큰 토크를 낸다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>를 작게 하면 막힌 오차 × <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math>만큼만 누른다. 예: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">K_p = 0.5</annotation></semantics></math>, 오차 0.2 rad → 0.1 N·m → 손끝 5 cm에서 2 N.</p>
+<p><strong>Q4. (사양 읽기)</strong> 48 V 버스의 휴머노이드에 촉각 데이터까지 쓰려 한다. Revo 2 Basic과 Pro 중 무엇이 맞고, 이유는?</p>
+<p><strong>A4.</strong> Pro(또는 Touch). 전원 12–64 V라 48 V에 바로 물리고(Basic은 12–28 V라 변환기 필요), EtherCAT이 있어 촉각까지 같은 시각으로 묶기 좋다. 단, 본체 쪽 포트와 전압을 먼저 확인한다.</p>
+<p><strong>Q5. (구분)</strong> "Revo 3는 직구동이니까 감속기가 없다"는 말을 고쳐라.</p>
+<p><strong>A5.</strong> 공식 문서는 "Direct-driven and backdrivable"라고만 적고 감속비를 밝히지 않는다. 업계의 직구동은 저감속·역구동 가능 설계를 넓게 부르는 경우가 많다. 손가락 마디에 들어가는 모터로 1 N·m 안팎의 관절 토크를 내려면 감속이 있을 가능성이 높다(추정).</p>
+<p><strong>Q6. (구분)</strong> 임피던스와 어드미턴스의 차이를 입력·출력으로 말하라.</p>
+<p><strong>A6.</strong> 임피던스: 위치(오차) → 힘. 어드미턴스: 힘(측정) → 위치(목표 이동). 어드미턴스는 힘 측정원이 필요하다.</p>
+<p><strong>Q7. (계산)</strong> Revo 3 관절 데이터와 손끝 촉각(5 × 1,000 화소 × 180 FPS × 8 bit)을 합치면 EtherCAT 100 Mbps의 몇 %인가?</p>
+<p><strong>A7.</strong> 0.504 + 7.2 = 7.704 Mbps → 약 7.7 %. 대역폭은 남지만 동기와 지연 때문에 EtherCAT을 쓴다.</p>
+<hr />
+<p><strong>Q8. (판단)</strong> 어떤 손의 소개 글에 "직구동이라 역구동이 잘 됩니다"라고 적혀 있다. 사양표에 감속비가 없다. 무엇을 물어야 하고, 왜인가?</p>
+<p><strong>A8.</strong> 감속비를 묻는다. 반사 관성은 감속비의 제곱으로 커지므로, 감속비 10이면 100배, 50이면 2500배가 된다. "직구동"이라는 낱말은 감속기가 없다는 뜻이 아니라 감속비가 작다는 뜻으로 쓰이는 일이 많다. 숫자가 없으면 역구동 성능은 판단할 수 없다.</p>
+<h2 id="s27">부록</h2>
+<h3 id="s28">부록 A. 측정값·계산표 (파이썬 검산)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>계산</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>반사 관성 배수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math> = 10 / 50 / 100</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>N</mi><mn>2</mn></msup><annotation encoding="application/x-tex">N^2</annotation></semantics></math></td>
+<td>100 / 2,500 / 10,000</td>
+</tr>
+<tr>
+<td>1.48 N·m에 필요한 감속비 (모터 0.02 N·m, η 0.8, 가정)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.48</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>0.8</mn><mo>×</mo><mn>0.02</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">1.48 / (0.8 \times 0.02)</annotation></semantics></math></td>
+<td>92.5</td>
+</tr>
+<tr>
+<td>0.30 N·m에 필요한 감속비 (같은 가정)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.30</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>0.8</mn><mo>×</mo><mn>0.02</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">0.30 / (0.8 \times 0.02)</annotation></semantics></math></td>
+<td>18.75</td>
+</tr>
+<tr>
+<td>캡스턴 μ 0.1, 90° / 180° / 360°</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><mi>−</mi><mi>μ</mi><mi>θ</mi></mrow></msup><annotation encoding="application/x-tex">e^{-\mu\theta}</annotation></semantics></math></td>
+<td>0.855 / 0.730 / 0.533</td>
+</tr>
+<tr>
+<td>임피던스 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5, 오차 0.2 rad</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mi mathvariant="normal">Δ</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">K_p \Delta q</annotation></semantics></math></td>
+<td>0.1 N·m → 5 cm에서 2.0 N, 74 mm에서 1.35 N</td>
+</tr>
+<tr>
+<td>제어 주기 500 Hz</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>f</mi></mrow><annotation encoding="application/x-tex">1/f</annotation></semantics></math></td>
+<td>2 ms</td>
+</tr>
+<tr>
+<td>관절 데이터 Revo 3 / Revo 2 @500 Hz</td>
+<td>관절 × 3 × 2 B × 500 × 8</td>
+<td>504 / 144 kbps</td>
+</tr>
+<tr>
+<td>촉각 5 × 1,000 × 180 FPS × 8 bit</td>
+<td>곱</td>
+<td>7.2 Mbps</td>
+</tr>
+<tr>
+<td>EtherCAT 100 Mbps 중 관절 / 촉각 비율</td>
+<td>나눗셈</td>
+<td>0.50 % / 7.2 %</td>
+</tr>
+<tr>
+<td>Revo 2 Basic 최대·정지 @24 V</td>
+<td>4.6 A, 65 mA</td>
+<td>110.4 W / 1.56 W</td>
+</tr>
+<tr>
+<td>Revo 2 Pro·Touch 최대·정지·무부하 평균 @24 V</td>
+<td>4.65 A, 115 mA, 390 mA</td>
+<td>111.6 W / 2.76 W / 9.36 W</td>
+</tr>
+<tr>
+<td>Revo 3 최대 @24 V</td>
+<td>10 A</td>
+<td>240 W</td>
+</tr>
+<tr>
+<td>46.1a 감속비 5 / 50, 0.002 N·m × 0.1 s (MuJoCo)</td>
+<td>armature <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>N</mi><mn>2</mn></msup><msub><mi>J</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">N^2J_m</annotation></semantics></math></td>
+<td>76.39° / 2.25° (손 계산 76.39° / 2.25°)</td>
+</tr>
+<tr>
+<td>46.1a 같은 조건 + 모터 쪽 마찰 5e-5 N·m (MuJoCo)</td>
+<td>출력 마찰 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><msub><mi>f</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">N f_m</annotation></semantics></math> = 0.00025 / 0.0025 N·m</td>
+<td>66.8° / 0.04°</td>
+</tr>
+<tr>
+<td>46.2a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5 / 2 / 10, 0.2 rad, 5 cm (MuJoCo, 마찰 없는 판)</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mi>p</mi></msub><mi mathvariant="normal">Δ</mi><mi>q</mi><mi>/</mi><mi>L</mi></mrow><annotation encoding="application/x-tex">K_p\Delta q/L</annotation></semantics></math></td>
+<td>2.00 / 8.00 / 39.94 N</td>
+</tr>
+<tr>
+<td>46.2a 손끝 0.02 N × 0.1 s: 영토크 / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5 / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 10</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>q</mi><mo>=</mo><mi>τ</mi><mi>/</mi><msub><mi>K</mi><mi>p</mi></msub></mrow><annotation encoding="application/x-tex">\Delta q = \tau/K_p</annotation></semantics></math></td>
+<td>76.4° / 0.11° / 0.006°</td>
+</tr>
+<tr>
+<td>46.2a 두 마디 45 + 29 mm, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>K</mi><mi>p</mi></msub><annotation encoding="application/x-tex">K_p</annotation></semantics></math> 0.5, μ 1</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo>=</mo><msup><mi>J</mi><mrow><mi>−</mi><mi mathvariant="sans-serif">𝖳</mi></mrow></msup><mi>τ</mi></mrow><annotation encoding="application/x-tex">F = J^{-\mathsf T}\tau</annotation></semantics></math> vs MuJoCo</td>
+<td>(-0.94, -1.25) / (-0.94, -1.25) N</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s29">부록 B. 추정과 가정</h3>
+<ul>
+<li>소형 모터 토크 0.02 N·m, 효율 0.8, 모터 관성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>7</mn></mrow></msup><annotation encoding="application/x-tex">10^{-7}</annotation></semantics></math> kg·m²는 설명용 가정이다. Revo 2·Revo 3의 실제 모터·감속비는 공개 자료에 없다(R1·R2, 2026-11-14 확인).</li>
+<li>Revo 3 제어 모드 이름(위치 / MIT 힘-위치 / 어드미턴스 / 영토크)은 판매처 사양표 값이다(R5). 공식 프로토콜 문서는 위치·속도·전류·임피던스·댐핑·MIT를 적고, 영토크는 SDK 스위치다. 공식 사양 페이지에는 "Control Modes" 행이 없고, 제품 페이지는 다섯 가지를 적는다 — <code>Position control, MIT force-position control, current control, admittance control, impedance control</code>. 즉 제품 페이지에는 <strong>영토크가 없고 전류·임피던스가 있다</strong>(2026-12-04 확인).</li>
+<li>500 Hz는 Revo 3 공식 문서의 "Communication Frequency"다. 손 내부 제어 루프 주파수는 문서에 없다. Revo 2의 통신 주파수도 문서에 없어, 대역폭 비교에 같은 500 Hz를 가정했다.</li>
+<li>촉각 데이터량(5 × 1,000 × 180 × 8 bit)은 설명용 값이다. 실제 Revo 3 U21T(압저항 451점)·U21VT(336점 + 마커 2,000개)의 주사율은 챕터 47에서 확인한다.</li>
+<li>CAN FD 데이터 단계 속도는 구현에 따라 달라 "수 Mbps"로만 적었다.</li>
+<li>임피던스와 어드미턴스 중 어느 쪽을 쓰는지가 감속비와 연결된다는 설명은 일반론이다. Revo 3가 어드미턴스를 쓰는 실제 이유는 확인하지 못했다.</li>
+</ul>
+<h3 id="s30">부록 C. 참고 자료</h3>
+<ul>
+<li>R1. BrainCo, Revo 2 Product Manual, Parameters — <a href="https://www.brainco-hz.com/docs/revolimb-hand/en/revo2/parameters.html">https://www.brainco-hz.com/docs/revolimb-hand/en/revo2/parameters.html</a> (2026-11-14 확인, 문서 갱신 2026-10-28: 제어 모드 5종, Turbo mode 500 ms, 통신 Basic 485·CAN FD / Pro·Touch + EtherCAT, 전압 12–28 V / 12–64 V, 최대 전류 4.6 A / 4.65 A @24 V, 정지 전류 65 / 115 mA, 무부하 평균 350 / 390 mA, 굽힘·폄 ≤0.65 s)</li>
+<li>R2. BrainCo, Revo 3 Product Manual, Parameters — <a href="https://www.brainco-hz.com/docs/revolimb-hand/en/revo3/parameters.html">https://www.brainco-hz.com/docs/revolimb-hand/en/revo3/parameters.html</a> (2026-11-14 확인, 문서 갱신 2026-10-28: "Direct-driven and backdrivable", 통신 EtherCAT / CAN FD / RS-485, 500 Hz, 16–85 V, 최대 10 A (24 V), 24 V 100 W 이상 전원 권장, 개폐 0.33 s)</li>
+<li>R3. Wensing, Wang, Seok, Otten, Lang, Kim, 「Proprioceptive Actuator Design in the MIT Cheetah」, IEEE T-RO 2017 — <a href="https://fab.cba.mit.edu/classes/865.18/motion/papers/mit-cheetah-actuator.pdf">https://fab.cba.mit.edu/classes/865.18/motion/papers/mit-cheetah-actuator.pdf</a></li>
+<li>R5. Revo 3 판매처 사양표(aifitlab 등). 제어 모드 이름의 출처.</li>
+<li>R6. Lynch &amp; Park, 《Modern Robotics》 11장(힘 제어·하이브리드 제어) 강의 — <a href="https://youtu.be/M1U629sREiY">https://youtu.be/M1U629sREiY</a> , <a href="https://youtu.be/UR0GpaaBVKk">https://youtu.be/UR0GpaaBVKk</a></li>
+<li>R7. MuJoCo (Google DeepMind, Apache-2.0) — <a href="https://github.com/google-deepmind/mujoco">https://github.com/google-deepmind/mujoco</a> (pip 패키지 정보의 홈페이지), 사용 버전 4.0.1 (pip <code>mujoco</code>). 관절 <code>armature</code>·<code>frictionloss</code>, 접촉 <code>solref</code>·<code>condim</code>을 썼다.</li>
+<li>R8. modern_robotics 파이썬 라이브러리 (Lynch &amp; Park 교과서 공식 코드, MIT 라이선스) — <a href="http://modernrobotics.org/">http://modernrobotics.org/</a> (pip 패키지 정보의 홈페이지), 사용 버전 1.1.1. <code>ForwardDynamics</code>·<code>EulerStep</code>·<code>JacobianSpace</code>를 썼다.</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>BrainCo Revo 2·Revo 3 공식 문서(사양·프로토콜·SDK)</li><li>Wensing 외, Proprioceptive Actuator Design in the MIT Cheetah, IEEE T-RO 2017</li><li>Lynch &amp; Park, 《Modern Robotics》와 modern_robotics 라이브러리</li><li>MuJoCo (Google DeepMind)</li><li>1X 공식 블로그 (NEO 손, 2026-07-09)</li><li>삼성 휴머노이드 손 보도·특허 해설 영상 (YouTube k1ERJFLbx2E)</li></ul></section>
+<p class="turn"><a href="statics.html">← 속도 기구학과 정역학</a><a href="joint-module.html">관절 모듈 속에는 무엇이 있나 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

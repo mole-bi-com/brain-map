@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브라우저 정규화기 · 공부 노트</title>
+<meta name="description" content="브라우저에 올릴 작은 모델의 크기와 속도 계산하기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>브라우저 정규화기</h1>
+<p class="sub">브라우저에 올릴 작은 모델의 크기와 속도 계산하기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s8">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s10">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>41장의 목표는 상품명을 표준 형식으로 바꾸는 작은 모델을 만들어 브라우저에서 돌리는 것이다(교사 라벨 → Qwen3.5-0.8B LoRA → GGUF → wllama). 이 노트는 그중 <strong>실제 모델을 받아 다섯 식 ①②⑤를 검산하는 부분</strong>만 다룬다. 교사 라벨 만들기, LoRA 학습, GGUF 변환, 브라우저 실행은 아직 하지 않았다. 값은 모두 직접 쟀다.</p>
+<blockquote>
+<p>모델 파일 크기는 계산으로 맞힐 수 있나? 이 모델의 KV cache는 왜 이렇게 작은가? 메모리 대역폭으로 계산한 속도는 실제와 맞나?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정규화기</td>
+<td>normalizer</td>
+<td>规范化器</td>
+</tr>
+<tr>
+<td>교사 라벨</td>
+<td>teacher label</td>
+<td>教师标注</td>
+</tr>
+<tr>
+<td>가중치 메모리</td>
+<td>weight memory</td>
+<td>权重内存</td>
+</tr>
+<tr>
+<td>선형 어텐션</td>
+<td>linear attention</td>
+<td>线性注意力</td>
+</tr>
+<tr>
+<td>전체 어텐션</td>
+<td>full attention</td>
+<td>全注意力</td>
+</tr>
+<tr>
+<td>묶인 임베딩</td>
+<td>tied embedding</td>
+<td>共享词嵌入</td>
+</tr>
+<tr>
+<td>근거 검사</td>
+<td>grounding check</td>
+<td>依据检查</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>모델을 고르기 전에 세 숫자를 계산할 수 있어야 한다. ① 가중치가 몇 바이트인가(파일 크기와 메모리), ② 대화가 길어지면 KV cache가 토큰마다 몇 바이트씩 늘어나나, ⑤ 한 토큰을 내는 속도의 상한은 얼마인가(대역폭 ÷ 토큰당 읽는 바이트). 이 장 1부는 이 셋을 config.json만 보고 계산한 뒤 실제 모델로 맞춰 본다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 식 ①: 파일 크기</h3>
+<p>Hugging Face의 <code>Qwen/Qwen3.5-0.8B</code>(설정 <code>qwen3_5_text</code>)를 받아 safetensors 머리말에서 텐서마다 숫자 개수를 셌다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>부분</th>
+<th>숫자 개수</th>
+<th>바이트(bf16)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>임베딩(출력층과 공유)</td>
+<td>254,279,680</td>
+<td>508,559,360</td>
+</tr>
+<tr>
+<td>텍스트 층 24개</td>
+<td>498,113,344</td>
+<td>996,231,872</td>
+</tr>
+<tr>
+<td>비전 인코더</td>
+<td>100,592,896</td>
+<td>201,185,792</td>
+</tr>
+<tr>
+<td>MTP 머리</td>
+<td>20,452,864</td>
+<td>40,905,728</td>
+</tr>
+</tbody>
+</table></div>
+<p>합계 873,438,784개(이름의 0.8B는 대략값), 텐서 바이트 1,746,882,752 + 머리말 59,848 = 1,746,942,600바이트로 실제 파일 크기와 정확히 같다. 임베딩은 어휘 248,320 × 폭 1,024 = 254,279,680개로 전체의 29%다. 작은 모델에서는 어휘표가 큰 몫을 차지한다.</p>
+<p>텍스트 부분(752,393,024개)을 양자화했을 때 가중치만의 크기(눈금 제외, 식 ①):</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>형식</th>
+<th>크기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bf16</td>
+<td>1.50 GB</td>
+</tr>
+<tr>
+<td>8비트</td>
+<td>0.75 GB</td>
+</tr>
+<tr>
+<td>4비트</td>
+<td>0.38 GB</td>
+</tr>
+<tr>
+<td>3비트</td>
+<td>0.28 GB</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s5">2장. 식 ②: KV cache</h3>
+<p>config의 <code>layer_types</code>를 보면 24층 중 6층만 전체 어텐션이고 나머지 18층은 선형 어텐션이다. 선형 어텐션은 길이와 상관없이 크기가 정해진 상태 하나만 들고 다닌다. 그래서 토큰마다 늘어나는 KV는 전체 어텐션 6층분뿐이다:</p>
+<p><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>6</mn><mtext mathvariant="normal">층</mtext><mo>×</mo><mn>2</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> KV 헤드</mtext></mrow><mo>×</mo><mn>256</mn><mtext mathvariant="normal">차원</mtext><mo>×</mo><mn>2</mn><mtext mathvariant="normal">바이트</mtext><mo>=</mo><mn>12</mn><mo>,</mo><mn>288</mn></mrow><annotation encoding="application/x-tex">2 \times 6\text{층} \times 2\text{ KV 헤드} \times 256\text{차원} \times 2\text{바이트} = 12,288</annotation></semantics></math></span>바이트/토큰.</p>
+<p>생성 뒤 cache 객체의 텐서 크기를 33토큰과 161토큰에서 재니 차이가 토큰당 12,288바이트로 식과 정확히 같았다. 길이와 무관한 고정 상태는 약 10.3 MB였다. 24층이 모두 전체 어텐션이었다면 토큰당 49,152바이트, 즉 4배였다.</p>
+<h3 id="s6">3장. 식 ⑤: 속도</h3>
+<p>토큰 하나를 낼 때 읽는 가중치는 텍스트 층과, 출력층으로 다시 쓰이는 임베딩 전체(묶인 임베딩)다: 1,504,786,048바이트. 애플이 밝힌 M4 Pro 대역폭 273 GB/s(회사 발표)로 나누면 이론 상한은 181 토큰/초다. Hugging Face <code>generate</code>로 MPS에서 배치 1, bf16으로 잰 값은 24.5 토큰/초로 상한의 13.5%였다. 26장의 직접 만든 모델(상한의 23~36%)보다 더 낮다. 파이썬 쪽 생성 루프와, 선형 어텐션처럼 MPS 전용 커널이 없는 연산이 시간을 먹는 것으로 보이지만 어느 쪽이 얼마인지는 나눠 재지 않았다. 44장 측정의 실행 기록에 "fast path is not available ... Falling back to torch implementation"(flash-linear-attention, causal-conv1d 미설치)이 찍혀, 선형 어텐션이 전용 커널 없이 돈다는 것은 확인했다. TTFT: 32토큰 132 ms · 128토큰 156 ms · 256토큰 204 ms · 512토큰 294 ms · 1024토큰 512 ms.</p>
+<h3 id="s7">4장. 미세조정 전 모델은 무엇을 하나</h3>
+<p><code>삼성 갤럭시 S25 울트라 256GB 티타늄블랙 자급제 -&gt; 브랜드:</code> 뒤를 탐욕으로 이어 쓰게 했더니 <code>삼성, 모델: 갤럭시 S25 울트라, 가격: 1,200,000 원</code>이 나왔다(모델 출력). 입력에 없는 가격을 지어냈다. 이 프로젝트에 "근거 검사"(출력의 모든 값이 입력에 있는지 확인)가 필요한 이유를 미세조정 전부터 볼 수 있다.</p>
+<h2 id="s8">2부. 두 번째 읽기</h2>
+<h3 id="s9">5장. 이 숫자들이 계획에 주는 것</h3>
+<ul>
+<li>브라우저에 올릴 파일: 4비트면 약 0.38 GB(눈금 제외). 비전 인코더(100,592,896개)는 정규화에 필요 없으니 뺀다.</li>
+<li>긴 상품 목록을 한 번에 넣어도 KV는 토큰당 12 KB라 메모리 부담이 작다.</li>
+<li>속도는 상한보다 실행기에 달려 있다. 브라우저(wllama)에서 다시 재야 한다.</li>
+</ul>
+<h2 id="s10">3부. 정리와 점검</h2>
+<h3 id="s11">확인문제</h3>
+<ol type="1">
+<li>어휘 248,320, 폭 1,024인 묶인 임베딩은 bf16으로 몇 MB인가? (답: 509 MB)</li>
+<li>전체 어텐션 층이 6개에서 12개로 늘면 토큰당 KV는? (답: 24,576바이트)</li>
+<li>이론 상한이 181 토큰/초인데 24.5가 나왔다. 무엇을 나눠 재야 원인을 알 수 있나?</li>
+</ol>
+<h3 id="s12">부록 A. 측정 조건</h3>
+<p>torch 2.11, transformers 5.5.4, MPS, bf16, 배치 1. 모델 스냅샷 <code>2fc06364715b967f1860aea9cf38778875588b17</code>. Hugging Face API의 safetensors 합계 873,438,784개와 머리말 합계가 같다. decode 속도 = (새 토큰 129개 생성 시간 − 1개 생성 시간) ÷ 128, 각 3번의 중앙값.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Qwen 팀, Qwen3.5-0.8B 모델 (Hugging Face)</li></ul></section>
+<p class="turn"><a href="build-eval.html">← 데이터와 평가</a><a href="agent-from-scratch.html">에이전트 처음부터 만들기 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

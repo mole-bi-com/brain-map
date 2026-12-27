@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세 모델 비교 · 공부 노트</title>
+<meta name="description" content="AlphaGenome, CellGemma, AFKinome 견주기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 생명과학 AI</p>
+<h1>세 모델 비교</h1>
+<p class="sub">AlphaGenome, CellGemma, AFKinome 견주기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 줄 요약</a></li><li class="l2"><a href="#s2">1. 입력 표현 — 생물학을 어떻게 숫자로 바꾸나</a></li><li class="l2"><a href="#s3">2. 모델 아키텍처 — 뼈대와 정보 흐름</a></li><li class="l2"><a href="#s4">3. 출력과 해석 — 예측값에서 생물학적 의미로</a></li><li class="l2"><a href="#s5">4. 학습 데이터·목적 함수·학습 파이프라인</a></li><li class="l2"><a href="#s6">5. 평가 지표와 핵심 성능</a></li><li class="l2"><a href="#s7">6. 코드·가중치·데이터 공개 현황과 라이선스</a></li><li class="l2"><a href="#s8">7. 한계, 주의점, 확인된 불일치 목록</a></li><li class="l2"><a href="#s12">8. 세 모델이 만나는 지점 — 분자 층위 연결</a></li></ul></details>
+<article class="note">
+<ul>
+<li>2026-12-11 기준. 논문·모델 카드·GitHub 소스를 읽고 정리했다.</li>
+<li>확인하지 못한 값은 "미확인"으로 표시했다.</li>
+</ul>
+<h2 id="s1">0. 한 줄 요약</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>무엇을 넣으면</th>
+<th>무엇이 나오나</th>
+<th>뼈대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AlphaGenome</td>
+<td>DNA 1 Mb (원-핫 염기)</td>
+<td>1 bp 해상도의 세포별 신호 5,930트랙 + 변이 효과 점수</td>
+<td>합성곱 U-Net + 트랜스포머 + 2D 쌍 표현 (JAX)</td>
+</tr>
+<tr>
+<td>CellGemma</td>
+<td>세포 문장(발현 상위 1,000개 유전자) + 교란 설명</td>
+<td>평균 반응에서 벗어난 잔차 유전자 순위 → 디코더가 발현량으로 환산</td>
+<td>Gemma 4 E4B 언어모델 + 유전자 전용 토큰</td>
+</tr>
+<tr>
+<td>AlphaFold Kinome</td>
+<td>키나아제 전장 서열 + 기질 전장 서열 + Mg²⁺·ADP</td>
+<td>인산화 부위별 키나아제 확률(보정됨) + 신뢰 등급</td>
+<td>얼린 AF3 트렁크 + LoRA + 키나아제-기질 점수 헤드</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 모델은 생명의 정보 흐름에서 서로 다른 층을 맡는다.</p>
+<ul>
+<li>AlphaGenome: DNA가 어떻게 읽히는가 (전사·염색질·스플라이싱).</li>
+<li>CellGemma: 세포가 개입을 받으면 발현이 어떻게 바뀌는가.</li>
+<li>AlphaFold Kinome: 단백질 신호가 어느 키나아제에서 어느 부위로 흐르는가.</li>
+</ul>
+<h2 id="s2">1. 입력 표현 — 생물학을 어떻게 숫자로 바꾸나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기본 단위</td>
+<td>염기 1 bp (<code>[B, S, 4]</code> 원-핫: A/C/G/T, 그 외·N은 <code>[0,0,0,0]</code>)</td>
+<td>발현 상위 유전자 심볼 (19,881개 HGNC 단백질 코딩 유전자 전용 토큰)</td>
+<td>아미노산 전장 서열 (키나아제 + 기질) + 화학 보조인자</td>
+</tr>
+<tr>
+<td>최대 입력 길이</td>
+<td>최대 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>2</mn><mn>20</mn></msup><annotation encoding="application/x-tex">2^{20}</annotation></semantics></math> bp (1,048,576 bp, 1 Mb). API는 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mn>14</mn></msup><mo>,</mo><msup><mn>2</mn><mn>17</mn></msup><mo>,</mo><msup><mn>2</mn><mn>19</mn></msup><mo>,</mo><msup><mn>2</mn><mn>20</mn></msup></mrow><annotation encoding="application/x-tex">2^{14}, 2^{17}, 2^{19}, 2^{20}</annotation></semantics></math></span> bp 지원 (논문상 2,048의 배수 가능)</td>
+<td>프롬프트 내 <code>Source:</code>·기준선 각 상위 1,000개 유전자. 학습 패킹 16,384 토큰 (<code>config.json</code> <code>max_position_embeddings</code>는 131,072)</td>
+<td>전장 서열 입력 후 학습 시 활성부위 고정 크로핑, 추론 시 <strong>768 토큰</strong> 서열 중심 결정적 크롭</td>
+</tr>
+<tr>
+<td>토큰화 / 인코딩</td>
+<td>k-mer·BPE 없이 염기 단위 원-핫 (<code>one_hot_encoder.py</code>, 소문자 허용)</td>
+<td>Gemma 4 기본 262,144 + 유전자 19,881 = 282,025 (패딩 포함 <code>vocab_size</code> 282,240). 기존 3~4토큰 분절을 1토큰으로 압축(최대 ~5배)</td>
+<td>AF3 입력 토큰 체계 (아미노산 + 리간드 + MSA). 정확한 입력 JSON 스키마·표적 부위 인덱스 인코딩 방식은 미확인</td>
+</tr>
+<tr>
+<td>전처리 / 정규화</td>
+<td>염색체 끝 초과 구간은 <code>'N'</code>으로 패딩. 참조 유전체 hg38(인간)·mm10(생쥐)</td>
+<td>원시 카운트 → PCA 50차원 균형 k-평균 슈도벌크(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>3</mn><mtext mathvariant="normal">–</mtext><mn>20</mn></mrow><annotation encoding="application/x-tex">k=3\text{--}20</annotation></semantics></math>) → 코딩 유전자 추출 → 라이브러리 크기 정규화 → <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(1+x)</annotation></semantics></math></td>
+<td>기질 부위는 인산화(수식)되지 않은 Ser/Thr 원형 사용, 프리밍(phospho-priming) 없음</td>
+</tr>
+<tr>
+<td>문맥 / 보조 입력</td>
+<td>종 인덱스(인간 / 생쥐)를 트렁크와 출력 헤드에 주입</td>
+<td>교란 설명(<code>Drug name</code>, <code>SMILES</code>, <code>Concentration</code> 또는 <code>Gene knockdown</code>/사이토카인 + <strong>STRING 상위 20개 상호작용 파트너 KG 문장</strong>, 500단어 예산) + 평균 이동 기준선</td>
+<td>필수 촉매 보조인자 <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mtext mathvariant="normal">Mg</mtext><mrow><mn>2</mn><mo>+</mo></mrow></msup><annotation encoding="application/x-tex">\text{Mg}^{2+}</annotation></semantics></math> 및 ADP</strong> (ATP가 아님) 자동 포함 + 전장 기질 MSA (단, 펩타이드 평가 시 MSA 제외)</td>
+</tr>
+<tr>
+<td>결측·미등록 처리</td>
+<td>미지 염기는 영벡터 <code>[0,0,0,0]</code></td>
+<td>확장 어휘 밖 유전자는 기본 Gemma 4 토크나이저로 폴백</td>
+<td>추론 크롭에서 촉매 도메인·보조인자·부위 주변 창(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><mn>7</mn></mrow><annotation encoding="application/x-tex">\pm 7</annotation></semantics></math> 잔기)만 유지, 원거리 모티프가 크롭 밖이면 인지 불가</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>핵심 차이.</strong> 세 모델 모두 생물학적 사전 지식을 입력 표현 단계에 깊게 심어 넣었다. AlphaGenome은 서열 자체의 1 bp 정밀도를 유지하기 위해 BPE 압축을 포기하고 원-핫을 택했다. 반대로 CellGemma는 세포 상태(약 2만 개 유전자 발현 벡터)를 언어모델에 넣기 위해 발현 순위 기반 "세포 문장(cell sentence)"으로 선형화하고, 유전자 이름이 조각나지 않도록 전용 토큰 19,881개를 어휘에 추가했다. AlphaFold Kinome은 서열 모티프(PSSM)가 놓치는 3차원 활성부위 상보성과 원거리 도킹을 잡기 위해 전장 서열과 촉매 보조인자(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mtext mathvariant="normal">Mg</mtext><mrow><mn>2</mn><mo>+</mo></mrow></msup><annotation encoding="application/x-tex">\text{Mg}^{2+}</annotation></semantics></math>·ADP)를 한 복합체로 묶되, 추론 비용을 통제하기 위해 768토큰 크롭으로 범위를 좁힌다.</p>
+<h2 id="s3">2. 모델 아키텍처 — 뼈대와 정보 흐름</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기반 아키텍처</td>
+<td>자체 설계 JAX/Haiku U-Net + 트랜스포머 + 2D 쌍 블록</td>
+<td>Gemma 4 E4B (Dense, <code>gemma-4-E4B-it</code> 기반 파인튜닝)</td>
+<td>AlphaFold 3 (AF3) 기반 적응 모델</td>
+</tr>
+<tr>
+<td>파라미터 규모</td>
+<td>약 <strong>450 M</strong> (인코더 20%, 시퀀스 트랜스포머 28%, 쌍 블록 15%, 디코더 25%, 출력 임베딩·헤드 12%; 체크포인트 재계산 미확인)</td>
+<td>총 <strong>8B</strong> (Per-Layer Embeddings 포함), 유효(effective) <strong>4.5B</strong></td>
+<td>미확인 (AF3 트렁크 동결 + 전 층 LoRA + 16개 KS 헤드. LoRA 랭크·헤드 파라미터 수 비공개)</td>
+</tr>
+<tr>
+<td>연산 정밀도</td>
+<td>float32 파라미터, bfloat16 연산 (<code>dna_model.py</code>)</td>
+<td>bf16 활성화(추론 모델 카드도 <code>bfloat16</code>), fp32 마스터 가중치·옵티마이저 상태</td>
+<td>미확인</td>
+</tr>
+<tr>
+<td>코어 백본 구조</td>
+<td>7단계 합성곱 인코더(1 bp→128 bp, 768→1536ch) → 9블록 트랜스포머(128 bp, 8,192토큰) + 5회 2D 쌍 업데이트(2,048 bp, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>512</mn><mo>×</mo><mn>512</mn><mo>×</mo><mn>128</mn></mrow><annotation encoding="application/x-tex">512\times 512\times 128</annotation></semantics></math>) → 7단계 디코더(스킵을 concat이 아닌 <strong>합산</strong>)</td>
+<td>42층 디코더 전용 트랜스포머 (<code>hidden_size=2560</code>, <code>intermediate=10240</code>). 5:1 비율로 슬라이딩 윈도우(512토큰, RoPE)와 전역 어텐션(6층마다 총 7층, p-RoPE, 통합 K/V) 교차 배치</td>
+<td>동결된 AF3 트렁크(4블록 MSA 임베딩 + 48블록 Pairformer) 모든 층에 LoRA 어댑터 부착. 단일(single) 및 쌍(pair) 표현을 추출</td>
+</tr>
+<tr>
+<td>어텐션·정규화 세부</td>
+<td>다중 쿼리 어텐션(Q 8헤드×128, 공유 K 128·V 192), q/k/v LayerNorm, 로짓 tanh ±5.0 softcap, 쌍 표현 바이어스 주입, geomspace RoPE. 합성곱 블록은 RMSBatchNorm + GELU + StandardizedConv1D</td>
+<td>Q 8헤드, KV 2헤드 (<code>head_dim</code> 256 / 전역층 512), 18개 KV 공유층, RMSNorm(pre/post) + QK-norm, 로짓 softcap 30, 어휘 임베딩 공유(tied)</td>
+<td>AF3 Pairformer 기반 쌍-단일 표현 갱신. 각 KS 헤드 내부는 키나아제-기질 인터페이스 <strong>교차 어텐션 풀(cross-attention pool)</strong> + 국소 서열 MLP 결합</td>
+</tr>
+<tr>
+<td>2단계 / 구조 생성 여부</td>
+<td>단일 순전파에서 1 bp·128 bp·2,048 bp 다중 해상도 임베딩 동시 생성</td>
+<td><strong>2단계 시스템</strong>: Stage 1(CellGemma LLM)이 잔차 유전자 순위 생성 → Stage 2(<code>ExpressionDecoder</code>, 데이터셋별 경량 MLP)가 연속 발현량으로 복원</td>
+<td><strong>추론 시 좌표 디퓨전 0스텝(zero diffusion steps)</strong>: 3D 원자 좌표를 생성하지 않고 내부 3D 표현에서 바로 점수·불확실성만 판독</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>구조적 설계 포인트.</strong></p>
+<ul>
+<li><strong>AlphaGenome의 대칭 U-Net + 2D 쌍 표현</strong>: 1 Mb 서열을 1 bp 해상도로 처리하려면 순수 트랜스포머는 불가능하다. 합성곱 인코더가 7단계 풀링을 거쳐 128 bp(8,192토큰)로 압축한 뒤 9블록 전역 어텐션을 수행하고, 2,048 bp(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>512</mn><mo>×</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">512\times 512</annotation></semantics></math>) 2D 쌍 표현이 블록 0, 2, 4, 6, 8에서 어텐션 바이어스를 제공해 장거리 조절과 3D 염색질 접촉을 동시에 포착한다.</li>
+<li><strong>CellGemma의 유효 파라미터 절감과 잔차 분해</strong>: Gemma 4 E4B의 PLE(Per-Layer Embeddings) 구조 덕분에 총 8B 파라미터 중 실제 연산에 쓰이는 유효 파라미터는 4.5B에 그쳐 단일 워크스테이션 GPU에서 추론이 가능하다. 또한 전체 발현량을 직접 생성하지 않고 "집단 평균 이동 기준선에서 벗어난 잔차(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>δ</mi><mtext mathvariant="normal">res</mtext></msub><annotation encoding="application/x-tex">\delta_{\text{res}}</annotation></semantics></math>)"만 예측하도록 문제를 재정의했다.</li>
+<li><strong>AlphaFold Kinome의 "무(無)디퓨전" 적응</strong>: 변형하지 않은 AF3의 인터페이스 PAE(<code>AF3-iPAE</code>)로 키나아제 순위를 매기면 중앙 순위(MTKR)가 131에 머문다(정적 결합 복합체 학습 모델이기 때문). AFK는 AF3 가중치를 얼려 구조 지식을 보존하면서 전 층 LoRA로 촉매 특이성을 미세조정하고, 추론 시에는 디퓨전 모듈을 생략해 프로테옴 전체(1.5억 쌍) 스코어링을 가능하게 했다.</li>
+</ul>
+<h2 id="s4">3. 출력과 해석 — 예측값에서 생물학적 의미로</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>직접 출력 형태</td>
+<td>11종 모달리티에 걸친 1 bp/128 bp/2,048 bp 연속 트랙 및 스플라이싱 확률</td>
+<td>부호 붙은 잔차 차등발현유전자(DEG) 순위 문자열 (<code>+RPS6 -SLC7A11 +RPS12 ...</code>, <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>δ</mi><mtext mathvariant="normal">res</mtext></msub><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">\lvert\delta_{\text{res}}\rvert</annotation></semantics></math></span> 내림차순, <code>+</code>/<code>-</code> 교대 배치)</td>
+<td>16개 KS 헤드 앙상블이 출력한 친화도 로짓 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math>와 이분산 불확실성 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>σ</mi><annotation encoding="application/x-tex">\sigma</annotation></semantics></math></td>
+</tr>
+<tr>
+<td>출력 채널 / 규모</td>
+<td>인간 <strong>5,930트랙</strong>, 생쥐 <strong>1,128트랙</strong> (ATAC·DNase·CAGE·RNA-seq·PRO-cap·ChIP·접촉맵·스플라이싱)</td>
+<td>Stage 1 출력 토큰 최대 8,192개 → Stage 2 디코더가 19,881개 유전자별 연속 발현량 및 LFC 벡터로 환산</td>
+<td>종 내 활성 Ser/Thr 키나아제 전체에 대한 순위 (인간 <strong>372개</strong>, 분열효모 <strong>109개</strong>)</td>
+</tr>
+<tr>
+<td>헤드 / 디코더 구조</td>
+<td>선형 + softplus(트랙별 학습 스케일 곱); 접합(junction) 헤드는 768차원 투영 + 조직/가닥별 아핀 변환 + RoPE(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>2</mn><mn>20</mn></msup><annotation encoding="application/x-tex">2^{20}</annotation></semantics></math>) 후 도너·억셉터 내적</td>
+<td><code>ExpressionDecoder</code>: 데이터셋별 13차원 입력(부호, 순위, <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">up</mtext></msub><mo>,</mo><msub><mi>N</mi><mtext mathvariant="normal">down</mtext></msub></mrow><annotation encoding="application/x-tex">N_{\text{up}}, N_{\text{down}}</annotation></semantics></math></span>, 8차원 사전기준 원-핫 + <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mrow><mtext mathvariant="normal">base</mtext><mo>,</mo><mi>g</mi></mrow></msub><annotation encoding="application/x-tex">x_{\text{base},g}</annotation></semantics></math>) → BatchNorm + <code>[32, 32, 32]</code> ReLU MLP + 선형 출력</td>
+<td>훈련 시 16개 중 라우터가 4개 활성화, 추론 시 <strong>16개 전부</strong> 활성화. 온도 스케일 LogSumExp(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1.5</mn></mrow><annotation encoding="application/x-tex">T=1.5</annotation></semantics></math>)로 로짓 풀링</td>
+</tr>
+<tr>
+<td>물리·통계적 제약 및 보정</td>
+<td>변이 스코어(REF vs ALT)는 gnomAD v3 chr22 공통 SNP 348,126개(MAF &gt; 0.01) 기반 1,000개 시그모이드 구간 분위수로 보정 (<code>[−1, 1]</code>)</td>
+<td>음수 발현 방지: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>δ</mi><mo accent="true">̃</mo></mover><mo>≤</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tilde{\delta} \le 0</annotation></semantics></math>일 때 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mtext mathvariant="normal">base</mtext></msub><mo>+</mo><mi>ε</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">exp</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mover><mi>δ</mi><mo accent="true">̃</mo></mover><mi>/</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mtext mathvariant="normal">base</mtext></msub><mo>+</mo><mi>ε</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(x_{\text{base}}+\varepsilon)(\exp(\tilde{\delta}/(x_{\text{base}}+\varepsilon))-1)</annotation></semantics></math></span> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ε</mi><mo>=</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\varepsilon=10^{-6}</annotation></semantics></math>) 적용. 목록에 없는 유전자는 기준선 유지</td>
+<td>1-SD 하한 신뢰구간 L2-로지스틱 회귀 + 베이즈 사전 오즈 보정(부위당 명목 7.0개 키나아제 가정) → 보정 확률 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo>,</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(k,s)</annotation></semantics></math> (ECE 0.0009 vs 미보정 0.0330)</td>
+</tr>
+<tr>
+<td>신뢰도 / 기권 메커니즘</td>
+<td>변이 스코어링 시 19개 권장 스코어러(<code>RECOMMENDED_VARIANT_SCORERS</code>) 및 정방향/역상보 TTA 선택 가능</td>
+<td>생성 시 평가 설정 <code>temperature=0.7</code>, <code>do_sample=True</code> 권장. 디코더는 정규화가 다른 어세이 간 전이 불가(소량 재학습 필요)</td>
+<td><strong>Site Trust <code>ETD@10(s)</code></strong>: 상위 10개 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo>,</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(k,s)</annotation></semantics></math>의 합. 5개 등급(Very Low~Very High)으로 분류하며, 인간 <code>Very Low</code> (&lt;1.25)는 <strong>기권(Abstain)</strong> 권장 (단, PINK1 등 단독 키나아제는 ETD가 낮아도 개별 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo>,</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo><mo>≥</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">P(k,s)\ge 0.25</annotation></semantics></math>로 병행 판독)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s5">4. 학습 데이터·목적 함수·학습 파이프라인</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>학습 데이터 출처</td>
+<td>ENCODE, GTEx(recount3), FANTOM5 CAGE, 4D Nucleome(H1-hESC·HFFc6 Micro-C), GENCODE v46 (hg38 + mm10 공동 학습)</td>
+<td><strong>사전학습</strong>: CZ CELLxGENE+HCA(717개, 143.4M세포) 45%, scBaseCount(24종, 302.3M) 45%, WikiCrow 10%. <strong>SFT</strong>: 10개 교란 데이터셋(Tahoe-100M, SciPlex 3, EmeraldBay, L1000, Norman, Nadig/Replogle, VCC 2025, Parse 10M, Dong, TISCH2)</td>
+<td><strong>양성</strong>: GPS 6.0 문헌 큐레이션 인간·생쥐 ~15,000쌍 + Sugiyama 세포추출물 스크린 ~198,000쌍 중 베이스 AFK 자기학습(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>≥</mo><mn>0.20</mn></mrow><annotation encoding="application/x-tex">P\ge 0.20</annotation></semantics></math>)으로 ~4,400쌍 추가</td>
+</tr>
+<tr>
+<td>총 규모</td>
+<td>Borzoi 분할 기반 1 Mb 확장 윈도우 (정확한 총 샘플·토큰 수 미확인)</td>
+<td>논문 요약 총 <strong>5.64억+ 세포</strong>, 약 <strong>5,000억 토큰</strong>. SFT는 1.18억 프로파일(1,070만 방출 예시), 15,905개 교란, 235개 세포주, 20개 조직 계통</td>
+<td>학습 종은 인간·생쥐 한정 (효모 미포함). 음성 디코이 210,592개 → 최종 <strong>208,903개</strong></td>
+</tr>
+<tr>
+<td>음성·짝짓기 전략</td>
+<td>교차 검증 폴드 간 겹치는 윈도우 제거</td>
+<td>슈도벌크 교란 세포와 대조군 세포를 <strong>최적 수송(Optimal Transport)</strong>으로 짝짓기. 메타데이터 필드별 0.5 확률 드롭아웃</td>
+<td><strong>3계층 계통적 음성</strong>(동일 그룹·타 패밀리 / 타 그룹 키나아제 / 타 단백질 기질; <strong>동일 패밀리 키나아제는 음성에 절대 미사용</strong>) + Gemini 멀티에이전트로 그럴듯한 위음성 1,689개 제거</td>
+</tr>
+<tr>
+<td>학습 단계</td>
+<td><strong>1) 사전학습</strong>: 4개 폴드 모델 + 64개 전체 폴드 교사 모델<br><strong>2) 증류</strong>: 64개 동결 교사 → 1개 학생 모델(입력 돌연변이 4% 치환 + Poisson(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math>) SV 증강)</td>
+<td><strong>1) 연속 사전학습</strong>: 전체 백본+새 토큰 임베딩 동결 없이 1에폭 학습 (세부 하이퍼파라미터·10개 과제 목록 미확인)<br><strong>2) SFT</strong>: 13,000스텝 (유전·Dong 10배 가중, TISCH2 2배 다운샘플)<br><strong>3) Stage 2 디코더</strong>: 1에폭 학습. RL 단계 없음</td>
+<td><strong>1) 베이스 AFK</strong> 학습 → 세포추출물 자기학습 필터링<br><strong>2) 최종 AFK</strong> 재학습 (AF3 트렁크 동결 + LoRA, 훈련 전용 구조 헤드 감독). 학습 스텝·LoRA 랭크·옵티마이저 미확인</td>
+</tr>
+<tr>
+<td>목적 함수 (Loss)</td>
+<td>트랙: 다항 NLL(×5.0) + 구간별 포아송 NLL (RNA-seq 0.75제곱 압축 및 유전자 수준 손실). 접촉맵: MSE. 스플라이싱: 5클래스 CE / BCE / 접합 비율 CE + 0.2×포아송</td>
+<td>Stage 1: 프롬프트 마스킹된 표적 토큰 다음 토큰 NLL.<br>Stage 2 디코더: <strong>비대칭 MSE</strong> (과대예측 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">|</mo><mover><mi>δ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="postfix">|</mo><mo>&gt;</mo><mo stretchy="false" form="prefix">|</mo><mi>δ</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">\lvert\hat{\delta}\rvert &gt; \lvert\delta\rvert</annotation></semantics></math></span>일 때 가중치 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">\alpha=50</annotation></semantics></math>, 그 외 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>)</td>
+<td>쌍별 마진 순위 손실 + 이분산(불확실성 가중) BCE + 훈련 전용 AF3 구조 손실(참 복합체는 AF3 예측 구조로 감독, 거짓 쌍은 밀어냄) + DFG/HRD/VAIK 촉매 삼중체 조건부 구조 감독</td>
+</tr>
+<tr>
+<td>하드웨어·학습량</td>
+<td>사전학습: 512 TPU v3 코어(8분할 시퀀스 병렬), 15,000스텝(약 4시간/런). 증류: 64 H100 GPU, 250,000스텝(약 3일)</td>
+<td>SFT: TPU v5p <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mo>×</mo><mn>8</mn><mo>×</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">8\times 8\times 8</annotation></semantics></math> 토러스(512칩), 배치 256시퀀스(~419만 토큰/스텝), LaProp 옵티마이저. 디코더: Adam(lr 1e-3, 배치 4,096 유전자)</td>
+<td>미확인 (Alphabet 컴퓨팅 지원만 명시)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s6">5. 평가 지표와 핵심 성능</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>핵심 평가 설계</td>
+<td>미학습 유전체 구간 트랙 예측 + 변이 효과 예측(eQTL·sQTL·ClinVar·CAGI·MFASS 등 19종 스코어러)</td>
+<td>10개 데이터셋, <strong>32개 미학습 일반화 분할</strong>(미지 약물·미지 기전·미지 세포주·미지 공여자·미지 유전자·교차 연구) vs 8개 경쟁 모델 + 평균 이동</td>
+<td>인간 홀드아웃 617개 부위(935쌍, CDK1·AKT1 등 고연구 키나아제는 훈련에만 격리, 8개 그룹 균등 배치) + 분열효모(<em>S. pombe</em>) 284부위 <strong>제로샷 교차종 평가</strong></td>
+</tr>
+<tr>
+<td>대표 정량 수치</td>
+<td>세부 수치는 여기서 다루지 않는다. 증류 시 입력 돌연변이 제거하면 eQTL 부호 정확도 −0.06 하락</td>
+<td><strong>Pearson <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> 정규화 회복률 48.9%</strong> (벤치마크 점수 0.426) vs 평균 이동 32.7%(0.285), 최고 범용 모델 TxPert 30.8%(0.250). 32개 설정 <strong>전부</strong>에서 평균 이동을 이긴 유일한 모델 (쌍별 승률 1.00 / 146회)</td>
+<td>인간 홀드아웃 <strong>MTKR = 12</strong> (<code>auCDF@25</code> 0.4458, <code>Acc@10</code> 47.00%) vs 실험 PSSM 33(공통 310종 기준 31), KolossuS 44, DARKIN 46, AF3-Pairformer 100, AF3-iPAE 131</td>
+</tr>
+<tr>
+<td>신뢰도/절제 효과</td>
+<td>교사 수 1→4→64로 늘릴수록 성능 향상; 변이 효과 및 스플라이싱 복합 점수에서 기존 단일 모달리티 모델 대비 우위</td>
+<td>잔차 제거(단순 MLP 0.164 → 잔차 MLP 0.352 → CellGemma 0.426), STRING KG 제거(유전/사이토카인 0.444→0.429), 디코더 비대칭 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">\alpha=50</annotation></semantics></math> vs <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha=1</annotation></semantics></math>(25/32 설정 우위, 0.426 vs 0.406)</td>
+<td>인간 신뢰 등급별 MTKR: <strong>51 → 31 → 17 → 8 → 5</strong> (인간 부위 78.8%가 신뢰 4등급 이상, 하위 기권 시 테스트 89.8% 유지). 자기학습 필터 제거 시 <code>auCDF@25</code> ~15%, LoRA 대신 전체 미세조정 시 ~11% 하락</td>
+</tr>
+<tr>
+<td>생체/습식 검증 및 에이전트 연계</td>
+<td>(Nature 본 논문 중심의 인실리코·코호트 검증)</td>
+<td>GPNMB 저발현 갑상선암 세포주 3종(B-CPAP, IHH-4, TPC-1) 대상 ~2만 유전자·15,000화합물 가상 스크리닝 → <strong>NVP-BHG712</strong>가 3개 세포주 모두에서 표면 GPNMB 증가 및 B-CPAP·IHH-4에서 CAR T 사멸 증진 실증</td>
+<td>분열효모 Ark1 급속 억제 실험: 14단백질 16부위 인산화 소실(11개 신규), 8/16을 1위·13/16을 Top-5 예측(중앙 순위 1.5). <strong>Gemini 4 Hydrogen</strong> 문맥 재순위화(post-2023 in vivo <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>121</mn></mrow><annotation encoding="application/x-tex">n=121</annotation></semantics></math> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>=</mo><mn>1.7</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">P=1.7\times 10^{-5}</annotation></semantics></math>, in vitro 대조 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>129</mn></mrow><annotation encoding="application/x-tex">n=129</annotation></semantics></math> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>=</mo><mn>0.45</mn></mrow><annotation encoding="application/x-tex">P=0.45</annotation></semantics></math>); CPTAC 분석으로 PTEN→AKT→PANK4 T406 경로 재현</td>
+</tr>
+<tr>
+<td>주의해야 할 약점 수치</td>
+<td>—</td>
+<td>순위·중복(Overlap@200/500/N, PR-AUC 등) 지표에서는 1위가 아님 (19개 중 13개 지표 선도)</td>
+<td>인간·생쥐 대비 서열 상동성이 낮은 효모(기질 11%)에서도 MTKR 4(109종 중)를 달성했으나, 109종으로 축소한 인간 키놈 기댓값(4.3)이 일부 반영됨</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s7">6. 코드·가중치·데이터 공개 현황과 라이선스</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>AlphaGenome</th>
+<th>CellGemma</th>
+<th>AlphaFold Kinome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>공식 배포처</td>
+<td>GitHub <code>google-deepmind/alphagenome</code>(SDK), <code>alphagenome_research</code>(모델 코드); 가중치 Kaggle / Hugging Face</td>
+<td>Hugging Face <code>google/cellgemma-e4b</code> (약 15.5 GB safetensors 3분할 + 10개 디코더 + 제어 샘플·KG JSON). <strong>공식 GitHub 저장소 없음</strong></td>
+<td>EMBL-EBI AlphaFold DB 웹사이트·API(<code>/api/kinase-annotations/{id}</code> 등)·FTP (6종 약 3.0 GB CSV). <strong>코드·가중치 미공개</strong> ("최종 출판 시 공개 예정")</td>
+</tr>
+<tr>
+<td>코드 라이선스</td>
+<td><strong>Apache 2.0</strong> (예제·문서는 CC-BY 4.0)</td>
+<td><strong>Apache 2.0</strong> (단, 선행 <code>vandijklab/cell2sentence</code> 저장소는 예일대 특허 US 2025/0139386 A1 / CellType Inc. 독점 라이선스 고지 포함)</td>
+<td>기반 AF3 추론 코드는 Apache 2.0이나, AFK 자체 코드는 미공개</td>
+</tr>
+<tr>
+<td>가중치·데이터 라이선스</td>
+<td>가중치·API·Atlas 출력: <strong>비상업적 용도 전용</strong> (Model Terms 2025-12-10: 비영리 연구기관만 사용 가능, 타 ML 모델 학습 금지, 임상 금지). 상업 이용은 Google Cloud 경유</td>
+<td>모델 가중치·확장 토크나이저·디코더 모두 <strong>Apache 2.0</strong> (상업적 연구/활용 제한이 가중치 라이선스상 없음. 단 임상 사용 불가)</td>
+<td>DB/FTP 예측 데이터 154,683,151건: <strong>CC BY-NC 4.0</strong> (<strong>상업적 이용 불가</strong>; 일반 AFDB 구조 데이터 CC BY 4.0과 구분됨)</td>
+</tr>
+<tr>
+<td>추론 하드웨어·비용</td>
+<td>변이당 NVIDIA H100 1장 기준 <strong>1초 미만</strong> (단일 호출로 전 모달리티·세포유형 산출). 권장 GPU: H100 이상(API 권장). FLOPs/피크 VRAM은 미확인</td>
+<td>블로그상 <strong>단일 워크스테이션 GPU</strong>에서 구동 가능 (정확한 VRAM 수치는 미확인)</td>
+<td>모델 가중치 비공개이므로 직접 추론 비용 미확인. 1.5억 건은 0스텝 디퓨전 순전파로 사전 계산해 DB 공개</td>
+</tr>
+<tr>
+<td>Antigravity 스킬</td>
+<td><code>google-deepmind/science-skills</code> 공개 저장소에 <code>alphagenome_single_variant_analysis</code>, <code>alphagenome_atlas_website_links</code> 등 포함</td>
+<td>미확인</td>
+<td><code>Structural Biology</code> 플러그인(v1.2.0)에 <strong><code>alphafold-kinome</code></strong> 스킬(<code>SKILL.md</code> + <code>scripts/af_kinome_cli.py</code>)이 실제로 탑재됨. AFDB REST API와 로컬 CSV(<code>--data-dir</code>)를 모두 조회하며 <code>site</code>/<code>protein</code>/<code>kinase</code> 서브커맨드 지원 (단 <code>science-skills</code> GitHub v1.4.0 공개 저장소에는 미반영)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">7. 한계, 주의점, 확인된 불일치 목록</h2>
+<h3 id="s9">모델별 구조적 한계</h3>
+<ul>
+<li><strong>AlphaGenome</strong>: 생물학적 개체(유전체)당 단일 참조 서열과 5,930개 고정 트랙(AlphaGenome 1 기준)에 의존하며, 동적인 세포 간 상호작용이나 번역 후 인산화 네트워크는 직접 다루지 않는다. (단, 후속 AlphaGenome 2는 사용자 scRNA-seq 발현 조건화를 지원)</li>
+<li><strong>CellGemma</strong>: 19,881개 단백질 코딩 유전자만 전용 토큰으로 다루므로 비코딩 RNA·스플라이싱 아이소폼·크로마틴 변화는 볼 수 없다. <code>ExpressionDecoder</code>가 어세이·정규화 방식에 종속되어 새 실험 플랫폼에는 소량 데이터로 디코더 재학습이 필요하다.</li>
+<li><strong>AlphaFold Kinome</strong>: <strong>Ser/Thr 키나아제 전용</strong>이며 타이로신(Tyr) 키나아제는 포함하지 않는다. 사이클린 등 조절 소단위체(regulatory subunit) 복합체를 명시적으로 넣지 못하며, 학습 친척이 없는 고립 키나아제에서 성능이 떨어진다. 또한 추론 크롭(768토큰)을 벗어나는 원거리 도킹 모티프는 감지하지 못하며, 세포 내 공동 발현·국소화 정보는 외부 에이전트/문맥 재순위화에 의존한다.</li>
+</ul>
+<h3 id="s10">논문 · 모델 카드 · 코드 간 확인된 불일치</h3>
+<ol type="1">
+<li><strong>AlphaGenome — <code>gene_loss_weight</code></strong>: 논문은 RNA-seq 유전자 수준 손실 가중치를 <code>0.1</code>로 기술했으나, 공개된 <code>GenomeTracksHead</code> 코드의 기본값은 <code>0.0</code>이며 <code>create_head</code>에서도 전달하지 않아 기본 비활성 상태다.</li>
+<li><strong>AlphaGenome — 접합 손실 가중치 및 스플라이스 부위 상한</strong>: 논문은 전체 손실이 무가중 합이라 서술했으나 코드 설정은 접합(junction) 헤드에 <code>loss_weight=0.2</code>를 둔다. 변이 스코어링 시 스플라이스 부위 상한도 논문은 <code>256</code>, 코드 기본값은 <code>512</code>로 다르다. 또한 사전학습 8분할 청크 길이가 bioRxiv 본문에 <code>$2^{13}$</code>으로 인쇄되어 있으나 Nature Fig. 1a(131 kb) 및 산술(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mn>20</mn></msup><mi>/</mi><mn>8</mn><mo>=</mo><msup><mn>2</mn><mn>17</mn></msup></mrow><annotation encoding="application/x-tex">2^{20}/8 = 2^{17}</annotation></semantics></math>)상 오식으로 보인다.</li>
+<li><strong>CellGemma — 컨텍스트 길이와 샘플링 설정</strong>: HF 모델 카드 표는 컨텍스트 <code>16K</code>(학습 패킹 16,384)라 명시하지만 <code>config.json</code>의 <code>max_position_embeddings</code>는 기반 모델(Gemma 4 E4B) 값인 <code>131072</code>가 그대로 남아 있다. 마찬가지로 <code>generation_config.json</code>에는 <code>temperature=1.0, top_k=64, top_p=0.95</code>가 들어 있으나 모델 카드 Best Practices는 <code>temperature=0.7</code>을 지정한다. 또한 Nadig/Replogle RPE1의 Pearson <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math>가 HF 표에는 <code>0.61</code>, PDF Fig. 1에는 <code>.60</code>으로 표기되어 있다.</li>
+<li><strong>AlphaFold Kinome — 국소 서열 창 크기 및 ETD 문턱값</strong>: 본문 Fig. 2a 다이어그램은 <code>±8 Site Window</code>, 부록 p.12 텍스트는 <code>±7</code> 잔기 창으로 적혀 있다. 블로그와 EMBL-EBI는 <code>Mg²⁺ + ADP</code>를 쓰는데(ATP가 아님), 일부 외부 요약에서 ATP로 혼동되기 쉽다. 또한 블로그 본문의 "약 80% 신뢰 부위"는 논문 211,888개 부위 기준 <code>78.8%</code>의 반올림 수치다.</li>
+</ol>
+<h3 id="s11">미확인(UNCONFIRMED) 항목 요약</h3>
+<ul>
+<li><strong>AlphaGenome</strong>: Nature Supplementary Tables 1~10, 실제 체크포인트 기반 정확한 파라미터 수(450 M은 프리프린트 수치), 추론 FLOPs·피크 VRAM, 호스팅 API의 실제 <code>num_splice_sites</code> 값(256 vs 512).</li>
+<li><strong>CellGemma</strong>: 1단계 연속 사전학습의 "10개 생물학 과제" 전체 목록 및 사전학습 하이퍼파라미터, C2S-Scale 27B의 개별 Pearson <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Δ</mi><annotation encoding="application/x-tex">\Delta</annotation></semantics></math> 정규화 회복률 수치, 단일 워크스테이션 GPU의 정확한 VRAM 요구량.</li>
+<li><strong>AlphaFold Kinome</strong>: 프리프린트의 bioRxiv 등재 여부, LoRA 랭크·학습 스텝·학습률·학습 하드웨어, 정확한 AFK 입력 JSON 스키마 및 기질 표적 부위 인덱스 인코딩 방식.</li>
+</ul>
+<h2 id="s12">8. 세 모델이 만나는 지점 — 분자 층위 연결</h2>
+<p>세 모델은 대체재가 아니라 <strong>직렬·상호보완 파이프라인</strong>을 이룬다.</p>
+<ol type="1">
+<li><strong>유전체 → 전사체 (<code>AlphaGenome → CellGemma</code>)</strong>: 환자나 암세포에서 발견된 비코딩 변이 또는 Enhancer 교란을 <code>AlphaGenome</code>으로 점수화해 어느 유전자의 발현·스플라이싱이 얼마나 흔들리는지 예측하고, 그 표적 유전자(또는 약물 개입)를 <code>CellGemma</code>의 유전자 녹다운/화합물 교란 입력으로 넣어 세포 전체 전사체 수준의 연쇄 반응과 치료 민감성(예: CAR T 항원 상승)을 예측할 수 있다.</li>
+<li><strong>전사체 → 단백질 신호망 (<code>CellGemma ↔︎ AlphaFold Kinome</code>)</strong>: <code>AlphaFold Kinome</code>은 3D 화학적 상보성만으로 "키나아제 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>K</mi><annotation encoding="application/x-tex">K</annotation></semantics></math>가 기질 부위 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>를 인산화할 잠재력이 있는가"를 계산하지만, 실제 생체 내에서는 두 단백질이 같은 세포·조직·세포주기에서 만나야 한다. <code>AlphaFold Kinome</code> 논문 부록이 보였듯, 발현·국소화·단백체 데이터(또는 <code>CellGemma</code>가 예측한 교란 후 발현 변화)를 문맥으로 결합해 재순위화하면 생체 내(<code>in vivo</code>) 인산화 경로 복원 정확도가 크게 올라간다.</li>
+<li><strong>에이전트 통합 계층 (<code>Antigravity + Science Skills</code>)</strong>: <code>AlphaGenome</code> 논문 이후 Google DeepMind는 <code>science-skills</code>와 Antigravity 에이전트가 UniProt·STRING·AlphaFold DB·CPTAC/LinkedOmicsKB·문헌 DB를 오가며 모델 예측을 해석하는 워크플로우를 전면에 내세웠다. CellGemma가 프롬프트에 STRING KG를 넣고, AlphaFold Kinome이 에이전트로 훈련 음성을 가지치기하며 추론 결과를 재순위화하는 구조 역시 <strong>"특수 생물학 파운데이션 모델 + 에이전트 기반 문맥 통합"</strong>이라는 동일한 설계 철학을 공유한다.</li>
+</ol>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Google DeepMind AlphaGenome 논문(Nature)·공개 코드</li><li>Google·Yale CellGemma 논문·Hugging Face 모델 카드</li><li>Google DeepMind AlphaFold Kinome 프리프린트·EMBL-EBI AlphaFold DB</li></ul></section>
+<p class="turn"><a href="cellgemma.html">← CellGemma 구조</a><a href="alphafold.html">AlphaFold: 예측과 이해 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

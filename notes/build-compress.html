@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>압축과 추론 · 공부 노트</title>
+<meta name="description" content="숫자를 줄이면 무엇이 빨라지고 무엇을 잃나">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>압축과 추론</h1>
+<p class="sub">숫자를 줄이면 무엇이 빨라지고 무엇을 잃나</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s10">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s13">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>학습이 끝난 모델을 실제로 돌릴 때 생기는 일을 잰다. (1) 가중치를 몇 비트까지 줄여도 되는가, (2) 한 토큰을 내는 데 걸리는 시간은 이론으로 얼마이고 실제로 얼마인가, (3) 첫 토큰까지의 시간(TTFT)과 KV cache가 길이에 따라 어떻게 자라나, (4) 작은 초안 모델로 큰 모델의 출력을 빨리 내되 분포는 그대로 두는 추측 디코딩. 값은 모두 직접 쟀다(MPS).</p>
+<blockquote>
+<p>4비트로 줄여도 답이 맞을까? 메모리 대역폭으로 계산한 토큰 속도는 실제와 맞나? 초안 모델이 틀려도 결과 분포가 왜 그대로인가?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>양자화</td>
+<td>quantization</td>
+<td>量化</td>
+</tr>
+<tr>
+<td>눈금(스케일)</td>
+<td>scale</td>
+<td>缩放因子</td>
+</tr>
+<tr>
+<td>첫 토큰까지 시간</td>
+<td>TTFT (time to first token)</td>
+<td>首字延迟</td>
+</tr>
+<tr>
+<td>토큰당 시간</td>
+<td>TPOT (time per output token)</td>
+<td>每输出词元时间</td>
+</tr>
+<tr>
+<td>미리 채우기</td>
+<td>prefill</td>
+<td>预填充</td>
+</tr>
+<tr>
+<td>하나씩 내기</td>
+<td>decode</td>
+<td>解码</td>
+</tr>
+<tr>
+<td>메모리 대역폭</td>
+<td>memory bandwidth</td>
+<td>内存带宽</td>
+</tr>
+<tr>
+<td>추측 디코딩</td>
+<td>speculative decoding</td>
+<td>推测解码</td>
+</tr>
+<tr>
+<td>수락률</td>
+<td>acceptance rate</td>
+<td>接受率</td>
+</tr>
+<tr>
+<td>총변동 거리</td>
+<td>total variation distance</td>
+<td>总变差距离</td>
+</tr>
+<tr>
+<td>산술 강도</td>
+<td>arithmetic intensity</td>
+<td>算术强度</td>
+</tr>
+<tr>
+<td>루프라인</td>
+<td>roofline model</td>
+<td>屋顶线模型</td>
+</tr>
+<tr>
+<td>꺾이는 점</td>
+<td>ridge point</td>
+<td>拐点</td>
+</tr>
+<tr>
+<td>메모리 병목</td>
+<td>memory-bound</td>
+<td>内存受限</td>
+</tr>
+<tr>
+<td>연산 병목</td>
+<td>compute-bound</td>
+<td>计算受限</td>
+</tr>
+<tr>
+<td>페이지 단위 어텐션</td>
+<td>paged attention</td>
+<td>分页注意力</td>
+</tr>
+<tr>
+<td>조각남(단편화)</td>
+<td>fragmentation</td>
+<td>内存碎片</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>추론의 시간은 두 덩어리다. 프롬프트 전체를 한 번에 계산하는 prefill(행렬 곱이 커서 연산이 병목)과, 토큰을 하나씩 내는 decode(토큰마다 가중치 전체를 메모리에서 읽어야 해서 대역폭이 병목)다. 그래서 decode는 "가중치 바이트 수 ÷ 대역폭"이 속도의 상한이 되고, 가중치를 줄이는 양자화가 곧 속도가 된다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 양자화</h3>
+<p>24장 덧셈 모델(가중치 799,488개, 평가 정답률 100%)의 모든 가중치를 정해진 비트 수의 정수 칸에 반올림해 넣었다가 다시 실수로 돌려(모의 양자화) 같은 평가를 했다. 눈금은 행마다 하나 또는 32개마다 하나(16비트로 저장한다고 보고 크기에 더함)다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>형식</th>
+<th>가중치 크기</th>
+<th>fp32 대비</th>
+<th>가장 큰 오차</th>
+<th>손실(답 토큰)</th>
+<th>정답률</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fp32</td>
+<td>3.20 MB</td>
+<td>100%</td>
+<td>0.0000</td>
+<td>0.0003</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>bf16</td>
+<td>1.60 MB</td>
+<td>50%</td>
+<td>0.0093</td>
+<td>0.0003</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>int8 (행마다 눈금)</td>
+<td>0.81 MB</td>
+<td>25%</td>
+<td>0.0169</td>
+<td>0.0003</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>int4 (행마다 눈금)</td>
+<td>0.41 MB</td>
+<td>13%</td>
+<td>0.3067</td>
+<td>0.0007</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>int4 (32개마다 눈금)</td>
+<td>0.45 MB</td>
+<td>14%</td>
+<td>0.3067</td>
+<td>0.0005</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>int3 (32개마다 눈금)</td>
+<td>0.35 MB</td>
+<td>11%</td>
+<td>0.6950</td>
+<td>0.0593</td>
+<td>94.8%</td>
+</tr>
+<tr>
+<td>int2 (32개마다 눈금)</td>
+<td>0.25 MB</td>
+<td>8%</td>
+<td>2.0273</td>
+<td>3.2474</td>
+<td>5.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p>4비트(8분의 1 크기)까지는 정답률이 그대로였다. 3비트에서 94.8%로 떨어지기 시작하고, 2비트에서 5.2%로 무너졌다. 32개마다 눈금을 두면 크기는 조금 늘지만 손실이 줄었다(int4: 0.0007 → 0.0005).</p>
+<h3 id="s5">2장. decode 속도: 이론 대 실측</h3>
+<p>폭 1,024, 12층, 헤드 16의 모델(가중치 152,176,640개, 값은 무작위)로 KV cache를 쓰며 한 토큰씩 냈다. 토큰마다 읽는 가중치는 임베딩표를 뺀 151,022,592개다. 이론 속도 = 대역폭 ÷ 토큰당 바이트, 대역폭은 애플이 밝힌 M4 Pro 값 273 GB/s(회사 발표)를 썼다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>정밀도</th>
+<th>토큰당 읽는 가중치</th>
+<th>이론 토큰/초</th>
+<th>실측 토큰/초</th>
+<th>이론 대비</th>
+<th>실측으로 환산한 대역폭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fp32</td>
+<td>604 MB</td>
+<td>452</td>
+<td>163</td>
+<td>36%</td>
+<td>99 GB/s</td>
+</tr>
+<tr>
+<td>fp16</td>
+<td>302 MB</td>
+<td>904</td>
+<td>208</td>
+<td>23%</td>
+<td>63 GB/s</td>
+</tr>
+<tr>
+<td>bf16</td>
+<td>302 MB</td>
+<td>904</td>
+<td>201</td>
+<td>22%</td>
+<td>61 GB/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>실측은 이론의 22%~36%였다. 배치 1, 층마다 작은 행렬 곱을 여럿 부르는 이 구현에서는 GPU에 일을 보내는 고정 비용이 꽤 크다. 그래서 바이트를 절반으로 줄인 fp16이 2배가 아니라 1.28배 빨라졌다.</p>
+<h3 id="s6">3장. TTFT와 KV cache</h3>
+<p>prefill 시간(fp32): 32토큰 8 ms · 64토큰 9 ms · 128토큰 13 ms · 256토큰 22 ms · 512토큰 40 ms · 1024토큰 97 ms. 프롬프트가 길수록 늘어난다. KV cache가 없으면 새 토큰 하나를 낼 때마다 앞 문맥 전체를 다시 계산해야 하므로, 1,024토큰 문맥에서는 토큰 하나에 97 ms가 든다. cache가 있으면 6.1 ms다.</p>
+<p>KV cache 크기는 토큰마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><mi>d</mi><mo>×</mo></mrow><annotation encoding="application/x-tex">2 \times L \times d \times</annotation></semantics></math> 바이트 = 2 × 12 × 1,024 × 4 = 98,304바이트씩 늘고, 실측(텐서 크기 합)과 정확히 같다: 64토큰 6.3 MB · 160토큰 15.7 MB · 256토큰 25.2 MB.</p>
+<h3 id="s7">4장. 추측 디코딩</h3>
+<p>목표 모델 = 23장 글자 언어모델(가중치 103,808개, 이름으로 2,000스텝), 초안 모델 = 학습용 이름의 글자 쌍 빈도표(바이그램). 규칙(CME295 5강 [1:36~1:43]): 초안이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∼</mo><mi>D</mi></mrow><annotation encoding="application/x-tex">x \sim D</annotation></semantics></math>를 내면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>,</mo><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\min(1, T(x)/D(x))</annotation></semantics></math> 확률로 받고, 거절하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\max(0, T - D)</annotation></semantics></math>를 정규화한 분포에서 다시 뽑는다.</p>
+<p>평가용 이름 300개의 문맥 2,121곳에서 받을 확률의 평균 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><msub><mo>∑</mo><mi>x</mi></msub><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>,</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha = \sum_x \min(T, D)</annotation></semantics></math> = 0.676이었다.</p>
+<p>세 문맥에서 이 규칙으로 20,000번 뽑아 목표 분포와 비교했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문맥</th>
+<th>수락률</th>
+<th>초안 vs 목표 거리</th>
+<th>추측 샘플 vs 목표</th>
+<th>목표에서 직접 뽑은 샘플 vs 목표</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>^</code></td>
+<td>95.2%</td>
+<td>0.049</td>
+<td>0.0116</td>
+<td>0.0138</td>
+</tr>
+<tr>
+<td><code>^ma</code></td>
+<td>60.1%</td>
+<td>0.399</td>
+<td>0.0112</td>
+<td>0.0132</td>
+</tr>
+<tr>
+<td><code>^jo</code></td>
+<td>61.7%</td>
+<td>0.384</td>
+<td>0.0133</td>
+<td>0.0141</td>
+</tr>
+</tbody>
+</table></div>
+<p>초안이 목표와 멀어도(거리 0.38~0.40), 추측 규칙으로 뽑은 샘플은 목표에서 직접 뽑은 것과 같은 수준(20,000번 뽑기의 잡음)으로 목표와 맞는다.</p>
+<p>초안을 k개씩 내고 목표 모델을 한 번 부를 때 얻는 토큰 수(이름 100개):</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>k</th>
+<th>실측</th>
+<th>이론 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msup><mi>α</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msup><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(1-\alpha^{k+1})/(1-\alpha)</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1.70</td>
+<td>1.68</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2.18</td>
+<td>2.13</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2.45</td>
+<td>2.44</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2.81</td>
+<td>2.65</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2.82</td>
+<td>2.79</td>
+</tr>
+<tr>
+<td>6</td>
+<td>3.11</td>
+<td>2.88</td>
+</tr>
+</tbody>
+</table></div>
+<p>목표 모델 호출 한 번에 토큰을 평균 3.1개까지 얻는다. 초안이 쌀수록 이득이고, k를 키워도 받는 수는 점점 덜 는다.</p>
+<h3 id="s8">4-1장. 루프라인: 한 번에 몇 행을 곱하나</h3>
+<p>CME295 5강 [1:16~1:22]의 루프라인 그림을 이 맥에서 직접 쟀다. 성능의 천장은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>=</mo><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>P</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>,</mo><mspace width="0.167em"></mspace><mi>I</mi><mo>×</mo><mi>B</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P = \min(P_{max},\, I \times B)</annotation></semantics></math></span>이다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>I</mi><annotation encoding="application/x-tex">I</annotation></semantics></math>(산술 강도)는 연산 수를 옮긴 바이트로 나눈 값이고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>는 메모리 대역폭이다. 실험은 행렬 곱 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mi>X</mi><mi>W</mi></mrow><annotation encoding="application/x-tex">Y = XW</annotation></semantics></math> 하나다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>는 4,096 × 4,096(fp32, 67 MB)이고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>의 행 수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>는 동시에 내는 요청 수(배치)라고 보면 된다. 연산 = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>b</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">2bd^2</annotation></semantics></math>, 옮기는 바이트 = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msup><mi>d</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>b</mi><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">(d^2 + 2bd) \times 4</annotation></semantics></math>다. 곱 20번을 이어서 보낸 뒤 동기화해 한 번당 시간을 쟀고, 30번 잰 값의 중앙값이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>행 수 b</th>
+<th>시간</th>
+<th>산술 강도 (FLOP/바이트)</th>
+<th>TFLOP/s</th>
+<th>쓴 대역폭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0.294 ms</td>
+<td>0.5</td>
+<td>0.11</td>
+<td>228 GB/s</td>
+</tr>
+<tr>
+<td>2</td>
+<td>0.290 ms</td>
+<td>1.0</td>
+<td>0.23</td>
+<td>232 GB/s</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0.287 ms</td>
+<td>2.0</td>
+<td>0.47</td>
+<td>234 GB/s</td>
+</tr>
+<tr>
+<td>8</td>
+<td>0.324 ms</td>
+<td>4.0</td>
+<td>0.83</td>
+<td>208 GB/s</td>
+</tr>
+<tr>
+<td>16</td>
+<td>0.294 ms</td>
+<td>7.9</td>
+<td>1.83</td>
+<td>230 GB/s</td>
+</tr>
+<tr>
+<td>32</td>
+<td>0.303 ms</td>
+<td>15.8</td>
+<td>3.54</td>
+<td>225 GB/s</td>
+</tr>
+<tr>
+<td>64</td>
+<td>0.434 ms</td>
+<td>31.0</td>
+<td>4.95</td>
+<td>160 GB/s</td>
+</tr>
+<tr>
+<td>128</td>
+<td>0.784 ms</td>
+<td>60.2</td>
+<td>5.48</td>
+<td>91 GB/s</td>
+</tr>
+<tr>
+<td>256</td>
+<td>1.342 ms</td>
+<td>113.8</td>
+<td>6.40</td>
+<td>56 GB/s</td>
+</tr>
+<tr>
+<td>512</td>
+<td>2.550 ms</td>
+<td>204.8</td>
+<td>6.74</td>
+<td>33 GB/s</td>
+</tr>
+<tr>
+<td>1,024</td>
+<td>5.056 ms</td>
+<td>341.3</td>
+<td>6.80</td>
+<td>20 GB/s</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>1행에서 32행까지 시간이 거의 같다: 0.294 ms → 0.303 ms(1.03배). 일은 32배인데 시간은 그대로다. 이 구간은 가중치 67 MB를 읽는 시간이 전부라 메모리 병목이다. 1행일 때 쓴 대역폭은 228 GB/s로, 애플 발표값 273 GB/s(회사 발표)의 84%다.</li>
+<li>64행부터는 시간이 행 수에 비례해 늘고, 1,024행에서 6.80 TFLOP/s로 평평해진다. 연산 병목이다.</li>
+<li>꺾이는 점 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>I</mi><mo>*</mo></msup><mo>=</mo><msub><mi>P</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mi>/</mi><mi>B</mi></mrow><annotation encoding="application/x-tex">I^* = P_{max} / B</annotation></semantics></math> = 6.80 TFLOP/s ÷ 228 GB/s ≈ 30 FLOP/바이트다. 실제로 시간이 늘기 시작한 곳도 산술 강도 16에서 31 사이다.</li>
+<li>그래서 디코드(요청 하나가 한 토큰씩)는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">b = 1</annotation></semantics></math>, 산술 강도 0.5로 천장의 맨 왼쪽에 있다. 요청 여럿을 한 번에 곱하면(배치) 행 하나당 시간이 1행일 때의 1/60으로 준다. 서버가 요청을 모아 함께 디코드하는 이유다.</li>
+<li>fp16으로 바꾸면 1행 시간이 1.74배 빨라진다(바이트가 절반). 2장에서 fp16이 1.28배밖에 빨라지지 않은 것은 행렬 곱 자체가 아니라 층마다 작은 일을 여러 번 보내는 비용 때문이다. 2장 디코드가 환산 99 GB/s였던 것과 여기 228 GB/s를 비교하면 그 차이가 보인다.</li>
+</ul>
+<h3 id="s9">4-2장. Paged attention: KV 칸을 얼마씩 나눠 잡나</h3>
+<p>CME295 5강 [1:24~1:28]. 요청마다 KV cache 자리를 최대 길이만큼 미리 잡으면, 실제로 짧게 끝나는 요청의 남은 자리가 버려진다. 블록 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>토큰씩 나눠 필요할 때 한 블록씩 붙이면, 버려지는 것은 마지막 블록의 빈칸뿐이다. 길이가 실제로 고르지 않은 자료가 필요해서 이 커리큘럼 노트들의 문단 714개(노트 14개, 글자 1개 = 토큰 1개로 둠)를 요청 길이로 썼다. 평균 125토큰, 가장 긴 것 686토큰이다.</p>
+<ul>
+<li>최대 길이로 미리 잡기: 잡은 칸의 81.7%가 빈칸이다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>블록 크기 B</th>
+<th>위치표 칸 수</th>
+<th>잡은 칸</th>
+<th>빈칸 비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>89,512</td>
+<td>89,512</td>
+<td>0.0%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>22,667</td>
+<td>90,668</td>
+<td>1.3%</td>
+</tr>
+<tr>
+<td>16</td>
+<td>5,917</td>
+<td>94,672</td>
+<td>5.5%</td>
+</tr>
+<tr>
+<td>64</td>
+<td>1,815</td>
+<td>116,160</td>
+<td>22.9%</td>
+</tr>
+<tr>
+<td>256</td>
+<td>828</td>
+<td>211,968</td>
+<td>57.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>블록이 작으면 빈칸은 없지만 위치표가 커진다(B = 1이면 토큰마다 한 칸, 89,512칸). 크면 표는 작지만 빈칸이 다시 늘어 B = 256에서는 58%다. 강의가 말한 보통 값 B = 16(강의 주장)에서는 빈칸 5.5%, 표 5,917칸이다.</p>
+<h2 id="s10">2부. 두 번째 읽기</h2>
+<h3 id="s11">4-3장. 디퓨전 LLM: 모델 호출 수를 글자 수에서 떼어 내기</h3>
+<p>Stanford CME295 2025판 9강 [64:37~83:40]은 자기회귀 모델이 학습은 병렬이지만 생성은 토큰 수만큼 순차라는 점을 짚고, 텍스트 디퓨전을 소개한다. 가우시안 잡음 대신 <code>[MASK]</code>로 가리는 것이 잡음이고, 생성은 모두 가린 상태에서 몇 걸음에 나눠 연다. 강의는 출력 속도 10배를 말했다(강의 주장). 걸음 수를 줄이면 품질이 어떻게 되는지 18장 이름 데이터로 장난감 크기에서 쟀다(CPU).</p>
+<ul>
+<li>두 모델은 같은 크기(층 4, 폭 64, 파라미터 204,893개)이고 각각 3,000걸음 학습했다. 자기회귀는 인과 마스크, 디퓨전은 양방향 어텐션에 칸마다 확률 t(0.05~1)로 가리고 가린 칸만 맞힌다. 길이는 16칸, 이름 뒤는 마침표로 채워 끝 위치도 맞히게 했다.</li>
+<li>생성은 1,000개씩. 디퓨전은 걸음마다 아직 가린 칸 중 확률이 높은 칸부터 연다. 품질 판정은 학습한 자기회귀 모델의 글자당 음의 로그우도(낮을수록 이름답다)다. 실제 이름(검증 2,000개)은 2.04다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>모델 호출</th>
+<th>형식 맞음</th>
+<th>판정(nat/글자)</th>
+<th>평균 길이</th>
+<th>서로 다름</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>디퓨전 K = 1</td>
+<td>1</td>
+<td>62.7%</td>
+<td>3.72</td>
+<td>6.1</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>디퓨전 K = 2</td>
+<td>2</td>
+<td>73.2%</td>
+<td>3.60</td>
+<td>6.0</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>디퓨전 K = 4</td>
+<td>4</td>
+<td>94.7%</td>
+<td>2.74</td>
+<td>5.4</td>
+<td>99.4%</td>
+</tr>
+<tr>
+<td>디퓨전 K = 8</td>
+<td>8</td>
+<td>98.3%</td>
+<td>2.35</td>
+<td>5.0</td>
+<td>97.4%</td>
+</tr>
+<tr>
+<td>디퓨전 K = 16</td>
+<td>16</td>
+<td>99.9%</td>
+<td>2.16</td>
+<td>4.6</td>
+<td>87.6%</td>
+</tr>
+<tr>
+<td>자기회귀</td>
+<td>16</td>
+<td>100.0%</td>
+<td>1.86</td>
+<td>6.1</td>
+<td>99.4%</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>걸음을 줄이면 형식부터 깨진다. 한 번에 다 채우면 63 %만 "글자 뒤에 마침표만" 꼴이고, 나온 글자도 aaeiyy·drmehe처럼 이름 같지 않다. 걸음을 늘릴수록 판정값이 내려가 16걸음에서 2.16으로 실제 이름 2.04에 가까워진다.</li>
+<li>걸음을 늘리면 다른 쪽이 깨진다. 16걸음 디퓨전의 평균 길이는 4.6글자로 실제 6.1글자보다 짧고, 서로 다른 이름이 87.6%로 줄었다. 자신 있는 칸부터 여는 규칙이 흔하고 짧은 이름으로 몬다.</li>
+<li>판정자가 자기회귀 모델이라 자기 글에 후하다(자기회귀 1.86 &lt; 실제 2.04). 그래서 자기회귀와 디퓨전의 차이는 이 숫자로 읽지 않고 디퓨전 걸음 수끼리만 비교한다(27장 6-6장의 판정 편향).
+<ul>
+<li>얼마나 후한지 쟀다. 같은 크기 자기회귀 모델을 다른 seed로 따로 학습해 두 번째 판정자로 썼다. 실제 이름은 두 판정자가 2.038·2.037로 같은데, 자기회귀가 만든 이름은 1.86 → 2.03으로 0.17 나빠져 실제 이름 수준이 됐다. 자기가 만든 글을 자기가 매기면 그만큼 후하다. 디퓨전 16걸음은 세 규칙 모두 두 판정자 차이가 0.05 안(2.16→2.16, 2.65→2.63, 2.56→2.55)이고, 새 이름만의 순위(자신 있는 칸부터 2.38 &lt; 왼쪽부터 2.64 &lt; 무작위 2.71)도 그대로다. 독립된 판정자로 보면 자기회귀(2.03)와 디퓨전 16걸음(2.16)의 차이는 0.12다.</li>
+</ul></li>
+<li>하지 않은 것: 큰 모델, KV 캐시를 쓴 자기회귀와의 시간 비교. 강의의 10배는 큰 모델과 전용 커널 이야기다.</li>
+</ul>
+<p><strong>여는 순서를 바꾸면.</strong> 같은 학습 모델로 16걸음 생성만 다시 했다(자신 있는 칸부터 결과는 위 표와 같음).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>여는 순서</th>
+<th>판정(nat/글자)</th>
+<th>평균 길이</th>
+<th>서로 다름</th>
+<th>학습 이름 그대로</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>자신 있는 칸부터</td>
+<td>2.16</td>
+<td>4.6</td>
+<td>87.6%</td>
+<td>49.2%</td>
+</tr>
+<tr>
+<td>무작위</td>
+<td>2.65</td>
+<td>6.2</td>
+<td>99.9%</td>
+<td>9.8%</td>
+</tr>
+<tr>
+<td>왼쪽부터</td>
+<td>2.56</td>
+<td>6.1</td>
+<td>99.7%</td>
+<td>11.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>무작위로 열면 길이(실제 6.1글자)와 다양성은 실제 이름에 가깝지만 판정값이 2.65에서 멈춘다. 자신 있는 칸부터 열면 판정값은 가장 좋지만 절반 가까이가 학습 데이터 이름을 그대로 낸다. 판정 숫자 하나만 보면 "자신 있는 칸부터"가 이기는데, 그 점수에는 외운 이름을 다시 쓴 몫이 섞여 있다(얼마나인지는 바로 아래에서 본다). 여는 규칙은 품질과 다양성을 맞바꾸는 손잡이다.</p>
+<p><strong>외운 이름을 빼고 다시 보면.</strong> 판정 점수를 학습 이름 그대로인 것과 새 이름으로 나눠 다시 셌다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>여는 순서(16걸음)</th>
+<th>학습 이름 그대로: 개수 · 판정</th>
+<th>새 이름: 개수 · 판정</th>
+<th>새 이름 평균 길이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>자신 있는 칸부터</td>
+<td>492개 · 1.91</td>
+<td>507개 · 2.40</td>
+<td>4.7글자</td>
+</tr>
+<tr>
+<td>무작위</td>
+<td>98개 · 1.91</td>
+<td>897개 · 2.74</td>
+<td>6.3글자</td>
+</tr>
+<tr>
+<td>왼쪽부터</td>
+<td>118개 · 1.88</td>
+<td>880개 · 2.65</td>
+<td>6.3글자</td>
+</tr>
+</tbody>
+</table></div>
+<p>외운 이름은 어느 규칙에서나 판정이 더 좋았으므로(1.9 안팎), "자신 있는 칸부터"의 2.16에는 외운 이름이 끌어올린 몫이 있다. 그래도 새 이름만 보면 2.40으로 여전히 셋 중 가장 좋다. 새 이름이 1.6글자쯤 짧아서 길이 덕일 수도 있어 실제 이름의 글자당 판정을 길이별로 쟀다: 3글자 3.01 · 4글자 2.47 · 5글자 2.19 · 6글자 1.95 · 7글자 1.87 · 8글자 1.77 · 9글자 1.78 · 10글자 1.65. 짧은 이름일수록 오히려 점수가 나쁘다(첫 글자들이 맞히기 어렵고, 끝을 알리는 칸이 적은 글자에 나뉘므로). "자신 있는 칸부터"의 새 이름(평균 4.7글자, 2.40)은 같은 길이대 실제 이름(4글자 2.47, 5글자 2.19) 사이에 들고, 무작위의 새 이름(평균 6.3글자, 2.74)은 실제 6글자 이름(1.95)보다 0.79만큼 나쁘다. 정리하면, 자신 있는 칸부터 여는 규칙은 짧은 이름 쪽으로 몰리고 외운 이름을 자주 내지만, 그 길이 안에서는 실제 이름만큼 그럴듯한 이름을 만든다. 무작위·왼쪽부터는 길이와 다양성은 실제와 비슷해도 이름다움이 떨어진다. 이 판정은 같이 학습한 자기회귀 모델 하나가 매긴 점수라는 한계는 그대로다.</p>
+<h3 id="s12">5장. 판단 카드</h3>
+<ul>
+<li>메모리가 모자라면: 4비트까지는 이 모델에서 손해가 없었다. 3비트부터 눈에 띄게 떨어진다.</li>
+<li>긴 프롬프트가 느리면: TTFT 문제다. prefill은 연산이 병목이다.</li>
+<li>한 토큰씩이 느리면: decode 문제다. 가중치 바이트를 줄이거나(양자화), 한 번에 여러 토큰을 검증한다(추측 디코딩).</li>
+<li>요청이 많은데 GPU가 놀면: 한 번에 곱하는 행 수가 꺾이는 점보다 작다. 요청을 모아 배치로 디코드한다(4-1장).</li>
+<li>KV 자리가 모자라면: 최대 길이로 미리 잡지 말고 블록 단위로 붙인다(4-2장).</li>
+<li>긴 대화가 메모리를 먹으면: KV cache = 2 × 층 × 폭 × 바이트 × 토큰 수. GQA(21장)와 MLA(2장)가 이 칸을 줄인다.</li>
+</ul>
+<h2 id="s13">3부. 정리와 점검</h2>
+<h3 id="s14">확인문제</h3>
+<ol type="1">
+<li>가중치 70억 개 모델을 int4로 저장하면 몇 GB인가(눈금 제외)? 대역폭 273 GB/s에서 이론 토큰/초는? (답: 3.5 GB, 약 78)</li>
+<li>폭 4,096, 32층, fp16 모델의 토큰당 KV cache는? (답: 2 × 32 × 4,096 × 2 = 524,288바이트)</li>
+<li>α = 0.8, k = 4일 때 목표 호출당 기대 토큰 수는? (답: (1 − 0.8⁵)/(0.2) ≈ 3.36)</li>
+<li>거절했을 때 그냥 목표에서 새로 뽑으면 분포가 왜 어긋나나?</li>
+<li>대역폭 228 GB/s, 최대 6.8 TFLOP/s인 기계의 꺾이는 점은? fp32 행렬 곱에서 행 몇 개쯤부터 연산 병목이 되나? (답: 약 30 FLOP/바이트. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo>≈</mo><mi>b</mi><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">I \approx b/2</annotation></semantics></math>이므로 약 60행)</li>
+<li>블록 크기 16에서 길이 17인 요청은 칸 몇 개를 잡고 몇 칸을 버리나? (답: 32칸, 15칸)</li>
+</ol>
+<h3 id="s15">부록 A. 측정 조건</h3>
+<p>decode는 워밍업 3번 뒤, prefill은 길이마다 5번의 중앙값, decode는 256토큰 중 처음 16토큰을 뺀 중앙값이다. KV cache 없이 매번 다시 계산하며 생성한 시간은 재 보았지만 쓰지 않았다. 처음 보는 입력 길이마다 MPS가 그래프를 새로 만드는 시간이 섞여, 계산 시간이 아니라 준비 시간을 잰 것이다. 양자화는 모의 양자화(정수로 반올림 후 실수로 되돌림)라 실제 정수 연산 속도는 재지 않았다.</p>
+<p>4-1장: fp32는 두 번 쟀고(모든 행 크기에서 차이 5% 안) fp16은 한 번 쟀다. 처음에는 곱 한 번마다 동기화했는데, 작은 행 수에서 일을 보내는 고정 비용이 섞여 두 번 잰 값이 2배까지 달랐다. 곱 20번을 이어 보낸 뒤 동기화하도록 바꾸고 다시 쟀다.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li></ul></section>
+<p class="turn"><a href="build-rl.html">← 강화학습과 GRPO</a><a href="build-eval.html">데이터와 평가 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

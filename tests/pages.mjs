@@ -5,7 +5,7 @@ await run('index.html', async () => {
   const root = await ev(`return new URL('../../', location.href).href`);
   const go = async (p) => { await cdp('Page.navigate', { url: root + p }); await wait(1200); };
   const links = new Set();
-  for (const p of ['index.html', 'neuralink.html', 'brain.html', 'credits.html']) {
+  for (const p of ['index.html', 'body-and-brain.html', 'llm.html', 'robot.html', 'neuralink.html', 'brain.html', 'credits.html']) {
     for (const [w, h] of [[390, 844], [1280, 900]]) {
       await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
       await go(p);

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텐서 포팅과 BPE · 공부 노트</title>
+<meta name="description" content="계산을 묶어 빠르게, 글자를 묶어 짧게">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>텐서 포팅과 BPE</h1>
+<p class="sub">계산을 묶어 빠르게, 글자를 묶어 짧게</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s10">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s12">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>18장 microgpt는 숫자 하나하나가 파이썬 객체(Value)다. 이 장은 같은 모델을 PyTorch 텐서로 옮겨 손실이 소수점 끝까지 같은지 확인하고, CPU와 MPS(애플 GPU)에서 속도를 잰다. 이어서 글자 단위 토크나이저를 BPE로 바꾸고, 토큰 수가 얼마나 줄며 손실을 어떻게 비교해야 하는지(BPB) 본다. 값은 모두 직접 쟀다(torch 2.11, M4 Pro).</p>
+<blockquote>
+<p>텐서로 옮기면 왜 빨라지나, 그리고 GPU는 언제 이기나? 토큰 수를 줄인 BPE 모델의 손실이 더 높으면 더 나쁜 모델인가?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>텐서</td>
+<td>tensor</td>
+<td>张量</td>
+</tr>
+<tr>
+<td>이식</td>
+<td>port</td>
+<td>移植</td>
+</tr>
+<tr>
+<td>바이트 쌍 인코딩</td>
+<td>BPE (byte-pair encoding)</td>
+<td>字节对编码</td>
+</tr>
+<tr>
+<td>병합</td>
+<td>merge</td>
+<td>合并</td>
+</tr>
+<tr>
+<td>어휘 크기</td>
+<td>vocabulary size</td>
+<td>词表大小</td>
+</tr>
+<tr>
+<td>바이트당 비트</td>
+<td>BPB (bits per byte)</td>
+<td>每字节比特</td>
+</tr>
+<tr>
+<td>반정밀도 bfloat16</td>
+<td>bf16</td>
+<td>脑浮点16</td>
+</tr>
+<tr>
+<td>커널 실행 비용</td>
+<td>kernel launch overhead</td>
+<td>内核启动开销</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>계산 그래프는 그대로 두고 담는 그릇만 바꾼다. 스칼라 버전은 곱셈 하나마다 파이썬 객체를 만들고, 텐서 버전은 행렬 한 번에 몰아서 C 코드로 계산한다. 결과가 같아야 "옮겼다"고 말할 수 있으므로, 먼저 같은 가중치로 같은 손실이 나오는지부터 본다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 같은 손실</h3>
+<p><code>random.seed(42)</code> 뒤 가중치를 스칼라 버전과 같은 순서로 뽑아 float64 텐서에 넣고, 같은 Adam(β₁ 0.85, β₂ 0.99, 학습률 0.01에서 선형 감소)으로 이름 하나씩 1,000스텝 학습했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>스칼라 (Value)</th>
+<th>텐서 (float64, CPU)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>첫 스텝 손실</td>
+<td>3.3659669476</td>
+<td>3.3659669476</td>
+</tr>
+<tr>
+<td>마지막 100스텝 평균</td>
+<td>2.2761233725</td>
+<td>2.2761233725</td>
+</tr>
+<tr>
+<td>held-out</td>
+<td>2.3579173584</td>
+<td>2.3579173584</td>
+</tr>
+</tbody>
+</table></div>
+<p>10스텝 간격으로 저장한 손실 100개의 최대 차이는 1.3e-15다. 덧셈 순서가 달라 생기는 반올림 차이뿐이다.</p>
+<h3 id="s5">2장. 작은 모델의 속도</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구현</th>
+<th>한 스텝(초)</th>
+<th>스칼라 대비</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스칼라 파이썬 (단독 실행, 200스텝)</td>
+<td>0.0447</td>
+<td>1×</td>
+</tr>
+<tr>
+<td>텐서 float32 CPU (1,000스텝)</td>
+<td>0.00070</td>
+<td>64× 빠름</td>
+</tr>
+<tr>
+<td>텐서 float32 MPS (200스텝)</td>
+<td>0.0228</td>
+<td>CPU보다 33배 느림</td>
+</tr>
+</tbody>
+</table></div>
+<p>파라미터 4,192개, 토큰 십여 개짜리 계산에서는 GPU에 일을 보내고 받는 고정 비용이 계산 자체보다 크다. MPS가 이기려면 한 번에 보내는 일이 커야 한다.</p>
+<h3 id="s6">3장. 큰 모델의 속도와 bf16</h3>
+<p>폭 256, 4층, 헤드 8, 블록 64, 배치 32(파라미터 3,175,936개)로 이름을 이어 붙인 흐름을 학습했다. 시간은 처음 10스텝을 뺀 평균이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>장치·정밀도</th>
+<th>스텝</th>
+<th>한 스텝(초)</th>
+<th>토큰/초</th>
+<th>마지막 50스텝 손실</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU float32</td>
+<td>300</td>
+<td>0.0579</td>
+<td>35,394</td>
+<td>2.3998</td>
+</tr>
+<tr>
+<td>MPS float32</td>
+<td>300</td>
+<td>0.0205</td>
+<td>99,698</td>
+<td>2.3824</td>
+</tr>
+<tr>
+<td>MPS bf16</td>
+<td>300</td>
+<td>0.0228</td>
+<td>89,629</td>
+<td>2.3883</td>
+</tr>
+<tr>
+<td>CPU bf16</td>
+<td>40</td>
+<td>4.3914</td>
+<td>466</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>MPS float32가 CPU보다 2.8배 빠르다. bf16은 이 크기에서는 MPS에서도 빨라지지 않았고, CPU에서는 매우 느렸다(그래서 40스텝만 돌렸고, 50스텝 평균을 낼 수 없어 손실 칸은 비웠다). MPS에서 bf16과 float32의 300스텝 손실 차이는 +0.0058이다.</p>
+<h3 id="s7">4장. BPE</h3>
+<p>학습용 이름에서 가장 자주 붙어 나오는 글자 쌍을 하나로 합치는 일을 되풀이한다(이름 경계를 넘는 쌍은 합치지 않는다). 처음 합쳐진 쌍: an(5,354), ar(3,218), el(3,204), en(2,639), al(2,483), on(2,367), ah(2,288), in(2,096).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>어휘 크기</th>
+<th>held-out 토큰 수</th>
+<th>이름당 토큰</th>
+<th>토큰당 바이트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>27</td>
+<td>3,538</td>
+<td>7.08</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>64</td>
+<td>2,704</td>
+<td>5.41</td>
+<td>1.308</td>
+</tr>
+<tr>
+<td>128</td>
+<td>2,363</td>
+<td>4.73</td>
+<td>1.497</td>
+</tr>
+<tr>
+<td>256</td>
+<td>2,105</td>
+<td>4.21</td>
+<td>1.681</td>
+</tr>
+<tr>
+<td>512</td>
+<td>1,917</td>
+<td>3.83</td>
+<td>1.846</td>
+</tr>
+</tbody>
+</table></div>
+<p>어휘 256일 때 예: rohi → ro | hi · janhvi → jan | h | vi · roizy → ro | i | zy · shadyn → sh | ad | yn · sequoia → se | qu | o | ia · whitlee → w | hi | t | lee. 이름 끝 경계도 토큰 하나로 센다. held-out 바이트는 3,538개(글자 + 경계)다.</p>
+<h3 id="s8">5장. 손실을 무엇으로 비교하나</h3>
+<p>같은 모델(폭 64, 2층, 블록 32, 배치 32, 2,000스텝, AdamW)을 어휘 크기만 바꿔 학습했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>어휘</th>
+<th>파라미터</th>
+<th>held-out 예측 토큰</th>
+<th>토큰당 손실(nat)</th>
+<th>BPB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>27</td>
+<td>103,808</td>
+<td>3,537</td>
+<td>2.0823</td>
+<td>3.0032</td>
+</tr>
+<tr>
+<td>64</td>
+<td>108,544</td>
+<td>2,703</td>
+<td>2.6781</td>
+<td>2.9518</td>
+</tr>
+<tr>
+<td>128</td>
+<td>116,736</td>
+<td>2,362</td>
+<td>3.0968</td>
+<td>2.9827</td>
+</tr>
+<tr>
+<td>256</td>
+<td>133,120</td>
+<td>2,104</td>
+<td>3.4864</td>
+<td>2.9912</td>
+</tr>
+<tr>
+<td>512</td>
+<td>165,888</td>
+<td>1,916</td>
+<td>3.8377</td>
+<td>2.9983</td>
+</tr>
+</tbody>
+</table></div>
+<p>토큰당 손실은 어휘가 커질수록 1.76만큼 벌어진다. 토큰 하나가 글자 여럿을 맞혀야 하니 당연하다. 바이트당으로 바꾸면(BPB = 총 nat ÷ 바이트 수 ÷ ln 2, CME295 3강 [14:49]) 차이가 0.051 안으로 줄어든다. "BPE로 바꾸니 손실이 올랐다"는 토큰당 숫자만 본 착시다.</p>
+<h3 id="s9">5-1장. 같은 말, 다른 토큰 수: 다국어</h3>
+<p>CME295 검토 3.4절의 "다국어 말뭉치 문제"다. BPE 어휘는 학습한 말뭉치를 닮는다. 영어 위주로 배운 어휘는 한국어와 중국어를 잘게 쪼갠다. 같은 내용이 토큰을 더 먹으면 값도, 문맥 창도, 속도도 그만큼 손해다. 이 커리큘럼 노트들의 용어 대조표(한국어 | English | 中文)에서 영어 칸이 겹치지 않는 용어 119개를 모아, 세 토크나이저로 토큰을 셌다(특수 토큰 제외).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>토크나이저</th>
+<th>어휘 수</th>
+<th>한국어</th>
+<th>영어</th>
+<th>중국어</th>
+<th>한국어 ÷ 영어</th>
+<th>중국어 ÷ 영어</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.5 (다국어)</td>
+<td>248,077</td>
+<td>530</td>
+<td>386</td>
+<td>289</td>
+<td>1.37</td>
+<td>0.75</td>
+</tr>
+<tr>
+<td>SmolLM2 (SmolVLM2)</td>
+<td>49,280</td>
+<td>1,709</td>
+<td>397</td>
+<td>939</td>
+<td>4.30</td>
+<td>2.37</td>
+</tr>
+<tr>
+<td>bge-m3 (XLM-R)</td>
+<td>250,002</td>
+<td>522</td>
+<td>471</td>
+<td>493</td>
+<td>1.11</td>
+<td>1.05</td>
+</tr>
+</tbody>
+</table></div>
+<p>영어 토큰 수는 세 토크나이저가 비슷하다(386~471). 한국어는 SmolLM2에서 영어의 4.3배, 같은 한국어 용어가 Qwen3.5보다 3.2배 많은 토큰이 된다. 한국어 글자 하나가 SmolLM2에서는 평균 2.3토큰이다. 한글 한 글자는 UTF-8로 3바이트다. 어휘에 그 글자 묶음이 없으면 바이트 조각으로 쪼개지는데, 글자당 2.3토큰은 3바이트에 가깝다(어휘 안을 들여다보지는 않았다). 다국어로 배운 Qwen3.5에서는 중국어가 오히려 영어보다 적다(한자 한 글자가 낱말 하나에 가까운 경우가 많다). 용어 목록은 짧은 낱말이라 긴 문장의 비율과는 다를 수 있다.</p>
+<h2 id="s10">2부. 두 번째 읽기</h2>
+<h3 id="s11">6장. 무엇이 줄었나</h3>
+<p>BPE의 이득은 이 실험에서 손실이 아니라 길이에 있다. 어휘 512에서 held-out 토큰이 3,538 → 1,917개로 46% 줄었다. 같은 블록에 더 긴 글이 들어가고, n² 어텐션 비용과 KV cache도 그만큼 준다. 대신 임베딩과 출력층 숫자가 어휘에 비례해 늘었다(103,808 → 165,888). 이름처럼 짧은 글에서는 어휘 64일 때 BPB가 가장 낮았지만, 차이가 작아 seed 하나로는 순위를 정하지 않는다.</p>
+<h2 id="s12">3부. 정리와 점검</h2>
+<h3 id="s13">통과 기준</h3>
+<ul>
+<li>스칼라·텐서 버전이 같은 loss → 1장(최대 차이 1.3e-15).</li>
+<li>bf16 on/off 비교 → 3장.</li>
+<li>속도 배수표 → 2·3장. BPE 토큰 수 감소 → 4장.</li>
+</ul>
+<h3 id="s14">확인문제</h3>
+<ol type="1">
+<li>어휘 크기 V, 폭 d인 모델에서 임베딩과 출력층(묶지 않음)의 숫자는? (답: 2Vd)</li>
+<li>손실 3.0 nat/토큰, 토큰당 1.5바이트면 BPB는? (답: 3.0 ÷ 1.5 ÷ ln 2 ≈ 2.885)</li>
+<li>파라미터 4,192개 모델에서 MPS가 CPU보다 느린 이유는?</li>
+<li>BPE 병합을 이름 경계를 넘어 허용하면 어떤 토큰이 생길 수 있나?</li>
+<li>같은 한국어 문서가 토크나이저 A에서 1,000토큰, B에서 3,200토큰이면 문맥 창 8,192토큰에 각각 몇 개 들어가나? (답: 8개, 2개)</li>
+</ol>
+<h3 id="s15">부록 A. 측정 조건</h3>
+<p>실험은 차례로 하나씩 실행해 시간 측정이 겹치지 않게 했다. 스칼라 시간은 스칼라 버전을 200스텝만 단독으로 돌린 값이다. CPU 스레드 10개. MPS 시간은 매 스텝 <code>torch.mps.synchronize()</code> 뒤 잰 값이다.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li><li>Andrej Karpathy microgpt</li></ul></section>
+<p class="turn"><a href="build-moe.html">← MoE 이식</a><a href="build-sft.html">SFT →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

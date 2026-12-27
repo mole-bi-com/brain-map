@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>월드 액션 모델 · 공부 노트</title>
+<meta name="description" content="앞을 그려 보며 움직이는 모델">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 뇌: VLA 모델</p>
+<h1>월드 액션 모델</h1>
+<p class="sub">앞을 그려 보며 움직이는 모델</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">한 장 요약</a></li><li class="l2"><a href="#s3">1. 요지를 원문과 대조</a></li><li class="l2"><a href="#s4">2. ROBOTIS 쪽 실험 결과: 무엇이 있고 무엇이 없나</a></li><li class="l2"><a href="#s5">3. Dream Labs 쪽 숫자 (ROBOTIS 시험이 아니다)</a></li><li class="l2"><a href="#s6">4. WAM, VLA, JEPA 세계 모델은 무엇이 다른가</a></li><li class="l2"><a href="#s7">5. 엔드이펙터 출력은 왜 하드웨어 간 이전을 쉽게 하나</a></li><li class="l2"><a href="#s8">6. 팔 전체 관절 제어로 갈 때의 한계</a></li><li class="l2"><a href="#s9">7. ROBOTIS의 자리와 데이터의 양</a></li><li class="l2"><a href="#s12">8. 다른 장과의 연결</a></li><li class="l2"><a href="#s13">9. 확인하지 못한 것</a></li><li class="l2"><a href="#s14">10. 출처</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>위치</strong> 5부 체화 축 챕터 48의 보충 노트(48.2 연속 행동 머리, 48.4 이중 체계와 이웃). 챕터 48이 다룬 "행동을 어떻게 내놓나"에 <strong>"미래 영상도 함께 내놓는다"는 다섯 번째 갈래</strong>를 덧붙인다. 데이터 비용은 49장, 지연과 가격은 50장으로 이어진다. <strong>배경</strong> ROBOTIS와 Dream Labs가 세계-행동 모델(World Action Model, WAM) Dream-1을 ROBOTIS AI Worker 실물에 적용한 기술 스토리(문서 날짜 2026-12-04)와 영상(2026-12-17 태평양 시각, 서울 기준 12-18)이 나왔다. 요지는 세 가지다. ① 사전학습 Dream-1을 AI Worker에 그대로 올려 제로샷 조작을 확인했다. ② 20개 작업군 가이드에 맞춰 시연 170개(약 1시간)를 모아 미세조정했다. ③ 단일 모델에 지시문만 바꿔 물체 옮기기·도구 사용·테이블 닦기 같은 학습 작업과 새 작업을 평가했다. <strong>확인 표시</strong> 2026-12-18 기준이다. <strong>[확인]</strong> 원문 페이지에서 문장이나 숫자를 직접 본 것. <strong>[간접 확인]</strong> 도구가 페이지에서 옮겨 온 문장으로 보았고, 원문과 다시 대조하지 않은 것(영상 설명란·자막, CYCLO 문서, GitHub, robotis.com 등). <strong>[추정]</strong> 해석이 섞였거나 계산한 것. <strong>[미확인]</strong> 원문에 없거나, 보지 못했거나, 다시 확인하려다 확인하지 못한 것. "원문에 없음"은 전문을 읽고 확인한 <strong>부재</strong>이며 [확인]에 속한다. <strong>이 노트가 다루지 않는 것</strong> ROBOTIS 쪽 시험의 성공률. 원문에 <strong>없다</strong>(2절). Dream Labs 쪽 숫자는 시험 범위가 달라서 3절에 따로 둔다. 둘을 섞어 읽으면 안 된다.</p>
+</blockquote>
+<h2 id="s1">용어 대조표</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+<th>拼音(병음)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세계-행동 모델</td>
+<td>world action model (WAM)</td>
+<td>世界动作模型</td>
+<td>shìjiè dòngzuò móxíng</td>
+</tr>
+<tr>
+<td>세계 모델</td>
+<td>world model (WM)</td>
+<td>世界模型</td>
+<td>shìjiè móxíng</td>
+</tr>
+<tr>
+<td>시각-언어-행동 모델</td>
+<td>vision-language-action model (VLA)</td>
+<td>视觉-语言-动作模型</td>
+<td>shìjué-yǔyán-dòngzuò móxíng</td>
+</tr>
+<tr>
+<td>결합 임베딩 예측 구조</td>
+<td>Joint Embedding Predictive Architecture (JEPA)</td>
+<td>联合嵌入预测架构</td>
+<td>liánhé qiànrù yùcè jiàgòu</td>
+</tr>
+<tr>
+<td>엔드이펙터(말단 장치)</td>
+<td>end-effector (EEF)</td>
+<td>末端执行器</td>
+<td>mòduān zhíxíngqì</td>
+</tr>
+<tr>
+<td>역운동학</td>
+<td>inverse kinematics (IK)</td>
+<td>逆运动学</td>
+<td>nì yùndòngxué</td>
+</tr>
+<tr>
+<td>순운동학</td>
+<td>forward kinematics (FK)</td>
+<td>正运动学</td>
+<td>zhèng yùndòngxué</td>
+</tr>
+<tr>
+<td>교차 체현(크로스 엠보디먼트)</td>
+<td>cross-embodiment</td>
+<td>跨本体</td>
+<td>kuà běntǐ</td>
+</tr>
+<tr>
+<td>체현 차이</td>
+<td>embodiment gap</td>
+<td>具身差异</td>
+<td>jùshēn chāyì</td>
+</tr>
+<tr>
+<td>제로샷</td>
+<td>zero-shot</td>
+<td>零样本</td>
+<td>líng yàngběn</td>
+</tr>
+<tr>
+<td>미세조정</td>
+<td>fine-tuning</td>
+<td>微调</td>
+<td>wēitiáo</td>
+</tr>
+<tr>
+<td>서비스형 미세조정</td>
+<td>Fine-tuning-as-a-Service (FaaS)</td>
+<td>微调即服务(직역, 공식 표기 미확인)</td>
+<td>wēitiáo jí fúwù</td>
+</tr>
+<tr>
+<td>행동 덩어리</td>
+<td>action chunk</td>
+<td>动作分块</td>
+<td>dòngzuò fēnkuài</td>
+</tr>
+<tr>
+<td>잡음 제거</td>
+<td>denoising</td>
+<td>去噪</td>
+<td>qùzào</td>
+</tr>
+<tr>
+<td>확산 모델</td>
+<td>diffusion model</td>
+<td>扩散模型</td>
+<td>kuòsàn móxíng</td>
+</tr>
+<tr>
+<td>흐름 정합(플로 매칭)</td>
+<td>flow matching</td>
+<td>流匹配</td>
+<td>liú pǐpèi</td>
+</tr>
+<tr>
+<td>여유 자유도(중복 자유도)</td>
+<td>redundant degree of freedom</td>
+<td>冗余自由度</td>
+<td>rǒngyú zìyóudù</td>
+</tr>
+<tr>
+<td>관절 한계</td>
+<td>joint limit</td>
+<td>关节限位</td>
+<td>guānjié xiànwèi</td>
+</tr>
+<tr>
+<td>특이점</td>
+<td>singularity</td>
+<td>奇异点</td>
+<td>qíyì diǎn</td>
+</tr>
+<tr>
+<td>시연</td>
+<td>demonstration</td>
+<td>示范</td>
+<td>shìfàn</td>
+</tr>
+<tr>
+<td>원격조종</td>
+<td>teleoperation</td>
+<td>遥操作</td>
+<td>yáo cāozuò</td>
+</tr>
+<tr>
+<td>양팔</td>
+<td>bimanual</td>
+<td>双臂</td>
+<td>shuāngbì</td>
+</tr>
+<tr>
+<td>평행 그리퍼(집게)</td>
+<td>parallel gripper</td>
+<td>平行夹爪</td>
+<td>píngxíng jiāzhuǎ(문어 읽기는 jiāzhǎo)</td>
+</tr>
+<tr>
+<td>작업군</td>
+<td>task family</td>
+<td>任务族(직역, 공식 표기 미확인)</td>
+<td>rènwù zú</td>
+</tr>
+<tr>
+<td>상대 성공률</td>
+<td>success relative to a reference robot</td>
+<td>相对成功率(직역)</td>
+<td>xiāngduì chénggōnglǜ</td>
+</tr>
+<tr>
+<td>사전학습</td>
+<td>pretraining</td>
+<td>预训练</td>
+<td>yù xùnliàn</td>
+</tr>
+<tr>
+<td>정책</td>
+<td>policy</td>
+<td>策略</td>
+<td>cèlüè</td>
+</tr>
+<tr>
+<td>추론</td>
+<td>inference</td>
+<td>推理</td>
+<td>tuīlǐ</td>
+</tr>
+<tr>
+<td>지연</td>
+<td>latency</td>
+<td>延迟</td>
+<td>yánchí</td>
+</tr>
+<tr>
+<td>동기 / 비동기</td>
+<td>synchronous / asynchronous</td>
+<td>同步 / 异步</td>
+<td>tóngbù / yìbù</td>
+</tr>
+<tr>
+<td>체크포인트</td>
+<td>checkpoint</td>
+<td>检查点(모델 가중치 저장본은 보통 "权重"로 부른다)</td>
+<td>jiǎnchá diǎn</td>
+</tr>
+<tr>
+<td>롤아웃(시험 실행)</td>
+<td>rollout</td>
+<td>试运行(직역, 공식 표기 미확인)</td>
+<td>shìyùnxíng</td>
+</tr>
+<tr>
+<td>원-샷 적응</td>
+<td>one-shot adaptation</td>
+<td>单样本适应(직역, 공식 표기 미확인)</td>
+<td>dān yàngběn shìyìng</td>
+</tr>
+<tr>
+<td>자세(위치+방향)</td>
+<td>pose</td>
+<td>位姿</td>
+<td>wèizī</td>
+</tr>
+<tr>
+<td>좌표계</td>
+<td>coordinate frame</td>
+<td>坐标系</td>
+<td>zuòbiāo xì</td>
+</tr>
+<tr>
+<td>작업 공간</td>
+<td>workspace</td>
+<td>工作空间</td>
+<td>gōngzuò kōngjiān</td>
+</tr>
+<tr>
+<td>동역학</td>
+<td>dynamics</td>
+<td>动力学</td>
+<td>dònglìxué</td>
+</tr>
+<tr>
+<td>자코비안</td>
+<td>Jacobian</td>
+<td>雅可比矩阵</td>
+<td>yǎkěbǐ jǔzhèn</td>
+</tr>
+<tr>
+<td>조작 가능도</td>
+<td>manipulability</td>
+<td>可操作度</td>
+<td>kě cāozuò dù</td>
+</tr>
+<tr>
+<td>교차 엔트로피 방법(CEM)</td>
+<td>cross-entropy method (CEM)</td>
+<td>交叉熵方法</td>
+<td>jiāochā shāng fāngfǎ</td>
+</tr>
+<tr>
+<td>범용 조작 인터페이스(UMI)</td>
+<td>Universal Manipulation Interface (UMI)</td>
+<td>通用操作接口(직역, 공식 표기 미확인)</td>
+<td>tōngyòng cāozuò jiēkǒu</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s2">한 장 요약</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WAM이 무엇을 내나</td>
+<td>최근 카메라 프레임·지시문·현재 팔 상태를 받아 <strong>다음 장면(영상)과 로봇 행동 열을 함께</strong> 예측한다. 영상 토큰과 행동 토큰을 같이 잡음 제거한다</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>출력 형태</td>
+<td>양쪽 그리퍼의 <strong>위치·방향·열림</strong>(EEF 목표). 위치만이 아니다. 팔마다 IK가 7개 관절 목표로 바꾼다</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>170개·20개 작업군</td>
+<td>원문에 있다(§4)</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>"약 1시간"</td>
+<td>원문 본문은 <strong>약 76분</strong>(§4.1)과 <strong>한 시간 조금 넘게</strong>(§7)를 섞어 쓰고, 영상 설명란이 "약 한 시간"이라 쓴다</td>
+<td>[확인], 표현이 갈림</td>
+</tr>
+<tr>
+<td>성공률·작업별 표·비교 대상</td>
+<td><strong>원문에 없다.</strong> 실물 시도 "약 50회, 세 조건"뿐이다</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>지연</td>
+<td>행동 덩어리 하나를 받기까지 중앙값 1.13초(67회 요청, 동기 방식, 원격 추론 포함)</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>공개 범위</td>
+<td><code>dreamlabs/dream-1-beta</code> 체크포인트 이름과 Dream Labs 호스팅 API. 가중치 공개 언급은 없다</td>
+<td>[확인] (언급 없음)</td>
+</tr>
+<tr>
+<td>가장 큰 열린 문제</td>
+<td>그리퍼 목표만 정하고 <strong>팔 전체의 경로는 정하지 않는다.</strong> 장애물·관절 한계 근처에서 문제가 된다</td>
+<td>[확인]</td>
+</tr>
+<tr>
+<td>다지 손에 주는 뜻</td>
+<td>이 모델의 출력 형식에는 "열림 하나"뿐이라 다지 손이 들어갈 자리가 없다. 촉각 입력도 없다</td>
+<td>[추정]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s3">1. 요지를 원문과 대조</h2>
+<p>원문은 ROBOTIS 기술 스토리다. 날짜는 2026-12-04, 18분 분량, 개인 저자 표기는 없고 본문은 "we"로 쓰였다. 이 기술 스토리의 주소와 영상은 끝의 출처표에 있다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>요지의 문장</th>
+<th>원문에서 확인된 것</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WAM은 영상으로 앞으로의 장면 변화와 로봇 동작을 함께 예측한다</td>
+<td>"Dream-1 from Dream Labs is a world action model (WAM) that predicts future video and robot actions together." "Dream-1 takes recent camera frames, a task instruction and the current arm state as inputs. The model jointly denoises video and action tokens to predict both the next scene and a sequence of robot actions."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>양팔 그리퍼 목표 위치를 출력한다</td>
+<td>"the server returned target positions, orientations and openings for both grippers." 목표 좌표계는 두 팔 모두 <code>arm_base_link</code>(절대 자세). 위치뿐 아니라 방향과 열림이 함께 나간다</td>
+<td>확인(요지보다 넓다)</td>
+</tr>
+<tr>
+<td>처음 보는 로봇에서도 제로샷 시도가 가능하다</td>
+<td>ROBOTIS는 "Dream Labs attributes zero-shot transfer to previously unseen robots to this shared control format and the joint prediction of video and actions"라고 <strong>Dream Labs의 설명</strong>으로 옮긴다. ROBOTIS 자신의 증거는 AI Worker 제로샷 시도 사진과 "about 50 real-robot trials"뿐이다</td>
+<td>확인(주장의 출처는 Dream Labs)</td>
+</tr>
+<tr>
+<td>① 사전학습 Dream-1로 AI Worker 제로샷 조작</td>
+<td>체크포인트 <code>dreamlabs/dream-1-beta</code>를 EEF 모드로 썼다. CLI 예시의 지시문이 "Set the fallen bottle upright"이고 "zero-shot bottle trial"의 지시문이라고 적혀 있다</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>② 20개 작업군 가이드로 약 1시간(170개) 수집·미세조정</td>
+<td>"We planned our AI WORKER demonstrations around the 20 task families in Dream Labs' beta data collection guide." "The 170 demonstrations recorded with CYCLO Intelligence were used to fine-tune Dream-1 for AI WORKER." 분량은 아래 표</td>
+<td>확인(분량 표현이 갈림)</td>
+</tr>
+<tr>
+<td>③ 단일 모델에 지시문만 바꿔 여러 작업</td>
+<td>"a single checkpoint, fine-tuned on just over an hour of demonstrations, let us move objects, use tools, and wipe a table." 학습 작업과 "tasks outside that collection"을 모두 시험했다</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>앞으로는 팔 전체 움직임의 일반화가 중요하다</td>
+<td>"In the EEF mode we tested, Dream-1 predicts a target pose for the gripper and leaves the path of the whole arm unspecified. We are interested to see how future world action models will handle that motion across robots with different joint limits and obstacles in their workspaces."</td>
+<td>확인</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>"약 1시간"의 출처별 표현</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>위치</th>
+<th>표현</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기술 스토리 §4.1</td>
+<td>"170 AI WORKER demonstrations, with about 76 minutes of original footage in total"</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>기술 스토리 §7</td>
+<td>"fine-tuned on just over an hour of demonstrations"</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>영상 설명란</td>
+<td>"170 demonstrations collected with AI WORKER (about one hour of data)"</td>
+<td>간접 확인</td>
+</tr>
+<tr>
+<td>영상 음성 자막</td>
+<td>"170 demonstrations, about an hour in all"</td>
+<td>간접 확인(0:00~1:32 자동 자막)</td>
+</tr>
+</tbody>
+</table></div>
+<p>76분은 "원본 촬영분"이고, "한 시간 조금 넘게"는 그것을 줄여 부른 것으로 읽힌다. <strong>[추정]</strong> 76분이 정말 학습에 들어간 시간인지, 편집·절삭 후 시간이 따로 있는지는 원문에 없다. <strong>[미확인]</strong></p>
+<h2 id="s4">2. ROBOTIS 쪽 실험 결과: 무엇이 있고 무엇이 없나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>원문</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>실물 시도 횟수</td>
+<td>"about 50 real-robot trials with Dream-1 on AI WORKER SG2 across three conditions"</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>세 조건</td>
+<td>제로샷, 미세조정 후 본 작업(seen), 그리고 "tasks outside that collection". 본문 소제목은 앞의 둘뿐이다. 영상 화면에 "FINE-TUNED / UNSEEN TASK" 라벨이 있어 세 번째가 새 작업이라고 읽힌다</td>
+<td>앞 둘 확인, 셋째는 추정</td>
+</tr>
+<tr>
+<td>성공률(%)</td>
+<td>본문에 "success"와 "%"가 <strong>한 번도 나오지 않는다</strong>(문장 단위 검색으로 0건, 전문 읽기 확인)</td>
+<td><strong>원문에 없음</strong> [확인]</td>
+</tr>
+<tr>
+<td>작업별 결과 표</td>
+<td>없다. §5는 사진 두 장(제로샷: 병 세우기, 미세조정: 접시 쌓기)과 캡션이다. 사진 속 글자 숫자는 내가 읽지 못했다</td>
+<td>표 없음 [확인], 이미지 안 숫자 [미확인]</td>
+</tr>
+<tr>
+<td>비교 대상(baseline)</td>
+<td>다른 정책과의 비교는 없다. 동기 대 비동기 실행의 정성 비교만 있다: "overall task performance was similar under the conditions tested, and robot motion tended to be steadier in synchronous mode."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>지연</td>
+<td>"the median time from initiating an action request to collecting the processed chunk on the host was 1.13 s across 67 requests." 네트워크·서버 처리·로컬 IK를 포함, 미세조정 체크포인트, 동기 방식</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>입력 해상도·프레임 수·제어 Hz</td>
+<td>원문에 없음. <code>control_hz</code>와 <code>execution_horizon</code>은 파라미터 이름만 나온다</td>
+<td>원문에 없음 [확인]</td>
+</tr>
+<tr>
+<td>미세조정 방식(전체/LoRA 등)·학습 하드웨어</td>
+<td>원문에 없음. "Dream Labs uses those demonstrations to fine-tune the model"이라고만 쓴다</td>
+<td>원문에 없음 [확인]</td>
+</tr>
+<tr>
+<td>추론 위치</td>
+<td>"inference hosted by Dream Labs". 즉 로봇 호스트(Dream SDK, <code>dream_ik</code>, ROS 2 컨테이너)와 원격 서버가 나뉜다</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>로봇</td>
+<td>AI Worker SG2: 7관절 팔 2개, 평행 그리퍼</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>영상 속 배속</td>
+<td>화면에 "Speed: 6x", "9.5x" 라벨(몇 시점만 확인). 실물 영상이 빨리 돌려져 있다</td>
+<td>일부 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>시연 한 개의 평균 길이(계산)</strong>: 76분 × 60 ÷ 170 ≈ <strong>26.8초</strong>. 한 시간으로 잡으면 21.2초다. <strong>[추정]</strong> 작업군별 시연 수의 분포는 원문에 없다. 20개로 나누면 평균 8.5개지만 균등하다는 근거는 없다. <strong>[미확인]</strong></p>
+<p><strong>영상 확인 범위</strong> (제목 "AI WORKER #25: Dream-1 World Action Model", 채널 ROBOTIS OpenSourceTeam, 길이 2분 43초, 챕터와 고정 댓글 없음, 2026-12-17 태평양 시각 게시이며 서울 기준 12-18)</p>
+<ul>
+<li>설명란과 음성 자막의 숫자(170개, 약 한 시간, 20개 범주)는 기술 스토리와 맞는다. 영상은 "20 skill categories"라고 말하고 기술 스토리는 "task families"라고 쓴다. 같은 20개를 가리키는 것으로 읽히나 [추정], 단어가 다르다.</li>
+<li>음성에 "Experiments with Dream Labs earlier models suggest that more varied demonstrations may help robots perform tasks better."라는 발언이 있다. 근거 자료는 제시되지 않는다. <strong>발언</strong>이다.</li>
+<li>화면에서 본 장면(몇 시점만 열어 봄): 색깔별 분류(제로샷), 공구 케이스 열기·티슈 다루기·쟁반 기울이기와 당근 젓기(미세조정, 본 작업), "한 작업 네 지시문"(당근을 컵에 넣기, 당근을 세워 넣기, 두 그리퍼로 세워 넣기, 네 번째는 못 봄), 병을 접시에 놓기(새 작업). 영상 전체를 이어서 본 것이 아니다. 성공률 숫자는 음성에도 화면에도 확인되지 않았다. <strong>[미확인]</strong></li>
+</ul>
+<h2 id="s5">3. Dream Labs 쪽 숫자 (ROBOTIS 시험이 아니다)</h2>
+<p>Dream Labs 발표 페이지는 "RESEARCH · OCTOBER 2026"로 표기된다. <strong>아래는 Dream Labs 자신의 체크포인트·시뮬레이션·상대값이다. ROBOTIS의 SG2 실물 시험과 같은 표에 놓으면 안 된다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>원문</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>측정 방식</td>
+<td>"Dream-1 zero-shot performance on 27 unseen robots in simulation and 4 real robots, relative to YAM, the robot Dream-1 was actually trained on." 숫자는 <strong>YAM을 100으로 둔 상대값</strong>이다</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>시뮬레이션 시도</td>
+<td>"300 rollouts per embodiment: 150 rollouts of 50 tasks quantifying language following and 150 rollouts of 150 tasks quantifying unseen task generalization."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>AI Worker(시뮬레이션)</td>
+<td><strong>57%</strong>(YAM 대비). 처음 보는 27종 중 계산상 21번째, 27종 중앙값 62.4%(계산)</td>
+<td>57% 확인, 순위·중앙값은 추정</td>
+</tr>
+<tr>
+<td>실물 처음 보는 로봇 4종</td>
+<td>OpenYAM, reBot B601-DM, Maker Arm, Metal Arm. "The real robots ran earlier Dream-1 checkpoints that never trained on them, each compared with the same checkpoint on YAM; OpenYAM was tested on unseen tasks only." <strong>AI Worker는 이 4종에 없다</strong></td>
+<td>4종 이름 확인</td>
+</tr>
+<tr>
+<td>실물 4종의 구체 숫자(92.7·87.3·86.2·70.5%)</td>
+<td>간접으로만 본 값이다. 원문 페이지의 "Real robots" 탭이 열리지 않아 대조하지 못했다</td>
+<td><strong>[미확인]</strong></td>
+</tr>
+<tr>
+<td>학습에 있던 로봇</td>
+<td>YAM. "Dream-1 can do the same for the embodiments it supports natively" 하지만 지원 목록은 원문에 없다</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>가격</td>
+<td>"$3 per hour for Dream-1, or $2 per hour for Dream-1-flash." 호출마다 1.6초 분량의 행동이 나가고 한 시간이 2,250번 호출, 행동당 약 $0.0013(계산 3 ÷ 2,250 = 0.00133)</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>공개 범위</td>
+<td>"making Dream-1 available ... through a public API." 가중치 공개 문장은 없다. 회사는 "coming out of stealth with $90M in seed funding"</td>
+<td>확인(언급 없음 포함)</td>
+</tr>
+<tr>
+<td>한계</td>
+<td>"Predicting EEF trades some control for generality." IK 품질 의존, 팔 경로 미지정, 작업 공간·운동학이 크게 다르면 불가능한 상태를 예측할 수 있다. "It will make mistakes, and it has not been validated for safety-critical use." "One-shot adaptation still outperforms zero-shot, so a gap remains."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>모델 규모·학습 데이터</td>
+<td>원문에 없음</td>
+<td>원문에 없음 [확인]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>읽는 법</strong> 57%는 "AI Worker가 시뮬레이션에서 YAM의 약 57% 수준으로 제로샷 동작한다"는 뜻이지, 실물 성공률이 57%라는 뜻이 아니다. 그리고 이것은 ROBOTIS가 이번에 한 실물 시험의 결과도 아니다. <strong>[추정]</strong> 이 수치가 SG2 구성과 같은 로봇 설정인지도 확인하지 못했다.</p>
+<h2 id="s6">4. WAM, VLA, JEPA 세계 모델은 무엇이 다른가</h2>
+<p>세 가지를 같은 틀에 놓는다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>VLA</th>
+<th>WAM(Dream-1)</th>
+<th>JEPA 계열 세계 모델(V-JEPA 2-AC)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>입력 → 출력</td>
+<td>(관측 O_t, 언어 L) → 행동 A</td>
+<td>(O_t, L) → <strong>(다음 관측 O_t+1, 행동 A)</strong></td>
+<td>(O_t, 행동 A) → 다음 <strong>표현</strong></td>
+</tr>
+<tr>
+<td>예측하는 것</td>
+<td>행동만</td>
+<td>영상과 행동을 <strong>함께</strong></td>
+<td>표현 공간의 미래만</td>
+</tr>
+<tr>
+<td>영상 토큰</td>
+<td>없다</td>
+<td>행동 토큰과 함께 잡음 제거(확인). <strong>픽셀인지 잠재인지는 원문에 없다</strong></td>
+<td>표현 공간 예측이라 생성 모델이 아니다(르쿤의 구분)</td>
+</tr>
+<tr>
+<td>행동은 어떻게 나오나</td>
+<td>토큰(OpenVLA) 또는 행동 머리(π0)가 바로 낸다</td>
+<td>모델이 바로 낸다(행동 덩어리 1.6초 분량, 이 노트 3절). 별도 최적화로 고르지 않는다</td>
+<td>후보 행동을 CEM으로 많이 시도해 목표 표현에 가까운 것을 고른다(계획)</td>
+</tr>
+<tr>
+<td>속도</td>
+<td>π0: RTX 4090에서 약 73ms(기기 안)</td>
+<td>Dream-1: 청크 하나 중앙값 <strong>1.13초</strong>(원격 추론·네트워크·IK 포함, ROBOTIS 측정)</td>
+<td>행동 <strong>하나</strong>에 16초(V-JEPA 2-AC 논문)</td>
+</tr>
+<tr>
+<td>학습</td>
+<td>행동 라벨이 있는 시연이 필요</td>
+<td>영상과 행동을 함께 학습한다. 로봇이 아닌 영상으로도 학습할 수 있다는 것은 LeRobot 강연에서 Pepijn이 한 <strong>발언</strong>이다(Dream-1 자료에서는 확인 못 함)</td>
+<td>행동 라벨이 거의 없는 로봇 영상(Droid 62시간 미만)으로 예측기를 학습</td>
+</tr>
+<tr>
+<td>대표</td>
+<td>OpenVLA, π0, π0.5</td>
+<td>Dream-1</td>
+<td>V-JEPA 2-AC, HWM</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>읽는 법과 주의</strong></p>
+<ul>
+<li><strong>가장 짧은 차이</strong>: VLA는 "보고 → 행동", WAM은 "보고 → 장면이 어떻게 변할지와 행동을 같이", 세계 모델은 "행동을 주면 장면이 어떻게 변할지"다. WAM은 VLA와 세계 모델의 입출력을 한 모델에 묶은 셈이다. LeRobot 강연에서 Pepijn은 "대체로 이름의 문제"라고 했다. 입출력 정의로는 구분되지만, π0.5도 이미 하위 작업·경계 상자 같은 보조 예측을 한다는 뜻이다.</li>
+<li><strong>WAM 대 JEPA</strong>: 예측 대상이 다르다. Dream-1은 영상 토큰을 잡음 제거로 만든다고 했으니 생성 쪽이다. JEPA는 표현 공간에서 예측하고, 르쿤은 픽셀 예측을 피하라는 입장이다. 다만 "영상 토큰"이 이미지 패치인지 압축된 잠재인지는 <strong>원문에 없다.</strong> <strong>[미확인]</strong></li>
+<li><strong>행동은 계획해서 얻나, 바로 내나</strong>: V-JEPA 2-AC는 후보를 시뮬레이션해 고르는 <strong>계획형</strong>이라 행동 하나에 16초가 걸린다. Dream-1은 행동 덩어리를 바로 내는 <strong>정책형</strong>이다. 두 속도를 나눠 "몇 배 빠르다"고 말하면 안 된다. 하나는 행동 한 개, 하나는 1.6초 분량의 덩어리이고, 측정 환경도 다르다.</li>
+<li><strong>영상 예측을 실제로 쓰나</strong>: 로봇 쪽 SDK가 받는 것은 목표 위치·방향·열림이다. 서버가 예측한 영상이 되돌아오는지, 학습 때만 쓰이는 보조 과제인지는 원문에 없다. <strong>[미확인]</strong> 이것이 WAM의 이점을 가르는 핵심 질문이다. 영상 예측이 학습을 도울 뿐 추론에서는 버려진다면, 구조상 VLA에 보조 손실을 붙인 것과 같아진다.</li>
+<li><strong>48장의 네 방식과의 관계 [추정]</strong>: 출력은 연속 행동 덩어리이고 잡음 제거로 만든다고 하니 48.2(행동 머리와 행동 덩어리, π0 계열)와 같은 족이다. 확산인지 흐름 정합인지는 원문에 없다. 다른 점은 같은 잡음 제거 안에 <strong>영상 토큰이 같이 들어간다</strong>는 것이다.</li>
+<li><strong>48.4 이중 체계와의 관계 [추정]</strong>: Dream Labs는 발표 페이지에서 "robots still require a fast, general System 1 to act, and that is what Dream-1 is built to be"라고 쓴다. 계획·추론은 LLM이 하고 Dream-1은 빠른 층이라는 위치 선언이다. 다만 1.13초 왕복은 Helix의 200Hz S1이나 GR00T N1의 120Hz S1과 같은 층이라 부르기는 어렵다. 같은 이름, 다른 시간 척도다.</li>
+</ul>
+<h2 id="s7">5. 엔드이펙터 출력은 왜 하드웨어 간 이전을 쉽게 하나</h2>
+<p><strong>먼저 구분</strong> 모델이 내는 행동 공간이 두 가지다. 관절 공간은 "1번 관절 0.37rad, 2번 관절 …"이고, EEF 공간은 "왼 그리퍼를 여기에, 이 방향으로, 이만큼 열어라"다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이유</th>
+<th>설명</th>
+<th>근거</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① <strong>공통 행동 형식</strong></td>
+<td>관절 수·링크 길이·관절 순서는 로봇마다 다르지만, "그리퍼의 위치·방향·열림"이라는 <strong>출력 형식</strong>은 "양팔 + 평행 그리퍼"라는 틀이면 같게 쓸 수 있다. 좌표계까지 같은 것은 아니다. 목표는 각 로봇 자신의 <code>arm_base_link</code> 기준 절대 자세다. 로봇마다 다른 부분은 <strong>로봇별 IK 풀이기</strong>가 맡는다</td>
+<td>"Every robot with two arms and parallel grippers shares that EEF action space, and its own IK solver turns the poses into joint commands."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>② <strong>영상이 공통 표현</strong></td>
+<td>EEF 형식만으로는 부족하다고 Dream Labs가 스스로 쓴다("on its own it isn't enough"). 둘째 다리는 영상이다. 머리 카메라는 처음 보는 로봇도 "shapes moving through a scene"으로 본다. UMI 방식은 손목 카메라만 쓰고 같은 그리퍼가 필요했다</td>
+<td>같은 페이지 "Why does this work?"</td>
+<td>Dream Labs의 설명 [확인], 인과의 입증은 [미확인]</td>
+</tr>
+<tr>
+<td>③ <strong>IK가 디코더 역할</strong></td>
+<td>GR00T N1은 로봇마다 <strong>상태 인코더·행동 디코더</strong>를 학습한다. EEF 출력은 그 디코더를 학습 대신 <strong>기하(IK)</strong>로 채운 것이다</td>
+<td>이 노트의 해석</td>
+<td>추정</td>
+</tr>
+<tr>
+<td>④ <strong>데이터를 섞기 쉽다</strong></td>
+<td>같은 EEF 포맷이면 다른 로봇의 시연을 하나의 모델에 함께 넣기 쉽다. 49장의 Open X-Embodiment가 22종 로봇 데이터를 섞은 이점(RT-1-X 평균 +50%)과 같은 방향이다. 다만 이번 사례에서 로봇 혼합 학습이 실제로 일어났는지는 원문에 없다</td>
+<td>49장 + 이 노트의 해석</td>
+<td>추정</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>47장과의 연결</strong> 리타게팅에서 "관절각 복사는 직역, 손끝 위치 맞춤은 의역"이라고 했다(47장 2.2). EEF 출력은 <strong>의역 쪽</strong>이다. 번역이 쉬운 이유와 같다. 의미(손끝이 어디)를 옮기고 문법(관절 배치)은 도착어가 맞춘다. 직역에는 체현 차이가 그대로 남는다. 반대로 의역은 "도착어를 얼마나 잘 아느냐"에 품질이 걸린다. 여기서는 IK 풀이기가 그 도착어 실력이다.</p>
+<p><strong>대가</strong> Dream Labs 본문이 그대로 인정한다. "Predicting end-effector poses makes a policy easier to transfer, while a joint-angle policy adapted to a specific robot can control its joints more directly." 이전이 쉬운 만큼 로봇 몸의 세부는 모델이 못 본다.</p>
+<h2 id="s8">6. 팔 전체 관절 제어로 갈 때의 한계</h2>
+<p>EEF 모드의 출력은 <strong>6자유도 자세 하나</strong>(위치 3 + 방향 3)와 열림이다. 그것을 7관절 팔의 관절 목표로 바꾸는 일이 IK이고, 여기서 문제가 생긴다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한계</th>
+<th>왜 생기나</th>
+<th>근거</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>경로가 정해지지 않는다</strong></td>
+<td>7관절 팔로 6자유도 자세를 만들면 관절 해가 하나가 아니라 <strong>한 자유도만큼 연속으로 많다</strong>(7 − 6 = 1, 팔꿈치 돌리기). 어느 해를 고르느냐가 팔 경로를 가른다. 모델은 그리퍼만 지정하므로 IK 풀이기가 임의로 고른다</td>
+<td>"leaves the path of the whole arm unspecified"</td>
+<td>원문 확인, 여유 자유도 설명은 교과서 수준 계산 [추정]</td>
+</tr>
+<tr>
+<td><strong>장애물·관절 한계 근처</strong></td>
+<td>같은 그리퍼 자세라도 팔꿈치가 장애물을 치거나 관절 한계에 걸리는 해가 있다</td>
+<td>"the path the arm takes can matter near obstacles or joint limits."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><strong>IK 품질에 성능이 묶인다</strong></td>
+<td>모델이 잘 예측해도 풀이기가 엉뚱한 해를 내면 끝이다. 시작 해를 어디서 잡느냐도 영향이다</td>
+<td>"EEF performance depends on the local IK solver and the robot's kinematic configuration."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><strong>불가능한 상태를 예측</strong></td>
+<td>작업 공간·운동학·동역학이 학습 때와 크게 다르면 물리적으로 도달 못 할 미래를 그린다</td>
+<td>"A predicted state may be physically infeasible when the target robot's workspace, kinematics or dynamics differ substantially..."</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><strong>특이점</strong></td>
+<td>팔이 펴지는 자세 근처에서 자코비안이 풀려 IK가 급히 흔들린다. 45장 심화 노트 「속도 기구학과 정역학」의 조작 가능도 타원이 납작해지는 곳이다</td>
+<td>일반 로봇공학</td>
+<td>추정(원문에 언급 없음)</td>
+</tr>
+<tr>
+<td><strong>호스트 런타임 가정</strong></td>
+<td>Dream CLI가 팔당 6관절을 가정해 7관절용으로 고쳐야 했다(간접 확인). 원문에서는 7개 값을 검증·전송한다는 문장을 확인했다</td>
+<td>§3.1</td>
+<td>일부 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>관절 공간으로 가면?</strong> Dream-1은 YAM 같은 "natively supported" 로봇에서는 관절 공간 행동도 지원한다([확인], ROBOTIS §3.4). 관절을 직접 내면 경로와 한계를 모델이 직접 다루지만 <strong>그 로봇에 맞춰 적응</strong>해야 한다. Dream Labs는 "one-shot embodiment learning"이 이 격차를 줄인다고 하지만, 그 숫자는 이번에 읽은 범위에서 확인하지 못했다. <strong>[미확인]</strong></p>
+<p><strong>앞으로의 길 [추정]</strong></p>
+<ol type="1">
+<li>IK 쪽에 충돌 비용과 관절 한계 비용을 넣어 여유 자유도를 풀이기가 고르게 한다. 모델은 그대로 둔다.</li>
+<li>모델이 그리퍼 외에 팔꿈치 같은 <strong>중간 링크 점</strong>도 함께 내게 한다. 출력 형식은 커지지만 경로 정보가 생긴다.</li>
+<li>관절 공간 정책을 EEF 위에 얹어 로봇별로 짧게 적응시킨다(원-샷 적응 방향).</li>
+<li>ROBOTIS가 말한 방향 그대로, 로봇 간 관절 한계·장애물 차이를 일반화하는 <strong>다음 세대 WAM</strong>을 기다린다.</li>
+</ol>
+<p><strong>손으로 확장하면</strong> 이 인터페이스는 손가락 하나(열림 스칼라) 수준이다. Revo 3의 21 능동 자유도는 담을 수 없다. 45장 2.4의 "저차원 손잡이"처럼 손 자세를 몇 개 숫자로 줄이는 중간 표현이 필요하다. Dream Labs는 "a strong, general robot foundation model can extend to ... dexterous hands"라고 <strong>믿음</strong>을 적었을 뿐 증거는 없다. [확인: 문장 존재, 증거 없음]</p>
+<h2 id="s9">7. ROBOTIS의 자리와 데이터의 양</h2>
+<h3 id="s10">7.1 ROBOTIS의 위치</h3>
+<p><strong>읽은 자료에서 확인된 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>사실</th>
+<th>출처</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>홈페이지의 제품은 ROBOTIS DYNAMIXEL(X·P·Q·Y 시리즈), AI Sapiens, AI Worker, HX5-D20, OMX/OMY</td>
+<td><code>robotis.com</code></td>
+<td>간접 확인</td>
+</tr>
+<tr>
+<td>AI Worker SG2: 총 25자유도(팔 7×2, 그리퍼 1×2, 머리 2, 리프트 1, 이동부 6), 표준 그리퍼 RH-P12-RN(1자유도 두 손가락), 머리 ZED Mini와 손목 RealSense D405 2개</td>
+<td>하드웨어 사양 문서</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>HX5-D20</code>은 선택 손(별매)으로 이름만 나온다. 사양 페이지에서 이 손의 자유도나 설명은 찾지 못했다</td>
+<td>같은 문서</td>
+<td><strong>다지 손인지 [미확인]</strong></td>
+</tr>
+<tr>
+<td>AI Worker ROS 2 패키지는 Apache-2.0, LeRobot 같은 틀을 쓸 수 있다고 안내, 조회 시점 별 211개</td>
+<td>GitHub <code>ROBOTIS-GIT/ai_worker</code></td>
+<td>간접 확인</td>
+</tr>
+<tr>
+<td>시연 기록은 CYCLO Intelligence의 웹 UI에서 rosbag2(MCAP)로 저장하고, 에피소드마다 영상·타임스탬프·카메라 보정이 따라온다</td>
+<td>CYCLO 문서</td>
+<td>간접 확인</td>
+</tr>
+<tr>
+<td>Dream Labs는 미세조정을 서비스(FaaS)로 파는 구조다. 로봇 쪽은 시연을 만들고, 모델 쪽이 미세조정한다</td>
+<td>ROBOTIS §3.1</td>
+<td>확인</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>해석 [추정]</strong></p>
+<ul>
+<li><strong>이번 이야기에서 ROBOTIS는 모델 회사가 아니라 "몸과 데이터 도구를 가진 한국 회사"다.</strong> 모델(Dream-1)은 Dream Labs가 만들고 API로 판다($3/시간). ROBOTIS의 몫은 ① 7관절 양팔 하드웨어와 액추에이터, ② ROS 2 패키지, ③ 시연 기록 도구, ④ 로봇별 IK 프로필(<code>ai_worker_faas</code>)이다.</li>
+<li><strong>차이가 숫자로 보인다.</strong> Dream Labs 자체 시뮬레이션에서 AI Worker는 YAM 대비 57%로 처음 보는 27종 중 21번째다(3절, 계산). 하드웨어 중립 모델이 퍼질수록 로봇마다 점수가 갈린다. 그 <strong>원인</strong>이 IK인지, 카메라 위치인지, 그리퍼 모양인지, 시뮬레이션 모델의 정밀도인지는 어느 자료에도 없다. <strong>[미확인]</strong> 이 값이 ROBOTIS 로봇의 실물 성능도 아니다.</li>
+<li><strong>모델과 몸의 분업 [추정]</strong>: 구조만 보면 WAM 모델은 Dream Labs가 만들고(시드 $90M, 공개 API), 모델과 몸을 한 회사가 가진 곳은 Figure(Helix)·NVIDIA(GR00T) 같은 사례다(48장 4장). 이번 이야기에서 ROBOTIS의 자리는 "모델 중립 하드웨어와 오픈소스 스택, 시연 기록 도구"다.</li>
+</ul>
+<h3 id="s11">7.2 데이터는 얼마나 모았나</h3>
+<p><strong>수치로 본 비교</strong> (모두 평가 조건이 달라 <strong>성공률 비교가 아니라 데이터 양 비교</strong>다)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>사례</th>
+<th>데이터</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dream-1 AI Worker 미세조정</td>
+<td>시연 <strong>170개</strong>, 원본 약 <strong>76분</strong>, 작업군 <strong>20개</strong></td>
+<td>이 노트 1절</td>
+</tr>
+<tr>
+<td>ACT(ALOHA)</td>
+<td><strong>작업 하나에 시연 50개</strong>(10~20분)</td>
+<td>49장</td>
+</tr>
+<tr>
+<td>π0 사전학습</td>
+<td>약 <strong>10,000시간</strong>, 68개 작업</td>
+<td>49장</td>
+</tr>
+<tr>
+<td>환경 32곳 × 50개</td>
+<td>약 8.9시간, 처음 보는 환경에서 약 90%</td>
+<td>49장</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>76분(약 1.27시간)을 π0 사전학습 10,000시간과 견주면 약 7,900분의 1이다(10,000 ÷ 1.27 ≈ 7,900, 계산). 사전학습은 모델사가 하고, <strong>로봇 몸에 맞추는 데이터는 한 시간 안팎</strong>이라는 뜻이다. 다만 이 한 시간으로 얻은 성능은 원문에 숫자가 없다.</li>
+<li>ACT는 작업 하나에 50개를 모았는데 Dream-1 사례는 <strong>20개 작업군에 170개를 흩뿌렸다.</strong> 단순 평균 8.5개씩이다. 49장의 결론("시연 수보다 환경과 물체의 다양성")과 같은 방향이고, 영상 발언("more varied demonstrations may help")도 같다. 근거가 되는 비교 실험은 이번 자료에 없다. <strong>[추정]</strong></li>
+</ul>
+<p><strong>손과 데이터 수집에서 볼 점 [추정]</strong></p>
+<ol type="1">
+<li><strong>"많이 모으기"만큼 "잘 설계해서 모으기"가 중요해진다.</strong> 20개 작업군 가이드는 무엇을 모을지부터 정해 둔 예다.</li>
+<li><strong>EEF 포맷에는 다지 손이 비어 있다.</strong> 이 모델은 카메라 3대·지시문·팔 상태를 받고 촉각 입력은 원문에 없다(§2 입력). 접촉 많은 작업의 데이터는 모델 쪽이 아직 받지 못하는 채널이다.</li>
+<li><strong>사람 손 시연을 EEF 목표로 바꿀 수도 있다.</strong> 사람 손으로 모은 시연을 EEF 목표(위치·방향·열림)로 바꾸는 리타게팅이 있으면, 같은 데이터를 팔 로봇 모델에도 쓸 수 있다(47장 리타게팅). 다만 Dream-1의 EEF는 <strong>그리퍼 열림 하나</strong>라서 손가락 정보는 버려진다.</li>
+<li><strong>역할이 나뉘어 있다.</strong> FaaS에서는 모델사가 미세조정을 하고 로봇사는 시연을 만든다. 데이터가 누구 소유로 남는지는 이번 자료에 없다. <strong>[미확인]</strong></li>
+</ol>
+<h2 id="s12">8. 다른 장과의 연결</h2>
+<ul>
+<li><strong>45장</strong>과 심화 노트: 7관절 팔의 여유 자유도, 특이점, 조작 가능도 타원이 6절의 한계와 같은 이야기다.</li>
+<li><strong>47장</strong>: 리타게팅 직역·의역 비유가 5절의 중심이다. 촉각 입력 부재는 7.2의 둘째 항목이다.</li>
+<li><strong>48장</strong>: 네 방식(토큰·행동 머리·FAST·이중 체계)에 WAM을 다섯째 갈래로 대 볼 수 있다. 출력은 48.2와 같은 족이고, 영상 토큰이 같이 들어가는 점이 다르다.</li>
+<li><strong>49장</strong>: 사전학습 대 소량 미세조정, 시연 수 대 다양성(7.2).</li>
+<li><strong>50장</strong>: 1.13초 중앙값과 $3/시간이 추론 경제학의 새 사례다. 50 Hz 제어 루프(20ms)와 비교하면 1.13 s ÷ 0.02 s = 56.5배라서 이 층은 실시간 반사가 아니라 <strong>덩어리 단위로 비동기 실행</strong>하는 층이다(계산). 덩어리 1.6초 대 왕복 1.13초는 비동기로 겹치면 다음 덩어리가 제때 도착할 여유가 있다(1.13 ÷ 1.6 ≈ 0.71, 두 출처를 합친 계산이라 <strong>[추정]</strong>). ROBOTIS는 동기 방식이 "steadier"였다고 적었다.</li>
+</ul>
+<h2 id="s13">9. 확인하지 못한 것</h2>
+<ul>
+<li>ROBOTIS 쪽 성공률, 작업별 결과, 실패 사례: 본문에 <strong>없다.</strong> 사진 안의 글자나 표시 숫자는 읽지 못했다.</li>
+<li>시연 170개의 작업군별 분포와 76분이 학습에 쓰인 시간인지.</li>
+<li>세 번째 시험 조건의 정확한 정의(영상 라벨로 새 작업이라고 읽었을 뿐).</li>
+<li>영상 전체. 몇 시점의 화면만 확인했다. 네 번째 지시문과 "Speed: 12…" 라벨은 못 봤고, 1:32 이후는 음성 자막이 없다.</li>
+<li>Dream-1의 모델 규모, 학습 데이터, 영상 토큰의 종류(픽셀/잠재), 추론에서 영상 예측의 쓰임, 확산인지 흐름 정합인지.</li>
+<li>Dream Labs 실물 4종의 구체 숫자(92.7·87.3·86.2·70.5%): 간접으로만 보았고 원문 대조는 하지 못했다.</li>
+<li>57%가 SG2와 같은 설정에서 나온 값인지.</li>
+<li>HX5-D20의 정체(다지 손인지).</li>
+<li>가중치 공개 여부와 학습 비용.</li>
+<li>위 7절의 해석은 모두 추정이고, 시장 자료는 읽지 않았다.</li>
+</ul>
+<h2 id="s14">10. 출처</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>자료</th>
+<th>URL</th>
+<th>읽은 범위</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ROBOTIS 기술 스토리 "Dream-1 World Action Model on AI WORKER" (2026-12-04)</td>
+<td><a href="https://docs.robotis.com/technical-story/ai-worker-dream-1/">https://docs.robotis.com/technical-story/ai-worker-dream-1/</a></td>
+<td>전문, 핵심 문장 재대조</td>
+</tr>
+<tr>
+<td>영상 "AI WORKER #25: Dream-1 World Action Model" (ROBOTIS OpenSourceTeam, 2분 43초)</td>
+<td><a href="https://youtu.be/zT1lBF-1efs">https://youtu.be/zT1lBF-1efs</a></td>
+<td>설명란·자막·일부 화면</td>
+</tr>
+<tr>
+<td>Dream Labs "Zero-Shot to New Robots: Introducing Dream-1" (2026-10)</td>
+<td><a href="https://dreamlabs.ai/research/dream-1/">https://dreamlabs.ai/research/dream-1/</a></td>
+<td>핵심 문장 재대조(실물 4종 숫자 제외)</td>
+</tr>
+<tr>
+<td>AI WORKER 하드웨어 사양</td>
+<td><a href="https://docs.robotis.com/docs/systems/aiworker/overview/hardware_specification/">https://docs.robotis.com/docs/systems/aiworker/overview/hardware_specification/</a></td>
+<td>직접 읽음</td>
+</tr>
+<tr>
+<td>CYCLO Intelligence 데이터 기록</td>
+<td><a href="https://docs.robotis.com/docs/software/cyclo/intelligence/data_recording/">https://docs.robotis.com/docs/software/cyclo/intelligence/data_recording/</a></td>
+<td>간접 확인</td>
+</tr>
+<tr>
+<td>GitHub <code>ROBOTIS-GIT/ai_worker</code>, <code>dreamlabs-co/dreamlabs</code></td>
+<td><a href="https://github.com/ROBOTIS-GIT/ai_worker">https://github.com/ROBOTIS-GIT/ai_worker</a> , <a href="https://github.com/dreamlabs-co/dreamlabs">https://github.com/dreamlabs-co/dreamlabs</a></td>
+<td>간접 확인(별 개수는 조회 시점 값)</td>
+</tr>
+<tr>
+<td>ROBOTIS 홈과 About</td>
+<td><a href="https://www.robotis.com">https://www.robotis.com</a></td>
+<td>간접 확인</td>
+</tr>
+</tbody>
+</table></div>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>ROBOTIS 기술 스토리 「Dream-1 World Action Model on AI WORKER」 (2026-12-04)</li><li>Dream Labs 「Zero-Shot to New Robots: Introducing Dream-1」 (2026-10)</li><li>ROBOTIS 영상 「AI WORKER #25: Dream-1 World Action Model」</li></ul></section>
+<p class="turn"><a href="vla.html">← VLA 구조</a><a href="vla-training.html">VLA 학습 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlphaFold: 예측과 이해 · 공부 노트</title>
+<meta name="description" content="구조를 맞히는 것과 이해하는 것은 같은가">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 생명과학 AI</p>
+<h1>AlphaFold: 예측과 이해</h1>
+<p class="sub">구조를 맞히는 것과 이해하는 것은 같은가</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 배경: 접힘 문제가 무엇이었나</a></li><li class="l2"><a href="#s3">2. 알파폴드가 약한 곳</a></li><li class="l2"><a href="#s4">3. 왜 구조 예측만 유독 잘 됐나</a></li><li class="l2"><a href="#s5">4. AI와 과학의 역할 분담 (글쓴이의 견해)</a></li><li class="l2"><a href="#s6">5. 39장과의 연결 [해석]</a></li><li class="l2"><a href="#s7">6. 확인문제</a></li><li class="l2"><a href="#s8">7. 아직 확인하지 못한 것</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>성격</strong> 39장 AlphaGenome 노트의 비교표에 나오는 AlphaFold를 따로 떼어, 한 편의 비평 글에서 얻은 논점을 덧붙인 보충 노트다. <strong>출처</strong> Gregor Greslehner, 「Structural limits(구조적 한계)」, AEON, 2026-12-15. 이 노트는 원문이 아니라 원문의 요약을 보고 정리했다. 따라서 아래의 사실·수치·인용은 모두 <strong>글쓴이 서술(요약 기준)</strong>이며 원문과 대조하지 않았다. <strong>표시</strong> <code>[글쓴이]</code> 글쓴이의 주장이고 확인하지 않음 · <code>[계산]</code> 이 노트에서 직접 계산해 확인 · <code>[해석]</code> 39장 내용과 이어 붙인 이 노트의 해석</p>
+</blockquote>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>AlphaFold(알파폴드)는 AI가 과학에 준 가장 큰 성과 가운데 하나지만, 아미노산 서열(amino acid sequence)에서 3차원 구조(three-dimensional structure)를 <strong>예측(prediction)</strong>하는 일과 단백질이 <strong>왜·어떻게 접히는지 이해(understanding)</strong>하는 일은 다르다. 그래서 "단백질 접힘 문제(protein folding problem)를 풀었다"는 홍보 문구는 과장이라는 것이 글쓴이의 주장이다. <code>[글쓴이]</code></p>
+<h2 id="s2">1. 배경: 접힘 문제가 무엇이었나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>개념</th>
+<th>한국어</th>
+<th>English</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>앤핀슨의 도그마</td>
+<td>앤핀슨의 도그마</td>
+<td>Anfinsen's dogma</td>
+<td>아미노산 서열(amino acid sequence)이 3차원 구조(tertiary structure)를 결정한다. Anfinsen은 1972년 노벨 화학상. 접힘 문제는 "서열에서 구조를 도출하라"로 요약된다</td>
+</tr>
+<tr>
+<td>레빈탈의 역설</td>
+<td>레빈탈의 역설</td>
+<td>Levinthal's paradox</td>
+<td>가능한 모양(conformation)이 너무 많아 무차별 탐색은 불가능한데, 실제 단백질은 1초 안팎에 접힌다</td>
+</tr>
+<tr>
+<td>실험 구조 결정</td>
+<td>X선 결정학, 핵자기공명, 극저온 전자현미경</td>
+<td>X-ray crystallography, NMR, cryo-EM</td>
+<td>모두 정확하지만 비용과 시간이 크다. 첫 사례는 미오글로빈(myoglobin, Kendrew, 1958 발표·1962 노벨상) <code>[글쓴이]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>레빈탈의 역설을 숫자로 <code>[계산]</code>.</strong> 잔기(residue) 100개, 잔기마다 3가지 상태만 있다고 하면 가능한 구조(conformation)는 3^100 ≈ 5.15 × 10^47개다. 초당 10^12개를 시도한다고 가정하면(이 가정은 이 노트에서 둔 것이다) 다 훑는 데 약 5 × 10^35초가 걸리고, 이는 우주 나이(약 138억 년 ≈ 4.4 × 10^17초)의 약 10^18배다. 무차별 탐색이 불가능하다는 말은 과장이 아니다.</p>
+<p><strong>알파폴드 이전의 시도와 경과 <code>[글쓴이]</code>.</strong></p>
+<ul>
+<li>분산 컴퓨팅(distributed computing) Folding@home, Rosetta@home, 시민 참여 게임 Foldit이 있었다.</li>
+<li>구조 예측 대회 CASP(Critical Assessment of protein Structure Prediction)에서 알파폴드는 2018년 1위, 2020년에는 압도적 1위였다.</li>
+<li>코드 공개 뒤 대회는 알파폴드 변형판 중심이 됐고 딥마인드(DeepMind)는 불참했다.</li>
+<li>2021년 논문, 2024년 노벨 화학상 절반 수상.</li>
+</ul>
+<h2 id="s3">2. 알파폴드가 약한 곳</h2>
+<p>글쓴이가 드는 사각지대다. 전부 <code>[글쓴이]</code>이며, 개별 사실은 원문 확인 전이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>약한 곳</th>
+<th>한국어</th>
+<th>English</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>여러 사슬이 붙은 복합체</td>
+<td>다량체</td>
+<td>multimer</td>
+</tr>
+<tr>
+<td>세포막을 가로지르는 단백질</td>
+<td>막관통 단백질</td>
+<td>transmembrane protein</td>
+</tr>
+<tr>
+<td>단백질에 붙는 비단백질 부분</td>
+<td>보결분자단</td>
+<td>prosthetic group</td>
+</tr>
+<tr>
+<td>합성 뒤 화학적으로 바뀌는 것</td>
+<td>번역 후 변형</td>
+<td>post-translational modification</td>
+</tr>
+<tr>
+<td>접힘을 돕는 단백질</td>
+<td>샤페론</td>
+<td>chaperone</td>
+</tr>
+<tr>
+<td>고정된 모양이 없는 단백질</td>
+<td>본질적 비정형 단백질</td>
+<td>intrinsically disordered protein (IDP)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>접힘 동역학(folding kinetics).</strong> 글쓴이에 따르면 tRNA가 아미노산을 달아 주는 속도에 따라 같은 서열도 다르게 접힐 수 있다. 그렇다면 "서열 하나에 구조 하나"는 단순화이고, 앤핀슨의 도그마도 늘 성립하는 것은 아니다. 알파폴드는 시간 축 없이 최종 모양만 낸다. <code>[글쓴이]</code></p>
+<p><strong>환각(hallucination).</strong> 구조 예측이 그럴듯하지만 틀릴 수 있어서, 출력은 결론이 아니라 가설이자 실험의 출발점이다. 실험 검증이 필요하다. <code>[글쓴이]</code></p>
+<h2 id="s4">3. 왜 구조 예측만 유독 잘 됐나</h2>
+<p>글쓴이의 설명은 두 가지 조건이다. <code>[글쓴이]</code></p>
+<ol type="1">
+<li><strong>데이터</strong>: 수십 년간 실험으로 쌓인 단백질 구조 데이터베이스(PDB, Protein Data Bank)가 이미 있었다.</li>
+<li><strong>문제 모양</strong>: "서열 입력 → 구조 출력"이라는 입출력 예측 문제로 줄일 수 있었다. 조합 공간(conformational space)은 거대하지만 정답 표본은 풍부했다.</li>
+</ol>
+<p>글쓴이는 이를 AI에 딱 맞는 "낮게 달린 열매(low-hanging fruit)"라고 부른다. 다른 생물학 문제에는 이 두 조건이 드물다.</p>
+<ul>
+<li>후보로 언급된 것: 의료 영상, 유전체 패턴(AlphaGenome, AlphaMissense), 천문학·기상학·일부 수학 증명·물리 시뮬레이션.</li>
+<li>아직 걸음마인 것: 단백질 <strong>기능</strong> 예측, RNA 구조 예측.</li>
+</ul>
+<h2 id="s5">4. AI와 과학의 역할 분담 (글쓴이의 견해)</h2>
+<ul>
+<li>AI는 강력한 도구다. 반복 실험과 데이터 분석은 자동화할 수 있다.</li>
+<li>새 문제를 찾고, 결과를 해석하고, 무엇을 탐구할지 정하는 일은 사람의 몫이다.</li>
+<li>글쓴이의 결론은 알파폴드를 "중대한 돌파구이자 경고의 우화(cautionary tale)"로 보는 것이다. AI 데이터센터에 돈이 몰리는 사이 연구 예산이 줄어든다는 지적도 있다.</li>
+</ul>
+<h2 id="s6">5. 39장과의 연결 <code>[해석]</code></h2>
+<p>39장 비교표(AlphaGenome / AlphaFold / CellGemma)는 "무엇을 입력받아 무엇을 내는가"로 셋을 구분했다. 이 글은 같은 표에 <strong>평가의 축</strong>을 하나 더 보탠다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>축</th>
+<th>질문</th>
+<th>39장에서 이미 본 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>예측 ≠ 이해</td>
+<td>모양을 맞히는 것이 원인을 아는 것인가</td>
+<td>AlphaGenome 변이 점수는 모델이 아니라 그 위의 규칙(REF·ALT 두 번 예측, 창 마스크, 차이)이 만든다는 설명</td>
+</tr>
+<tr>
+<td>성공의 조건</td>
+<td>데이터가 풍부한가, 문제를 입출력으로 줄일 수 있는가</td>
+<td>CellGemma는 홀드아웃(holdout) 설정마다 성적이 크게 다르다(Pearson Δ, Tahoe의 처음 보는 섭동+세포 조합 0.76, L1000의 처음 보는 세포주 0.15)</td>
+</tr>
+<tr>
+<td>평가의 함정</td>
+<td>실험 검증 없이 예측을 믿어도 되는가</td>
+<td>상위 10개 중 5개를 실험했고 3개가 작동한 사례</td>
+</tr>
+</tbody>
+</table></div>
+<p>따라서 이 노트의 교훈은 한 줄이다. 모델 출력은 <strong>가설을 줄여 주는 도구</strong>이고, 확정은 실험이 한다. 39장 노트 CellGemma 절의 결론 줄("순서는 AlphaGenome 사례와 같다: AI가 100만 후보를 소수로 줄이고 → 실험이 확정한다.")과 같은 구조다.</p>
+<h2 id="s7">6. 확인문제</h2>
+<ol type="1">
+<li>잔기 100개에 잔기당 3상태일 때 가능한 모양의 수를 구하고, 레빈탈의 역설이 무엇을 말하는지 설명하시오.</li>
+<li>알파폴드가 "구조를 예측했다"와 "접힘 문제를 풀었다"가 다른 이유를, 접힘 동역학과 사각지대 두 가지를 들어 설명하시오.</li>
+<li>구조 예측이 다른 생물학 문제보다 먼저 잘 풀린 조건 두 가지는 무엇인가. 유전체 예측(AlphaGenome)에는 이 조건이 어느 정도 맞는지 39장 노트를 근거로 판단하시오.</li>
+<li>같은 서열이 다르게 접힐 수 있다는 주장이 맞다면, 입력이 "서열 하나"인 모델이 놓치는 정보는 무엇인가.</li>
+</ol>
+<h2 id="s8">7. 아직 확인하지 못한 것</h2>
+<ul>
+<li>AEON 원문을 직접 열어 읽지 않았다. 모든 서술은 요약에서 왔다.</li>
+<li>미오글로빈 연도, CASP 경과, 각 사각지대의 세부는 확인하지 않았다.</li>
+<li>3^100과 우주 나이 비교만 이 노트에서 직접 계산했다(초당 시도 횟수는 가정).</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Gregor Greslehner, 「Structural limits」, AEON, 2026-12-15 (원문이 아니라 요약을 보고 정리)</li></ul></section>
+<p class="turn"><a href="bio-models.html">← 세 모델 비교</a><a href="cme295.html">Stanford CME 295 강의 요약 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

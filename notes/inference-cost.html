@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>양자화와 추론 경제학 · 공부 노트</title>
+<meta name="description" content="정밀도, 속도 계산, 클라우드와 로컬 비교">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 구조와 학습</p>
+<h1>양자화와 추론 경제학</h1>
+<p class="sub">정밀도, 속도 계산, 클라우드와 로컬 비교</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">16.1 정밀도(Precision)와 양자화(Quantization)</a></li><li class="l2"><a href="#s4">16.2 TPS 계산 실습</a></li><li class="l2"><a href="#s9">16.3 클라우드 vs 로컬 — 비교의 함정</a></li><li class="l2"><a href="#s10">16.4 이 장에서 가져갈 것</a></li><li class="l2"><a href="#s11">16.5 실전 판단 프레임워크 — 스펙 보고 환경 정하기</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>지금까지는 "모델이 어떻게 생겼나"와 "어떻게 학습시키나"였습니다. 이 파트는 <strong>"실제로 굴리려면 무엇이 필요한가"</strong>입니다. 3.8절(메모리 대역폭)의 실전 적용편.</p>
+</blockquote>
+<blockquote>
+<p><strong>추론 비용 실감 사례 (AI Frontier EP 125 54:38, 진행자 개인 사례).</strong> 월 $200짜리 최상위 구독을 다 쓰면 API 가격으로는 월 약 1,000만 원어치라고 한다. 같은 회차에서 "토큰 사용량이 일주일에 만 배씩 뛴다"는 체감도 나왔다. 둘 다 측정값이 아니라 말한 내용이다. 구독 요금과 API 단가의 차이는 16.3절의 클라우드와 로컬 비교에 넣어 볼 만하다.</p>
+</blockquote>
+<h2 id="s1">16.1 정밀도(Precision)와 양자화(Quantization)</h2>
+<h3 id="s2">16.1.1 정밀도란 무엇인가</h3>
+<ul>
+<li><strong>핵심 정정: 해상도가 아니라 정밀도</strong>
+<ul>
+<li>모델의 가중치(weight)는 결국 <strong>숫자 더미</strong></li>
+<li>숫자 <strong>하나를</strong> 몇 비트(bit)로 저장하느냐가 정밀도</li>
+<li>fp16, int8, int4는 <strong>화질</strong>이 아니라 <strong>소수점 자릿수</strong>의 문제</li>
+</ul></li>
+<li><strong>정밀도별 비교</strong> | 정밀도 | 숫자 1개당 | 비유 | |---|---|---| | <strong>fp32</strong> (32bit) | 4 byte | 소수점 7자리까지 | | <strong>fp16 / bf16</strong> (16bit) | 2 byte | 소수점 4~5자리 (학습 표준) | | <strong>fp8 / MXFP8</strong> (8bit) | 1 byte | 소수점 1~2자리로 반올림 | | <strong>int4 / MXFP4</strong> (4bit) | 0.5 byte | 대략적인 값만, 뭉뚱그림 |</li>
+<li><strong>용량 계산 예시 (8B 파라미터 모델)</strong>
+<pre><code>fp16: 80억 × 2 byte   = 16 GB
+int8: 80억 × 1 byte   =  8 GB
+int4: 80억 × 0.5 byte =  4 GB</code></pre>
+<ul>
+<li>파일이 1/4로 줄면 → 3.8절 공식의 분모도 1/4 → <strong>TPS 약 4배</strong></li>
+</ul></li>
+<li><strong>Trade-off</strong>
+<ul>
+<li>숫자를 뭉뚱그렸으므로 품질이 미세하게 하락</li>
+<li>통상 int8~int4 구간은 체감 차이가 크지 않다고 알려짐</li>
+<li>단, 모델·태스크에 따라 편차가 있으므로 <strong>일반화 금지</strong></li>
+</ul></li>
+</ul>
+<h3 id="s3">16.1.2 PTQ vs QAT Kimi K3와 연결</h3>
+<ul>
+<li><strong>PTQ (Post-Training Quantization, 학습 후 양자화)</strong>
+<ul>
+<li>다 학습시킨 뒤 → 나중에 압축</li>
+<li>간단하지만 손실이 큼</li>
+<li>대부분의 커뮤니티 양자화(GGUF 등)가 이 방식</li>
+</ul></li>
+<li><strong>QAT (Quantization-Aware Training, 양자화 인식 학습)</strong>
+<ul>
+<li><strong>학습 과정에서부터</strong> 낮은 정밀도를 가정하고 훈련</li>
+<li>모델이 "나는 4bit로 저장될 것"을 알고 적응</li>
+<li>손실이 훨씬 적음</li>
+</ul></li>
+<li><strong>Kimi K3의 선택</strong> (3.0.1절)
+<ul>
+<li><strong>SFT 단계부터</strong> QAT 적용</li>
+<li>MXFP4 weights / MXFP8 activations</li>
+<li><strong>의미</strong>: 압축이 후처리가 아니라 <strong>학습에 내장됨</strong></li>
+<li>→ 3.7절 "압축의 4개 층위" 중 ③번의 최신 형태</li>
+</ul></li>
+<li><strong>⭐ 학습 축과의 연결</strong>
+<ul>
+<li>9장(Multi-Stage Pipeline)에서 SFT는 "경험을 weights로 압축"하는 단계였음</li>
+<li>K3는 <strong>그 압축을 더 낮은 비트로 하도록 동시에 학습</strong>시킴</li>
+<li>두 종류의 압축(지식 압축 + 수치 압축)이 같은 단계에서 일어남</li>
+</ul></li>
+</ul>
+<h2 id="s4">16.2 TPS 계산 실습</h2>
+<h3 id="s5">16.2.1 공식</h3>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">TPS</mtext><mo>≈</mo><mfrac><mtext mathvariant="normal">메모리 대역폭 (GB/s)</mtext><mrow><mtext mathvariant="normal">활성 파라미터</mtext><mo>×</mo><mtext mathvariant="normal">바이트/파라미터</mtext></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{TPS} \approx \frac{\text{메모리 대역폭 (GB/s)}}{\text{활성 파라미터} \times \text{바이트/파라미터}}</annotation></semantics></math></p>
+<ul>
+<li><strong>MoE 모델은 반드시 Active 기준으로 계산</strong>
+<ul>
+<li>Total로 계산하면 완전히 틀린 값이 나옴</li>
+</ul></li>
+</ul>
+<h3 id="s6">16.2.2 검증된 모델 사양표 (2026년 8월 기준)</h3>
+<blockquote>
+<p>아래 수치는 공식 발표·1차 출처로 확인한 것입니다. 단, 모델 지형은 빠르게 바뀌므로 사용 시점에 재확인 필요.</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>Total</th>
+<th>Active</th>
+<th>공개 시점</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kimi K3</strong></td>
+<td><strong>2.8T</strong></td>
+<td><strong>104B</strong></td>
+<td>2026.07</td>
+<td>현재 최대 오픈웨이트, KDA+AttnRes</td>
+</tr>
+<tr>
+<td><strong>DeepSeek V4-Pro</strong></td>
+<td><strong>1.6T</strong></td>
+<td><strong>49B</strong></td>
+<td>2026.04</td>
+<td>MIT 라이선스, 1M context</td>
+</tr>
+<tr>
+<td><strong>Kimi K2.6</strong></td>
+<td>1T</td>
+<td>32B</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>GLM-5.1</strong></td>
+<td>744B</td>
+<td>40B</td>
+<td>—</td>
+<td>Huawei Ascend로 학습</td>
+</tr>
+<tr>
+<td><strong>DeepSeek V3.2</strong></td>
+<td>671B</td>
+<td>37B</td>
+<td>—</td>
+<td>R1과 같은 V3 계열</td>
+</tr>
+<tr>
+<td><strong>Qwen3.5-397B-A17B</strong></td>
+<td><strong>397B</strong></td>
+<td><strong>17B</strong></td>
+<td>2026.02</td>
+<td>GDN+MoE 하이브리드</td>
+</tr>
+<tr>
+<td><strong>DeepSeek V4-Flash</strong></td>
+<td><strong>284B</strong></td>
+<td><strong>13B</strong></td>
+<td>2026.04</td>
+<td>엣지 서버용</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>모델 카드 대조 (2026-11-28, Hugging Face README와 safetensors 메타데이터 기준)</strong>: K3 2.8T/104B, V4-Pro 1.6T/49B, K2.6 1T/32B, Qwen3.5 397B/17B, V4-Flash 284B/13B는 카드 문구와 같다. <strong>DeepSeek V3.2</strong> 카드에는 숫자가 없고 저장된 가중치는 685,355,329,792개(약 685B)다. 671B는 V3 계열 본체 값이고, 차이 약 14B는 다음 토큰 예측(MTP) 모듈로 본다(V3 보고서의 설명, 다시 확인하지는 않음). <strong>GLM-5.1</strong> 카드에도 숫자가 없고 저장된 가중치는 753,864,139,008개(약 753.9B)다. 744B/40B는 GLM-5 GitHub README의 값("744B parameters (40B active)")이라 5.1의 값은 카드로 확인되지 않는다. GLM-5.3은 753,329,940,480개(약 753.3B, 16.5.2의 753B와 같음).</p>
+</blockquote>
+<ul>
+<li><strong>⭐ Qwen3.5의 구조가 3장을 그대로 증명함</strong>
+<ul>
+<li><strong>Gated DeltaNet + Gated Attention을 3:1 비율로</strong> 교차 → 3.2절·3.3절과 정확히 일치</li>
+<li>이로 인해 <strong>KV cache 약 4배 감소</strong></li>
+<li><strong>512개 전문가 중 10+1개 활성</strong> → 3.5절의 고sparsity 흐름</li>
+<li>Multi-token prediction으로 speculative decoding 지원</li>
+<li>결과: 32K/256K context에서 <strong>Qwen3-Max 대비 디코딩 처리량 8.6배 / 19배</strong></li>
+<li>→ <strong>"linear attention + 고sparsity MoE"가 업계 표준 조합임을 확인</strong></li>
+</ul></li>
+<li><strong>⭐ DeepSeek V4-Pro의 배포 정밀도</strong>
+<ul>
+<li><strong>대부분 FP4로 배포</strong>, 총 용량 약 <strong>865 GB</strong></li>
+<li>1.6T × 0.5 byte = 800 GB이므로 계산과 대체로 부합</li>
+<li>→ 16.1.2절의 "저정밀도 네이티브 배포" 흐름이 이미 표준화되는 중</li>
+</ul></li>
+</ul>
+<h3 id="s7">16.2.3 하드웨어 사양 (Mac Studio M5 Ultra, 2026.08.25 발표)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>사양</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>메모리 대역폭</td>
+<td><strong>1.2 TB/s (= 1,200 GB/s)</strong> — M3 Ultra 대비 50% 증가</td>
+</tr>
+<tr>
+<td>통합 메모리</td>
+<td>기본 96GB → <strong>256GB 또는 512GB 구성 가능</strong></td>
+</tr>
+<tr>
+<td>CPU / GPU</td>
+<td>최대 36코어 / 80코어</td>
+</tr>
+<tr>
+<td>출시</td>
+<td>2026.09.22 (512GB 구성은 10월 말)</td>
+</tr>
+<tr>
+<td>확장</td>
+<td>Thunderbolt 5 + RDMA로 여러 대 클러스터링 가능</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s8">16.2.4 실제 계산 (M5 Ultra 1,200 GB/s, 4bit 기준)</h3>
+<pre><code>공식: TPS ≈ 1,200 ÷ (Active × 0.5 GB)
+확인: Total × 0.5 GB ≤ 가용 메모리</code></pre>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>저장 필요</th>
+<th>256GB</th>
+<th>512GB</th>
+<th>읽는 양</th>
+<th>이론 TPS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DeepSeek V4-Flash</strong> (284B/13B)</td>
+<td>142 GB</td>
+<td>✅</td>
+<td>✅</td>
+<td>6.5 GB</td>
+<td><strong>~185</strong></td>
+</tr>
+<tr>
+<td><strong>Qwen3.5-397B-A17B</strong></td>
+<td>199 GB</td>
+<td>✅</td>
+<td>✅</td>
+<td>8.5 GB</td>
+<td><strong>~141</strong></td>
+</tr>
+<tr>
+<td>DeepSeek V3.2 (671B/37B)</td>
+<td>336 GB</td>
+<td>❌</td>
+<td>✅</td>
+<td>18.5 GB</td>
+<td>~65</td>
+</tr>
+<tr>
+<td>GLM-5.1 (744B/40B)</td>
+<td>372 GB</td>
+<td>❌</td>
+<td>✅</td>
+<td>20 GB</td>
+<td>~60</td>
+</tr>
+<tr>
+<td>Kimi K2.6 (1T/32B)</td>
+<td>500 GB</td>
+<td>❌</td>
+<td>⚠️ 빠듯</td>
+<td>16 GB</td>
+<td>~75</td>
+</tr>
+<tr>
+<td>DeepSeek V4-Pro (1.6T/49B)</td>
+<td>~865 GB*</td>
+<td>❌</td>
+<td>❌</td>
+<td>24.5 GB</td>
+<td>(~49)</td>
+</tr>
+<tr>
+<td><strong>Kimi K3</strong> (2.8T/104B)</td>
+<td><strong>1,400 GB</strong></td>
+<td>❌</td>
+<td>❌</td>
+<td>52 GB</td>
+<td>(~23)</td>
+</tr>
+</tbody>
+</table></div>
+<p>*V4-Pro는 공식 FP4 배포 기준 실측치</p>
+<ul>
+<li><strong>읽어내야 할 것</strong>
+<ul>
+<li><strong>256GB 구성</strong>: Qwen3.5-397B가 품질-속도 균형점 (약 141 TPS)</li>
+<li><strong>속도 최우선</strong>: V4-Flash가 더 빠름 (약 185 TPS), 단 총 지식량은 작음</li>
+<li><strong>Kimi K3는 개인 장비 불가</strong> — 512GB 풀스펙으로도 1.4TB를 못 담음</li>
+<li>→ 프론티어 오픈웨이트와 개인 하드웨어의 격차가 벌어지는 중</li>
+</ul></li>
+<li><strong>⚠️ 이 표의 한계</strong>
+<ul>
+<li><strong>이론적 상한선</strong>이며 실측은 더 낮음</li>
+<li>KV cache가 context 길이에 비례해 추가로 메모리를 잡아먹음 (1M context를 쓰면 모델 크기 외에 상당한 여유가 더 필요)</li>
+<li>Prefill(프롬프트 처리) 단계는 특성이 다름 — 여기는 오히려 연산 제약</li>
+<li>양자화 품질 손실은 모델마다 다름</li>
+</ul></li>
+</ul>
+<h2 id="s9">16.3 클라우드 vs 로컬 — 비교의 함정</h2>
+<ul>
+<li><strong>같은 TPS 숫자라도 의미가 다르다</strong> | | 클라우드 API | 로컬 | |---|---|---| | 측정 상황 | 수천 명 동시 요청 처리 중의 평균 | 나 혼자 쓸 때 | | 하드웨어 | GPU 클러스터 다수 | 장비 1대 | | 모델 규모 | 비공개, 대체로 더 큼 | 공개된 크기 |</li>
+<li><strong>직접 비교가 무의미한 이유</strong>
+<ul>
+<li>"로컬 145 TPS &gt; 클라우드 81 TPS"는 성립하지 않는 비교</li>
+<li>처리량(throughput)과 단일 요청 지연(latency)은 다른 지표</li>
+</ul></li>
+<li><strong>제3자 벤치마크 활용</strong>
+<ul>
+<li>Artificial Analysis 등이 API 기준 output speed를 공개</li>
+<li>단, <strong>웹 채팅 인터페이스의 체감 속도 ≠ API 수치</strong> (프론트엔드 렌더링, 스트리밍 버퍼링 등이 추가됨)</li>
+<li>제공업체(provider)별로도 편차 존재</li>
+</ul></li>
+</ul>
+<h2 id="s10">16.4 이 장에서 가져갈 것</h2>
+<ul>
+<li><strong>구조 선택은 배포 제약에서 나온다</strong>
+<ul>
+<li>"왜 sparsity를 2%까지 밀었나?" → 대역폭 분모를 줄이려고</li>
+<li>"왜 KV cache를 압축하나?" → 1M context를 감당하려고</li>
+<li>"왜 QAT를 쓰나?" → 같은 하드웨어에서 더 큰 모델을 굴리려고</li>
+</ul></li>
+<li><strong>⭐ 6개 렌즈에 추가할 질문</strong>
+<pre><code>압축 렌즈(5번)에 붙일 후속 질문:
+  &quot;이 기법은 저장을 줄이나, 대역폭을 줄이나, 둘 다인가?&quot;
+  &quot;줄여서 확보한 여유를 어디에 재투자했나?&quot;</code></pre></li>
+</ul>
+<h2 id="s11">16.5 실전 판단 프레임워크 — 스펙 보고 환경 정하기</h2>
+<blockquote>
+<p><strong>목표</strong>: 새 모델이 나왔을 때, 스펙 한 줄만 보고 "이거 내 장비로 되나? 뭘 사야 하나?"를 5분 안에 판단하기</p>
+</blockquote>
+<h3 id="s12">16.5.1 4단계 체크리스트</h3>
+<pre><code>① 들어가는가?   Total × 바이트/파라미터 ≤ 가용 메모리
+                   ↓ 통과
+② KV 여유 있나?  위 계산 + context 길이에 따른 KV cache
+                   ↓ 통과
+③ 생성이 빠른가? 대역폭 ÷ (Active × 바이트) = TPS
+                   ↓ 확인
+④ 첫 응답이 빠른가? GPU 연산 성능 → TTFT (prefill)</code></pre>
+<ul>
+<li><strong>①에서 대부분 걸러진다</strong>
+<ul>
+<li>Total 파라미터가 메모리 한계를 넘으면 그걸로 끝</li>
+<li>SSD로 스와핑? → 대역폭이 수십 배 낮아 실용 불가</li>
+<li><strong>"SSD를 외장 메모리로 쓰면 된다"는 성립하지 않음</strong> (SSD는 GB/s 단위, 통합 메모리는 TB/s 단위)</li>
+</ul></li>
+<li><strong>②를 빼먹으면 실패한다</strong>
+<ul>
+<li>1M context를 쓰겠다면 모델 크기 외에 <strong>상당한 여유</strong>가 필요</li>
+<li>모델이 딱 맞게 들어가면 실제로는 못 씀</li>
+</ul></li>
+<li><strong>③과 ④는 용도가 결정한다</strong>
+<ul>
+<li>대화·글쓰기 → ③ (TPS) 중심</li>
+<li><strong>코딩 에이전트 → ④ (TTFT) 중심</strong> (3.9.3절)</li>
+</ul></li>
+</ul>
+<h3 id="s13">16.5.2 케이스 스터디: GLM-5.3 계보</h3>
+<blockquote>
+<p>⚠️ <strong>먼저 계보(lineage) 구분</strong> — 이름이 비슷하지만 다른 모델입니다.</p>
+</blockquote>
+<pre><code>[GLM-5 계보 — DSA 단일 라인]
+GLM-5 (744B-A40B, 200K)
+  └─ GLM-5.1
+      └─ GLM-5.2 (1M context, IndexShare 도입)
+          └─ GLM-5.3  ← base 동일, post-training만 교체
+ 
+[GLM-5.3-Flash — 별도 신규 base]
+GLM-5.3-Flash (320B-A18B)
+  - 새로 학습한 base model
+  - Sparse + Linear 하이브리드 어텐션
+  - mHC (Manifold-Constrained Hyper-Connections)</code></pre>
+<p><strong>크기만 다른 형제가 아니라 서로 다른 계보</strong>입니다.</p>
+<p><strong>스펙 대조</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>GLM-5.3</th>
+<th>GLM-5.3-Flash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total</td>
+<td><strong>753B</strong> (HF 카드) / 744B (논문)</td>
+<td><strong>320B</strong></td>
+</tr>
+<tr>
+<td>Active</td>
+<td><strong>40B</strong> (5.3%)</td>
+<td><strong>18B</strong></td>
+</tr>
+<tr>
+<td>Layers</td>
+<td>78</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Experts</td>
+<td>256 routed + 1 shared, 토큰당 8개</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>1M</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td><strong>DSA</strong> (top-2048 선택)</td>
+<td>Sparse + Linear 하이브리드</td>
+</tr>
+<tr>
+<td>MTP 레이어</td>
+<td>1개 (speculative decoding용)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>배포 정밀도</td>
+<td>FP8 기본 / BF16</td>
+<td>—</td>
+</tr>
+<tr>
+<td>사전학습</td>
+<td>28.5T 토큰</td>
+<td>30T 멀티모달</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>4단계 적용 (512GB 장비 기준)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>정밀도</th>
+<th>GLM-5.3 크기</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BF16</td>
+<td>~1,500 GB</td>
+<td>❌ 멀티노드 필요</td>
+</tr>
+<tr>
+<td>FP8</td>
+<td>~753 GB</td>
+<td>❌ 8-GPU 노드</td>
+</tr>
+<tr>
+<td><strong>4-bit</strong></td>
+<td><strong>~380–420 GB</strong></td>
+<td><strong>✅ 512GB</strong></td>
+</tr>
+<tr>
+<td>3-bit</td>
+<td>~290–320 GB</td>
+<td>384GB+</td>
+</tr>
+<tr>
+<td>2-bit</td>
+<td>~200–230 GB</td>
+<td>256GB, 품질 저하 큼</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code>128GB → 어떤 양자화로도 불가능
+256GB → 2-bit 언저리, 실용성 낮음
+512GB → 4-bit 가능. 단 Active 40B라 속도는 40B급</code></pre>
+<ul>
+<li><strong>⭐ 실전 결론: 타겟은 Flash 쪽</strong>
+<pre><code>GLM-5.3-Flash (320B-A18B)
+  4-bit → 약 160–180 GB → 256GB에서 현실적
+  Active 18B → 생성 속도도 훨씬 유리</code></pre>
+"로컬에서 GLM-5.3을 돌린다"의 실제 답은 <strong>Flash</strong>입니다.</li>
+</ul>
+<h3 id="s14">16.5.2b Post-training만으로 얼마나 오르나 — 자연 실험</h3>
+<blockquote>
+<p><strong>학습 축(6장~10장)과 직결되는 실증 사례</strong></p>
+</blockquote>
+<p>GLM-5.3 모델 카드의 명시적 진술:</p>
+<blockquote>
+<p>"GLM-5.3은 GLM-5.2와 <strong>동일한 base model</strong>을 쓴다. <strong>모든 향상은 post-training에서 나왔다.</strong>"</p>
+</blockquote>
+<p><strong>base가 통제 변수인 자연 실험</strong>이라, RL/SFT 파이프라인의 효과를 순수하게 잽니다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>GLM-5.2</th>
+<th>GLM-5.3</th>
+<th>배율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Terminal Bench 3.0</strong></td>
+<td><strong>4.6</strong></td>
+<td><strong>28.3</strong></td>
+<td><strong>×6.2</strong></td>
+</tr>
+<tr>
+<td>ExploitGym (2h)</td>
+<td>29</td>
+<td>105</td>
+<td>×3.6</td>
+</tr>
+<tr>
+<td>ExploitBench</td>
+<td>24.4</td>
+<td>54.4</td>
+<td>×2.2</td>
+</tr>
+<tr>
+<td>SWE-Marathon</td>
+<td>19.4</td>
+<td>42.5</td>
+<td>×2.2</td>
+</tr>
+<tr>
+<td>DeepSWE</td>
+<td>46.2</td>
+<td>66.9</td>
+<td>+20.7</td>
+</tr>
+<tr>
+<td>Terminal Bench 2.1</td>
+<td>81.0</td>
+<td>88.2</td>
+<td>+7.2</td>
+</tr>
+<tr>
+<td>GDPval-AA v2</td>
+<td>1508</td>
+<td>1769</td>
+<td>+261</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>읽어내야 할 것</strong>
+<ul>
+<li><strong>아키텍처를 전혀 안 건드리고</strong> 이 폭의 향상</li>
+<li>특히 Terminal Bench 3.0의 4.6 → 28.3은 <strong>6배</strong></li>
+<li>→ 다음 도약이 모델 크기가 아니라 <strong>학습법</strong>에서 올 수 있다는 강한 신호</li>
+<li>→ 9장(Multi-Stage Pipeline)의 가치를 실증</li>
+</ul></li>
+<li><strong>⚠️ 안전성 관측</strong>
+<ul>
+<li>모델 카드가 사이버 능력이 "예상보다 빠르게 발달했다"고 명시</li>
+<li>CyberGym 84.5로 <strong>클로즈드 포함 전체 1위</strong></li>
+<li>오픈웨이트의 공격 능력 향상 속도가 논의 대상</li>
+</ul></li>
+</ul>
+<h3 id="s15">16.5.2c TPS 비교 (발표 수치)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>TPS</th>
+<th>Active</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GLM-5.3</strong></td>
+<td><strong>115</strong></td>
+<td>40B</td>
+</tr>
+<tr>
+<td>Qwen3.8-Max</td>
+<td>47</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Kimi K3</strong></td>
+<td><strong>40</strong></td>
+<td>104B</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Active가 작을수록 빠르다</strong>는 원칙 확인
+<ul>
+<li>GLM-5.3(40B)이 Kimi K3(104B)보다 약 3배 빠름</li>
+<li>3.8절의 공식과 방향이 일치</li>
+</ul></li>
+</ul>
+<h3 id="s16">16.5.2d 아키텍처 부품 대조</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>부품</th>
+<th>풀네임</th>
+<th>GLM-5.3</th>
+<th>Flash</th>
+<th>Kimi K3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MoE</td>
+<td>Mixture of Experts</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>DSA</strong></td>
+<td>DeepSeek Sparse Attention</td>
+<td>✅</td>
+<td>—</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>MLA</td>
+<td>Multi-head Latent Attention</td>
+<td>✅</td>
+<td>—</td>
+<td>✅ (Gated)</td>
+</tr>
+<tr>
+<td><strong>IndexShare</strong></td>
+<td>인덱서 재사용 (4 레이어마다)</td>
+<td>✅</td>
+<td>—</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><strong>MTP</strong></td>
+<td>Multi-Token Prediction</td>
+<td>✅</td>
+<td>—</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><strong>KDA</strong></td>
+<td>Kimi Delta Attention</td>
+<td>❌</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>mHC</strong></td>
+<td>Manifold-Constrained Hyper-Connections</td>
+<td>❌</td>
+<td>✅</td>
+<td>❌</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>⭐ 구조 축과의 연결</strong>
+<ul>
+<li>3.1절의 "두 갈래 길"이 여기서 갈림
+<ul>
+<li><strong>DSA(GLM-5.3)</strong> = 범위 축소 계열 — 인덱서가 top-2048만 선택</li>
+<li><strong>KDA(Kimi K3, Flash)</strong> = 압축 계열 — state 하나에 눌러담기</li>
+</ul></li>
+<li>Flash는 <strong>둘을 섞음</strong> (Sparse + Linear 하이브리드)</li>
+<li><strong>mHC</strong>는 Kimi K3의 AttnRes와 같은 문제(깊이 활용)를 다른 방식으로 접근한 것으로 보임</li>
+</ul></li>
+<li><strong>IndexShare의 발상</strong>
+<ul>
+<li>DSA는 인덱서(indexer)로 볼 토큰을 고름 → 인덱서 자체가 비용</li>
+<li>4개 sparse 레이어마다 <strong>인덱서를 재사용</strong>해서 그 비용을 나눔</li>
+<li>3.7절 "땜질" 패턴의 또 다른 사례</li>
+</ul></li>
+</ul>
+<h3 id="s17">16.5.3 가격 현실 점검 (2026.08.25 발표 기준, 미국 가격)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>가격</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M5 Max 기본 (36GB)</td>
+<td>$2,499</td>
+</tr>
+<tr>
+<td><strong>M5 Ultra 기본</strong> (30코어 CPU/64코어 GPU, 96GB, 1TB)</td>
+<td><strong>$5,499</strong></td>
+</tr>
+<tr>
+<td>M5 Ultra 36코어/80코어 버전 시작가</td>
+<td>$6,799</td>
+</tr>
+<tr>
+<td>96GB → 256GB 업그레이드</td>
+<td><strong>+$4,000</strong></td>
+</tr>
+<tr>
+<td>M5 Ultra 256GB + 16TB (현재 최고가)</td>
+<td><strong>$18,299</strong></td>
+</tr>
+<tr>
+<td><strong>M5 Ultra 512GB</strong></td>
+<td><strong>$10,000 훨씬 상회</strong> (10월 말 출시)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>⚠️ 중요</strong>: 국내 가격은 환율·부가세로 달라지므로 별도 확인</li>
+<li><strong>메모리가 가격을 지배한다</strong>
+<ul>
+<li>96GB → 256GB에 $4,000</li>
+<li>GLM-5.3을 돌리려면 512GB → 가격이 다시 크게 뜀</li>
+</ul></li>
+</ul>
+<h3 id="s18">16.5.4 ROI 계산 — 정직하게</h3>
+<p><strong>전제를 명확히 해야 합니다.</strong> "본전"의 기준이 뭐냐에 따라 답이 완전히 달라져요.</p>
+<pre><code>[기준 A: 구독 요금 대체]
+  월 $100~200 구독을 대체한다고 가정
+  2년: $2,400 ~ $4,800
+  3년: $3,600 ~ $7,200
+ 
+  장비: $11,000 ~ $18,000+
+  → 월 $200 구독 대비로도 4~8년 필요. 2~3년으로는 부족
+ 
+[기준 B: 대량 API 사용 대체]
+  API를 월 $500~1,000 쓰는 상황이라면
+  2년: $12,000 ~ $24,000
+  → 2년 내 회수 가능
+ 
+[기준 C: 금전 외 가치]
+  - 데이터가 외부로 안 나감 (기밀·규제 대응)
+  - 토큰 수 신경 안 씀 (심리적 비용 제거)
+  - 오프라인 동작
+  - 장비의 다른 용도(영상 편집 등)</code></pre>
+<ul>
+<li><strong>⭐ 냉정한 판단 포인트</strong>
+<ol type="1">
+<li><strong>하이브리드 전략의 함정</strong>: "설계·검토는 프론티어 모델, 실행은 로컬"이 합리적으로 들리지만, 프론티어 구독은 <strong>계속 유지</strong>해야 함 → 로컬이 대체하는 건 전체가 아니라 <strong>일부</strong></li>
+<li><strong>감가상각</strong>: 2~3년 뒤 장비 가치는 크게 떨어짐. 반면 클라우드 모델은 그동안 계속 좋아짐</li>
+<li><strong>모델 지형 변화</strong>: Kimi K3(2.8T)는 512GB로도 불가. 프론티어 오픈웨이트와 개인 장비의 격차는 <strong>벌어지는 중</strong></li>
+<li><strong>품질 격차</strong>: 로컬 모델이 "돌아간다"와 "쓸 만하다"는 다른 문제</li>
+</ol></li>
+<li><strong>그래도 유리해지는 조건</strong>
+<ul>
+<li>API/토큰 사용량이 매우 많다</li>
+<li>데이터 외부 반출이 불가능한 업무</li>
+<li>장비를 AI 외 용도로도 상시 사용</li>
+<li>40B-active급 모델의 품질로 충분한 작업 비중이 높다</li>
+</ul></li>
+</ul>
+<h3 id="s19">16.5.5 모델 규모별 하드웨어 가이드 (4bit 기준)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Active 규모</th>
+<th>대표 모델</th>
+<th>필요 메모리(Total)</th>
+<th>현실적 장비</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>~3B</td>
+<td>Qwen3.6-35B-A3B</td>
+<td>~18 GB</td>
+<td>노트북급</td>
+</tr>
+<tr>
+<td><strong>13B</strong></td>
+<td>DeepSeek V4-Flash (284B)</td>
+<td><strong>142 GB</strong></td>
+<td>256GB 구성</td>
+</tr>
+<tr>
+<td><strong>17B</strong></td>
+<td>Qwen3.5-397B</td>
+<td><strong>199 GB</strong></td>
+<td>256GB 구성</td>
+</tr>
+<tr>
+<td>32B</td>
+<td>Kimi K2.6 (1T)</td>
+<td>500 GB</td>
+<td>512GB 빠듯</td>
+</tr>
+<tr>
+<td><strong>40B</strong></td>
+<td><strong>GLM-5.3 (744B)</strong></td>
+<td><strong>372 GB</strong></td>
+<td><strong>512GB 필요</strong></td>
+</tr>
+<tr>
+<td>49B</td>
+<td>DeepSeek V4-Pro (1.6T)</td>
+<td>~865 GB</td>
+<td>서버 클러스터</td>
+</tr>
+<tr>
+<td>104B</td>
+<td>Kimi K3 (2.8T)</td>
+<td>1,400 GB</td>
+<td>서버 클러스터</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>개인 장비의 현실적 상한선</strong>
+<ul>
+<li>256GB → <strong>Active 13~17B급</strong>이 스위트 스팟</li>
+<li>512GB → <strong>Active 40B급</strong>까지 (GLM-5.3이 마지노선)</li>
+<li>그 이상 → 개인 장비 영역 밖</li>
+</ul></li>
+</ul>
+<h3 id="s20">16.5.6 판단 요약 카드</h3>
+<pre><code>새 모델 스펙을 봤을 때 순서대로:
+ 
+1. &quot;Total은?&quot;        → 메모리 요구량 (× 0.5 for 4bit)
+2. &quot;Active는?&quot;       → 생성 속도 (대역폭 ÷ Active×0.5)
+3. &quot;Context는?&quot;      → KV cache 추가 여유분
+4. &quot;내 용도는?&quot;      → 대화면 TPS, 코딩이면 TTFT
+5. &quot;품질은?&quot;         → 벤치마크는 harness 확인 (3.0.2절)
+6. &quot;정말 필요한가?&quot;  → ROI를 정직하게 계산</code></pre>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Kimi, DeepSeek, Qwen, GLM 공식 모델 카드 (Hugging Face)</li><li>Z.ai, GLM-5.3 모델 카드</li><li>Apple, Mac Studio M5 Ultra 발표 자료 (2026-08)</li><li>AI Frontier 팟캐스트 EP 125</li></ul></section>
+<p class="turn"><a href="limits.html">← 한계와 미래</a><a href="build-replay.html">재현과 역추적 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

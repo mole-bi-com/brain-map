@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoE 이식 · 공부 노트</title>
+<meta name="description" content="전문가 여럿으로 나눈 모델 만들기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>MoE 이식</h1>
+<p class="sub">전문가 여럿으로 나눈 모델 만들기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s9">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s13">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>21장 microgpt의 MLP 자리를 전문가(MLP) 4개와 라우터로 바꿔 끼우고, 라우터가 한쪽으로 쏠리는 붕괴를 직접 본 뒤, 부하 균형 손실과 공유 전문가로 고친다. 값은 모두 직접 쟀다(seed 42, 1,000스텝).</p>
+<blockquote>
+<p>파라미터는 2.5배로 늘었는데 계산은 왜 그대로인가? 라우터를 그냥 두면 왜 전문가 하나가 굶어 죽나?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전문가 혼합</td>
+<td>MoE (mixture of experts)</td>
+<td>混合专家</td>
+</tr>
+<tr>
+<td>전문가</td>
+<td>expert</td>
+<td>专家</td>
+</tr>
+<tr>
+<td>라우터</td>
+<td>router (gate)</td>
+<td>路由器（门控）</td>
+</tr>
+<tr>
+<td>상위 k개 선택</td>
+<td>top-k routing</td>
+<td>top-k 路由</td>
+</tr>
+<tr>
+<td>라우터 붕괴</td>
+<td>router collapse</td>
+<td>路由坍缩</td>
+</tr>
+<tr>
+<td>부하 균형 손실</td>
+<td>load-balancing loss</td>
+<td>负载均衡损失</td>
+</tr>
+<tr>
+<td>공유 전문가</td>
+<td>shared expert</td>
+<td>共享专家</td>
+</tr>
+<tr>
+<td>전체 파라미터</td>
+<td>total parameters</td>
+<td>总参数</td>
+</tr>
+<tr>
+<td>활성 파라미터</td>
+<td>active parameters</td>
+<td>激活参数</td>
+</tr>
+<tr>
+<td>기울기 차단</td>
+<td>stop-gradient</td>
+<td>梯度截断</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>3장 3.5절의 한 줄, "파라미터를 키워도 계산량은 유지"를 손으로 만든다. MLP를 4벌 두고 토큰마다 하나만 일하게 하면 저장하는 숫자는 늘지만 토큰 하나가 거치는 숫자는 그대로다. 그 대가로 "누구에게 보낼지"를 정하는 라우터가 생기고, 라우터는 내버려 두면 한쪽으로 쏠린다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 끼워 넣기</h3>
+<p>MLP 자리에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>r</mi><mi>o</mi><mi>u</mi><mi>t</mi><mi>e</mi><mi>r</mi></mrow></msub><annotation encoding="application/x-tex">W_{router}</annotation></semantics></math> (4 × 16)과 전문가 4개를 둔다. 토큰마다 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">x</mi></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>W</mi><mrow><mi>r</mi><mi>o</mi><mi>u</mi><mi>t</mi><mi>e</mi><mi>r</mi></mrow></msub><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">p = \mathrm{softmax}(W_{router} x)</annotation></semantics></math></span>를 구하고 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>가 가장 큰 전문가만 돌려 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><msub><mi>p</mi><mi>i</mi></msub><msub><mi>E</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">y = p_i E_i(x)</annotation></semantics></math>로 낸다. top-k이면 상위 k개를 더한다(CME295 2강 [31:31–32:12]의 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>y</mi><mo accent="true">̂</mo></mover><mo>=</mo><msub><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><msub><mi mathvariant="script">ℐ</mi><mi>k</mi></msub></mrow></msub><mi>G</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><msub><mo stretchy="false" form="postfix">)</mo><mi>i</mi></msub><msub><mi>E</mi><mi>i</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\hat y = \sum_{i \in \mathcal I_k} G(x)_i E_i(x)</annotation></semantics></math></span>). 곱하는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>p</mi><mi>i</mi></msub><annotation encoding="application/x-tex">p_i</annotation></semantics></math>가 있어야 라우터가 기울기를 받는다.</p>
+<h3 id="s5">2장. Total vs Active</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>전체 파라미터</th>
+<th>토큰당 쓰는 파라미터</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense</td>
+<td>4,192</td>
+<td>4,192</td>
+</tr>
+<tr>
+<td>MoE 4·top-1 (전문가 = 원래 MLP 크기)</td>
+<td>10,400</td>
+<td>4,256</td>
+</tr>
+</tbody>
+</table></div>
+<p>전체는 2.48배가 됐지만 토큰당 쓰는 숫자는 라우터 64개만 늘었다. 활성 비율은 41%다. 비교로 Kimi K3는 전문가 896개 중 16개(1.8%)와 공유 전문가 2개, 파라미터 2,800B 중 104B(3.7%)가 활성이다(3장 3.5절, 회사 발표 수치).</p>
+<h3 id="s6">3장. 라우터 붕괴</h3>
+<p>균형 장치 없이 1,000스텝을 돌린 뒤 held-out 토큰 3,538개가 간 곳은 1,132 / 1,110 / 1,283 / 13다. 전문가 3은 0.4%만 받았다. 학습 중 100스텝마다 센 배정 수를 보면 전문가 3의 몫은 오르내리다가 400스텝 이후로는 다시 회복하지 못한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>스텝</th>
+<th>균형 손실 없음 (전문가 0/1/2/3)</th>
+<th>α = 0.1 (전문가 0/1/2/3)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1~100</td>
+<td>161 / 131 / 307 / 145</td>
+<td>216 / 187 / 196 / 145</td>
+</tr>
+<tr>
+<td>101~200</td>
+<td>170 / 219 / 289 / 62</td>
+<td>142 / 174 / 205 / 219</td>
+</tr>
+<tr>
+<td>201~300</td>
+<td>237 / 161 / 206 / 100</td>
+<td>151 / 201 / 179 / 173</td>
+</tr>
+<tr>
+<td>301~400</td>
+<td>196 / 135 / 225 / 170</td>
+<td>195 / 181 / 189 / 161</td>
+</tr>
+<tr>
+<td>401~500</td>
+<td>205 / 141 / 324 / 24</td>
+<td>166 / 157 / 208 / 163</td>
+</tr>
+<tr>
+<td>501~600</td>
+<td>250 / 134 / 277 / 51</td>
+<td>165 / 187 / 182 / 178</td>
+</tr>
+<tr>
+<td>601~700</td>
+<td>255 / 247 / 176 / 56</td>
+<td>185 / 187 / 168 / 194</td>
+</tr>
+<tr>
+<td>701~800</td>
+<td>216 / 258 / 216 / 31</td>
+<td>177 / 174 / 194 / 176</td>
+</tr>
+<tr>
+<td>801~900</td>
+<td>190 / 262 / 209 / 38</td>
+<td>166 / 162 / 175 / 196</td>
+</tr>
+<tr>
+<td>901~1000</td>
+<td>244 / 202 / 240 / 10</td>
+<td>178 / 186 / 137 / 195</td>
+</tr>
+</tbody>
+</table></div>
+<p>덜 뽑힌 전문가는 기울기를 덜 받아 더 못해지고, 못하니 더 안 뽑힌다. 이것이 붕괴의 되먹임이다. 이번 실험에서는 넷 중 하나가 죽었고, 나머지 셋은 살아 있었다.</p>
+<h3 id="s7">4장. 부하 균형 손실</h3>
+<p><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">s</mi><mi mathvariant="normal">s</mi></mrow><mrow><mi>a</mi><mi>u</mi><mi>x</mi></mrow></msub><mo>=</mo><mi>α</mi><mi>N</mi><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>f</mi><mi>i</mi></msub><msub><mi>P</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathrm{loss}_{aux} = \alpha N \sum_i f_i P_i</annotation></semantics></math></span> (CME295 2강 [37:34]). <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>i</mi></msub><annotation encoding="application/x-tex">f_i</annotation></semantics></math>는 문서 안에서 전문가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>에 간 토큰 비율이고 기울기가 흐르지 않는 상수다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>P</mi><mi>i</mi></msub><annotation encoding="application/x-tex">P_i</annotation></semantics></math>는 같은 토큰들에 대한 라우터 확률의 평균이라 기울기가 흐른다. 많이 뽑힌 전문가일수록 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>i</mi></msub><annotation encoding="application/x-tex">f_i</annotation></semantics></math>가 커서 그 확률을 낮추는 쪽으로 민다. 완전히 고르면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>f</mi><mi>i</mi></msub><mo>=</mo><msub><mi>P</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">f_i = P_i = 1/N</annotation></semantics></math>이라 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>∑</mo><msub><mi>f</mi><mi>i</mi></msub><msub><mi>P</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N \sum f_i P_i = 1</annotation></semantics></math>이고, 그래서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>을 곱한다(전문가 수가 달라도 같은 크기). 실험에서 α = 0.01일 때 이 값은 처음 1.047, 끝 0.997였다. 다만 이 값은 문서 하나(이름 하나, 토큰 수십 개) 안에서 잰 것이라 1에 가까워도 held-out 전체의 배정은 고르지 않을 수 있다(5장 표의 α=0.01 줄). α를 0.1로 올리니 전체 배정도 고르게 됐다.</p>
+<h3 id="s8">5장. 기록표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>전체</th>
+<th>활성</th>
+<th>마지막 100스텝</th>
+<th>held-out</th>
+<th>Dense 대비</th>
+<th>held-out 배정 비율</th>
+<th>쏠림 지수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense (MLP 1개)</td>
+<td>4,192</td>
+<td>4,192</td>
+<td>2.2761</td>
+<td>2.3579</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>MoE 4·top-1</td>
+<td>10,400</td>
+<td>4,256</td>
+<td>2.2881</td>
+<td>2.3586</td>
+<td>+0.0006</td>
+<td>32% / 31% / 36% / 0%</td>
+<td>1.329</td>
+</tr>
+<tr>
+<td>MoE 4·top-1 + 균형 손실 α=0.01</td>
+<td>10,400</td>
+<td>4,256</td>
+<td>2.2911</td>
+<td>2.3652</td>
+<td>+0.0073</td>
+<td>40% / 13% / 24% / 23%</td>
+<td>1.151</td>
+</tr>
+<tr>
+<td>MoE 4·top-1 + 균형 손실 α=0.1</td>
+<td>10,400</td>
+<td>4,256</td>
+<td>2.2781</td>
+<td>2.3576</td>
+<td>-0.0004</td>
+<td>22% / 26% / 20% / 32%</td>
+<td>1.033</td>
+</tr>
+<tr>
+<td>MoE 4·top-2 (전문가 절반 크기)</td>
+<td>6,304</td>
+<td>4,256</td>
+<td>2.2748</td>
+<td>2.3578</td>
+<td>-0.0001</td>
+<td>22% / 24% / 29% / 26%</td>
+<td>1.011</td>
+</tr>
+<tr>
+<td>MoE 4·top-1 + 공유 전문가</td>
+<td>7,328</td>
+<td>4,256</td>
+<td>2.2816</td>
+<td>2.3563</td>
+<td>-0.0016</td>
+<td>22% / 15% / 21% / 42%</td>
+<td>1.168</td>
+</tr>
+</tbody>
+</table></div>
+<p>쏠림 지수는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><msub><mo>∑</mo><mi>i</mi></msub><msubsup><mi>s</mi><mi>i</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">N \sum_i s_i^2</annotation></semantics></math> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>s</mi><mi>i</mi></msub><annotation encoding="application/x-tex">s_i</annotation></semantics></math> = held-out 배정 비율)이다. 1이면 완전히 고르고, 4면 한 전문가가 다 받는다.</p>
+<h2 id="s9">2부. 두 번째 읽기</h2>
+<h3 id="s10">6장. 성능은 왜 그대로인가</h3>
+<p>모든 MoE의 held-out이 Dense와 ±0.01 안이다(seed 하나라 그보다 작은 차이는 구분하지 않는다). 이름 데이터, 1층, 16차원에서는 MLP 하나로도 남는 용량이 있어서, 전문가를 늘린 이득이 보이지 않는 것이 자연스럽다. 이 장에서 확인한 것은 "같은 활성 파라미터로 Dense와 같은 손실을 낸다"는 것과 "균형 장치가 없으면 전문가가 죽는다"는 두 가지다. 통과 기준인 "Dense vs MoE를 동일 Active로 비교"는 2장과 5장 표다(모든 MoE의 활성 = 4,256 = Dense + 라우터 64).</p>
+<h3 id="s11">7장. 전문가는 무엇을 맡았나</h3>
+<p>균형 손실 없는 실험에서 held-out 토큰을 입력 글자별로 세면 이렇다(첫째 자리 전문가 기준, 많은 순 6개).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>전문가</th>
+<th>받은 토큰</th>
+<th>많이 받은 입력 글자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>1,132</td>
+<td>&lt;BOS&gt;(500), a(185), e(99), r(58), l(55), n(43)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1,110</td>
+<td>a(129), i(95), t(84), m(83), d(69), r(68)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1,283</td>
+<td>a(224), e(191), n(180), i(157), y(104), l(91)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>13</td>
+<td>b(12), x(1)</td>
+</tr>
+</tbody>
+</table></div>
+<p>문장 시작 BOS 500개는 모두 한 전문가에 갔다. 위치 0의 입력은 항상 같아서 라우터가 같은 답을 내기 때문이다. 나머지는 'a'처럼 흔한 글자가 여러 전문가에 나뉘어, 사람이 이름 붙일 범주(모음, 자음)와 맞지 않는다. 전문가의 역할에 왜 사람이 이름을 붙이기 어려운지를 작은 규모에서 본 셈이다.</p>
+<h3 id="s12">8장. 공유 전문가와 top-2</h3>
+<p>공유 전문가 실험은 크기 32짜리 상근 전문가 하나와 크기 32짜리 전문가 4개 중 1개를 쓴다. top-2 실험은 크기 32짜리 전문가 4개 중 2개를 쓴다. 둘 다 활성 MLP 숫자가 Dense와 같다. 3장 3.5절의 "상근 에이스 한 명 + 그때그때 거드는 사람들"이 공유 전문가다.</p>
+<h2 id="s13">3부. 정리와 점검</h2>
+<h3 id="s14">통과 기준</h3>
+<p>Dense vs MoE를 동일 Active로 비교 → 2장과 5장의 표.</p>
+<h3 id="s15">확인문제</h3>
+<ol type="1">
+<li>전문가 8개, top-2, 전문가당 숫자 2,048개, 라우터 128개면 전체와 활성 MLP 숫자는? (답: 16,512 / 4,224)</li>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>i</mi></msub><annotation encoding="application/x-tex">f_i</annotation></semantics></math>에 기울기를 흘리지 않는 이유는? (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>i</mi></msub><annotation encoding="application/x-tex">f_i</annotation></semantics></math>는 argmax로 센 비율이라 미분할 수 없다. 기울기는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>P</mi><mi>i</mi></msub><annotation encoding="application/x-tex">P_i</annotation></semantics></math>로 흐른다)</li>
+<li>완전히 고를 때 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>∑</mo><msub><mi>f</mi><mi>i</mi></msub><msub><mi>P</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">N\sum f_i P_i</annotation></semantics></math>가 1인 것을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">N = 4</annotation></semantics></math>로 확인하라.</li>
+<li>균형 손실 없는 실험에서 held-out 손실이 거의 그대로였는데도 붕괴가 문제인 이유는? (죽은 전문가의 파라미터는 저장만 하고 쓰지 않는다)</li>
+</ol>
+<h3 id="s16">부록 A. 측정 조건</h3>
+<p>각 1,000스텝, seed 42. top-2와 공유 전문가 실험에는 α = 0.01의 균형 손실을 함께 썼다. 여섯 개를 동시에 돌렸다. Dense의 마지막 100스텝 평균 2.2761은 18·21장 기준과 같다. 걸음당 시간 Dense 0.055초, MoE 0.061초.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>microgpt (Andrej Karpathy)</li><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li></ul></section>
+<p class="turn"><a href="build-modern.html">← 현대화 개조</a><a href="build-tensor-bpe.html">텐서 포팅과 BPE →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

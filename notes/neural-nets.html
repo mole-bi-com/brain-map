@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신경망 기초 · 공부 노트</title>
+<meta name="description" content="뉴런, 손실, 경사하강법, 역전파">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 기초</p>
+<h1>신경망 기초</h1>
+<p class="sub">뉴런, 손실, 경사하강법, 역전파</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s2">0부 큰 그림: 이해 축에서 이 챕터의 자리</a></li><li class="l2"><a href="#s6">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s15">2부 두 번째 읽기: K2로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s23">3부 정리와 점검</a></li><li class="l2"><a href="#s27">부록</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>원전</strong> 3Blue1Brown 신경망·딥러닝 시리즈 (참고 자료 R1, R3) <strong>실제 사례 수치</strong> Kimi K2 <code>config.json</code> (HuggingFace <code>moonshotai/Kimi-K2-Instruct</code>), K2 기술 보고서</p>
+</blockquote>
+<hr />
+<h2 id="s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</h2>
+<p>먼저 답을 적어 보고 읽는다. 1부를 다 읽으면 다섯 개 모두 두세 문장으로 답할 수 있어야 한다.</p>
+<ol type="1">
+<li>기계가 손글씨 숫자 "7"을 알아본다. 그 기계 안에 "가로획이 위에 있고 사선이 내려오면 7"이라는 규칙이 어딘가 적혀 있을까? 없다면 무엇이 들어 있을까?</li>
+<li>처음에는 아무렇게나 답하던 기계가 연습할수록 덜 틀린다. "얼마나 틀렸나"를 숫자 하나로 잴 수 있을까? 그 숫자를 줄이려면 기계의 무엇을 어느 쪽으로 돌려야 할까?</li>
+<li>조절 손잡이가 1조 개인 기계가 틀렸다. 손잡이를 하나씩 돌려 보는 실험을 1조 번 하지 않고, 각 손잡이가 틀린 데 얼마나 책임이 있는지 한꺼번에 알아낼 방법이 있을까?</li>
+<li>"배가 고파서 배를 깎아 먹었다"에서 두 '배'는 같은 글자인데 뜻이 다르다. 다음 단어를 맞히는 기계는 이 차이를 어떻게 알아챌까?</li>
+<li>"마이클 조던은 ___ 선수다"의 빈칸을 기계가 맞힌다면, '농구'라는 사실은 기계의 어디에, 어떤 모양으로 들어 있을까?</li>
+</ol>
+<hr />
+<h2 id="s2">0부 큰 그림: 이해 축에서 이 챕터의 자리</h2>
+<h3 id="s3">이해 축 전체의 흐름</h3>
+<p>이해 축은 "LLM이 무엇이고 왜 지금 이런 모양이 되었나"를 다루는 16개 챕터다. 이 챕터는 그 맨 아래 기초층이다. 여기서 <strong>파라미터(parameter)</strong>와 <strong>활성값(activation)</strong>을 확실히 구분해 두어야 뒤의 비용 계산이 흔들리지 않는다.</p>
+<p>16개 챕터는 네 개의 층으로 쌓여 있다. 맨 아래 <strong>기초층</strong>(챕터 1·2)은 신경망이 무엇이고, 그 위에 Transformer라는 건물이 어떻게 세워지는지를 다룬다. 그 위의 <strong>구조 축</strong>(챕터 3)은 Kimi K3를 해부하며 "왜 요즘 모델은 MoE·MLA·선형 어텐션을 쓰는가"를 묻고, 답이 대부분 <strong>메모리 대역폭</strong>이라는 한 가지 병목으로 모인다는 것을 보인다. 그 옆의 <strong>학습 축</strong>(챕터 4~13)은 DeepSeek-R1을 따라가며 "모델을 어떻게 가르치는가"를 사전학습 → SFT → 강화학습(RL) → GRPO → 보상 → 증류 → 데이터 → 평가 → 실패 사례 순으로 다룬다. 마지막 <strong>종합·실전층</strong>(챕터 14~16)은 앞의 모든 것을 여섯 가지 렌즈, 한계와 미래, 양자화·추론 경제학으로 묶는다.</p>
+<h3 id="s4">챕터 1이 하는 일</h3>
+<p>챕터 1은 뒤의 모든 챕터가 당연하게 쓰는 여섯 가지 부품을 준다. 1.1의 <strong>가중치</strong>는 챕터 3에서 "1조 개를 메모리에 올려야 한다"는 비용이 되고, 1.2의 <strong>손실</strong>은 챕터 4~13의 모든 학습이 줄이려는 그 숫자이며, 1.3의 <strong>역전파</strong>는 그 숫자를 줄이는 방향을 알아내는 방법이다. 1.4는 이 부품들이 GPT라는 하나의 기계로 조립된 모습을 처음으로 보여 주고, 1.5의 <strong>어텐션</strong>은 챕터 2와 3에서 비용 문제의 주인공이 되며, 1.6의 <strong>MLP</strong>는 챕터 3.5에서 MoE의 "전문가"라는 새 이름으로 다시 등장한다.</p>
+<p>다음 챕터와의 연결도 미리 적어 둔다. 챕터 2는 1.5에서 맛만 본 어텐션을 행렬 계산과 비용(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>n</mi><mn>2</mn></msup><annotation encoding="application/x-tex">n^2</annotation></semantics></math>)까지 파고들고, 잔차 연결(residual)과 정규화(normalization)라는 "건물을 높이 쌓게 해 주는 장치"를 다룬다. 구현 축에서는 챕터 18(microgpt 재현)이 1.1~1.3을, 챕터 19(파라미터 회계)가 1.1과 1.4를 코드로 직접 확인한다.</p>
+<h3 id="s5">비용 식과의 관계</h3>
+<p>이 노트들은 모든 비용을 다섯 개의 식으로 계산한다. 챕터 1은 그중 두 식의 <strong>뿌리</strong>다. 식 ① 가중치 메모리 = 전체 파라미터 × 정밀도에서 "파라미터"가 무엇인지가 1.1에서 정해지고, 식 ③ 파라미터 연산 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 2 × 활성 파라미터에서 왜 하필 <strong>2</strong>인지가 1.1의 가중합에서 나온다. 이 연결은 2부에서 K2 숫자로 계산한다.</p>
+<hr />
+<h2 id="s6">1부 이야기 (첫 읽기)</h2>
+<h3 id="s7">1장. 숫자를 알아보는 기계는 다이얼 덩어리다 [챕터 1.1]</h3>
+<p>손글씨 숫자 하나를 사진으로 찍어 가로 28칸, 세로 28칸으로 잘게 나눈다고 하자. 칸은 모두 28 × 28 = 784 [칸]이고, 칸마다 밝기를 0(검정)에서 1(흰색) 사이의 숫자 하나로 적는다. 이제 사진은 784 [개]의 숫자다. 기계가 할 일은 이 784개 숫자를 받아 "0부터 9 중 무엇인가"를 나타내는 10 [개]의 숫자를 내놓는 것이다.</p>
+<p>3Blue1Brown의 첫 영상(R1-1)은 이 기계를 이렇게 그린다. 784개의 칸 하나하나에 동그라미가 하나씩 있고, 그 동그라미가 칸의 밝기 숫자를 담는다. 숫자 하나를 담는 이 동그라미를 <strong>뉴런(neuron)</strong>이라고 부르는데, 생물의 신경세포처럼 생각할 필요는 없다. "숫자 하나를 담는 칸"이 전부다. 그리고 뉴런이 담고 있는 그 숫자를 <strong>활성값(activation)</strong>이라고 한다. 사진이 바뀌면 활성값도 바뀐다.</p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-1</strong> — 3Blue1Brown, <em>But what is a Neural Network?</em> (Deep learning 1장, R1-1) 영상 초반에 28×28 손글씨 숫자가 784개의 동그라미 세로줄로 펼쳐지고, 그 오른쪽에 16개, 16개, 10개짜리 동그라미 줄이 차례로 놓인 그림이 나온다. <strong>이 장면에서 볼 것은 두 가지다.</strong> 첫째, 동그라미(뉴런)는 숫자를 담는 칸일 뿐이고 그 안의 밝기(활성값)는 입력 사진마다 바뀐다. 둘째, 줄과 줄 사이를 잇는 수많은 선 하나하나가 따로 조절되는 숫자(가중치)이고, 이 선들은 사진이 바뀌어도 그대로다.</p>
+</blockquote>
+<p>784개 줄 다음에는 16개짜리 뉴런 줄이 있다. 이 줄의 뉴런 하나는 앞줄 784개의 활성값을 모두 받아서 자기 활성값을 하나 만든다. 방법은 이렇다. 앞줄의 뉴런마다 <strong>다이얼</strong>이 하나씩 붙어 있다고 상상하자. 다이얼을 크게 돌려 둔 칸의 밝기는 크게 반영되고, 음수로 돌려 둔 칸의 밝기는 오히려 깎는다. 784개의 밝기에 각자의 다이얼 값을 곱해 모두 더한다. 이것을 <strong>가중합(weighted sum)</strong>이라고 하고, 다이얼 값을 <strong>가중치(weight)</strong>라고 한다. 여기에 "얼마나 쉽게 켜지는가"를 정하는 다이얼 하나를 더 더하는데, 이것이 <strong>편향(bias)</strong>이다.</p>
+<p>가중합은 아무 크기의 숫자나 될 수 있으므로, 마지막에 그 숫자를 적당한 범위로 눌러 주는 함수를 통과시킨다. 이 함수를 <strong>활성화 함수(activation function)</strong>라고 부른다. 3Blue1Brown 영상은 0과 1 사이로 눌러 주는 <strong>시그모이드(sigmoid)</strong>로 설명하고, 요즘은 음수를 0으로 자르는 <strong>ReLU(Rectified Linear Unit)</strong>나 그 부드러운 변형인 <strong>SiLU(Sigmoid Linear Unit)</strong>를 쓴다고 덧붙인다. 정리하면 뉴런 하나의 일은 이 한 줄이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">다음 뉴런의 활성값</mtext><mo>=</mo><mi>σ</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>w</mi><mn>1</mn></msub><msub><mi>a</mi><mn>1</mn></msub><mo>+</mo><msub><mi>w</mi><mn>2</mn></msub><msub><mi>a</mi><mn>2</mn></msub><mo>+</mo><mi>⋯</mi><mo>+</mo><msub><mi>w</mi><mn>784</mn></msub><mspace width="0.167em"></mspace><msub><mi>a</mi><mn>784</mn></msub><mo>+</mo><mi>b</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="2.0em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>σ</mi><mo>=</mo><mtext mathvariant="normal">활성화 함수</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\text{다음 뉴런의 활성값} = \sigma\left( w_1 a_1 + w_2 a_2 + \cdots + w_{784}\, a_{784} + b \right) \qquad (\sigma = \text{활성화 함수})</annotation></semantics></math></p>
+<p>왜 이렇게 하면 숫자를 알아볼 수 있을까? 다이얼 784개를 "위쪽 가로줄 자리의 칸만 양수, 그 주변은 음수"로 돌려 두면, 이 뉴런은 위쪽에 가로획이 있는 사진에서만 크게 켜진다. 즉 가중치의 배치가 곧 "무엇을 찾는가"다. 1번 질문의 답이 여기서 나온다. 기계 안에 "가로획 + 사선 = 7"이라는 문장은 어디에도 없다. 있는 것은 <strong>숫자로 된 다이얼 값들의 배치</strong>뿐이고, 그 배치가 규칙 역할을 한다.</p>
+<p>영상의 기계는 784 → 16 → 16 → 10의 네 줄이다. 다이얼이 몇 개인지 세어 보자. 줄과 줄 사이에는 "앞줄 뉴런 수 × 뒷줄 뉴런 수"만큼 가중치가 있고, 뒷줄 뉴런마다 편향이 하나씩 있다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mn>784</mn><mo>×</mo><mn>16</mn></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>12</mn><mo>,</mo><mn>544</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">가중치</mtext><mo stretchy="false" form="postfix">]</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mi>+</mi><mspace width="0.222em"></mspace><mn>16</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">편향</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mn>16</mn><mo>×</mo><mn>16</mn></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>256</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">가중치</mtext><mo stretchy="false" form="postfix">]</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mi>+</mi><mspace width="0.222em"></mspace><mn>16</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">편향</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mn>16</mn><mo>×</mo><mn>10</mn></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>160</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">가중치</mtext><mo stretchy="false" form="postfix">]</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mi>+</mi><mspace width="0.222em"></mspace><mn>10</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">편향</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">합계</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>12</mn><mo>,</mo><mn>960</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">가중치</mtext><mo stretchy="false" form="postfix">]</mo><mo>+</mo><mn>42</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">편향</mtext><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mn>13</mn><mo>,</mo><mn>002</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} 784 \times 16 &amp;= 12{,}544\ [\text{가중치}] &amp;&amp;+\ 16\ [\text{편향}] \\ 16 \times 16 &amp;= 256\ [\text{가중치}] &amp;&amp;+\ 16\ [\text{편향}] \\ 16 \times 10 &amp;= 160\ [\text{가중치}] &amp;&amp;+\ 10\ [\text{편향}] \\[4pt] \text{합계} &amp;= 12{,}960\ [\text{가중치}] + 42\ [\text{편향}] = 13{,}002\ [\text{개}] \end{aligned} </annotation></semantics></math></p>
+<p>가중치와 편향을 합쳐 <strong>파라미터(parameter)</strong>라고 부른다. 이 기계의 파라미터는 13,002 [개]다. 영상에서도 같은 숫자가 나온다.</p>
+<p>여기서 이 챕터 전체에서 가장 중요한 구분이 생긴다. 숫자에는 두 종류가 있다. <strong>파라미터</strong>는 다이얼 값이다. 학습이 끝나면 고정되고, 어떤 사진을 넣든 그대로다. <strong>활성값</strong>은 뉴런에 담긴 값이다. 사진(LLM에서는 토큰)이 들어올 때마다 새로 계산되고, 사진이 바뀌면 바뀐다. 요리에 비유하면 파라미터는 레시피, 활성값은 그 레시피로 만든 요리다. 손님이 늘면 요리는 늘지만 레시피 책은 두꺼워지지 않는다. 나중에 챕터 3에서 "KV 캐시는 토큰 수에 비례해 커지는데 모델 가중치는 그대로"라는 문장을 만나면, 바로 이 구분이 다른 얼굴로 나타난 것이다.</p>
+<p>마지막으로 한 가지를 짚는다. 줄 하나에서 다음 줄로 가는 계산은 결국 "앞줄 활성값 벡터에 가중치 행렬을 곱하고 편향 벡터를 더한 뒤 활성화 함수를 통과시키는 것"이다. 뉴런 하나하나의 가중합을 16개 모아 놓으면 행렬 곱셈 한 번이 된다. 그래서 신경망의 계산은 거의 전부 행렬 곱셈이고, 이 사실이 뒤에서 GPU와 메모리 대역폭 이야기로 이어진다.</p>
+<p>그런데 다이얼이 13,002개나 되면, 누가 이걸 일일이 돌려서 맞추는가? 사람이 할 수는 없다. 기계가 스스로 맞춰야 한다. 그러려면 먼저 "지금 얼마나 틀렸는지"를 잴 수 있어야 한다.</p>
+<h3 id="s8">2장. 틀린 정도를 숫자 하나로 재고, 그 숫자의 산을 내려간다 [챕터 1.2]</h3>
+<p>학습을 시작할 때 다이얼 13,002개는 아무렇게나 돌려져 있다. 사진 "3"을 넣으면 마지막 줄 10개 뉴런이 뒤죽박죽으로 켜진다. 정답은 "3번 뉴런만 1, 나머지는 0"이어야 한다. 이 차이를 숫자 하나로 만든다. 3Blue1Brown 영상(R1-2)은 각 출력과 정답의 차이를 제곱해 더하는 방식을 쓴다. 이렇게 "얼마나 틀렸나"를 하나의 숫자로 만든 것을 <strong>손실(loss)</strong> 또는 <strong>비용 함수(cost function)</strong>라고 한다. 사진 하나가 아니라 수만 장의 학습 사진에 대해 평균을 내면, 그 숫자가 "이 다이얼 배치가 전체적으로 얼마나 나쁜가"가 된다.</p>
+<p>이제 생각을 바꿔 보자. 손실은 다이얼 13,002개의 값에 따라 정해지는 숫자다. 다이얼이 두 개뿐이라면, 바닥의 가로·세로 좌표가 두 다이얼 값이고 그 지점의 높이가 손실인 <strong>지형</strong>을 그릴 수 있다. 학습은 이 지형에서 가장 낮은 골짜기를 찾는 일이다.</p>
+<p>비유를 하나 들자. 짙은 안개가 낀 산에서 길을 잃었다. 몇 미터 앞도 안 보이니 골짜기가 어디인지 알 수 없다. 할 수 있는 일은 발밑의 기울기를 느끼는 것뿐이다. 그래서 가장 가파르게 내려가는 쪽으로 한 걸음 가고, 거기서 다시 기울기를 느끼고, 또 한 걸음 간다. 이것이 <strong>경사하강법(gradient descent)</strong>이다. 발밑의 기울기, 즉 "각 다이얼을 조금 돌렸을 때 손실이 얼마나 오르내리나"를 13,002개 다이얼 모두에 대해 모은 것을 <strong>기울기 벡터</strong> 또는 <strong>그래디언트(gradient)</strong>라고 한다. 그래디언트는 13,002 [개]의 숫자로 된, "가장 가파르게 올라가는 방향"이다. 그 반대 방향으로 걸으면 내려간다. 한 걸음의 보폭은 <strong>학습률(learning rate)</strong>이라고 부른다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mtext mathvariant="normal">새</mtext></msub><mo>=</mo><msub><mi>w</mi><mtext mathvariant="normal">지금</mtext></msub><mo>−</mo><munder><munder><mi>η</mi><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">학습률</mtext></munder><mo>⋅</mo><munder><munder><mfrac><mrow><mi>∂</mi><mi>L</mi></mrow><mrow><mi>∂</mi><mi>w</mi></mrow></mfrac><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">그 다이얼에 대한 기울기</mtext></munder></mrow><annotation encoding="application/x-tex">w_{\text{새}} = w_{\text{지금}} - \underbrace{\eta}_{\text{학습률}} \cdot \underbrace{\frac{\partial L}{\partial w}}_{\text{그 다이얼에 대한 기울기}}</annotation></semantics></math></p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-2</strong> — 3Blue1Brown, <em>Gradient descent, how neural networks learn</em> (Deep learning 2장, R1-2) 공이 울퉁불퉁한 곡면 위를 굴러 내려가며 가장 가까운 골짜기에 멈추는 그림이 나온다. <strong>볼 것은 두 가지다.</strong> 공이 멈추는 곳은 "가장 낮은 곳"이 아니라 "출발점에서 가까운 골짜기"일 수 있다는 것, 그리고 기울기가 클수록 한 번에 많이 움직인다는 것. 영상은 이어서 수만 장 전부가 아니라 작은 묶음으로 기울기를 어림해 비틀거리며 빠르게 내려가는 방식(미니배치, mini-batch)도 보여 준다.</p>
+</blockquote>
+<p>LLM에서는 손실을 다른 방식으로 잰다. LLM의 출력은 "다음 토큰이 무엇일 확률"의 목록이다. 정답 토큰에 모델이 준 확률을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math>라고 하면 손실은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">-\log P</annotation></semantics></math>다. 이것을 <strong>교차 엔트로피(cross-entropy)</strong>라고 한다. 정답에 확률 1을 주면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mn>1</mn><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">-\log 1 = 0</annotation></semantics></math>으로 손실이 없고, 확률 0.01을 주면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mn>0.01</mn><mo>≈</mo><mn>4.6</mn></mrow><annotation encoding="application/x-tex">-\log 0.01 \approx 4.6</annotation></semantics></math>으로 크다. 자연로그(밑이 e인 로그)로 잰 이 값의 단위를 <strong>nats(내츠)</strong>라고 부르는데, "정보량을 자연로그로 잰 단위" 정도로 이해하면 된다(밑이 2인 로그로 재면 단위가 bits다).</p>
+<p>이 손실에는 아주 쓸모 있는 기준점이 하나 있다. 아무것도 모르는 모델은 모든 토큰에 똑같은 확률을 준다. 토큰이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math> [개]면 정답에 준 확률이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mi>V</mi></mrow><annotation encoding="application/x-tex">1/V</annotation></semantics></math>이므로 손실은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mi>/</mi><mi>V</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">-\log(1/V) = \ln V</annotation></semantics></math>다. 구현 축 챕터 18의 microgpt는 토큰이 27 개라서, 아무것도 모를 때 손실은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>27</mn><mo>≈</mo><mn>3.30</mn></mrow><annotation encoding="application/x-tex">\ln 27 \approx 3.30</annotation></semantics></math> [nats]다. 챕터 18 노트에서 학습 시작 손실이 약 3.37 [nats]였던 것은 "거의 찍기 수준"에서 출발했다는 뜻이고, 학습 후 약 2.37 [nats]로 내려간 것은 정답에 평균적으로 더 큰 확률을 주게 되었다는 뜻이다.</p>
+<p>여기까지 오면 2번 질문의 앞쪽 절반이 풀린다. 틀린 정도는 손실이라는 숫자 하나로 잰다. 그리고 그 숫자를 줄이려면 그래디언트의 반대 방향으로 다이얼들을 돌린다. 그런데 뒤쪽 절반이 남는다. 그래디언트를 어떻게 구하나? 다이얼 하나를 살짝 돌려 손실을 다시 재는 실험을 13,002번 하면 된다. 그러나 다이얼이 1조 개라면 사진 한 장마다 실험 1조 번이다. 불가능하다. 이것이 3번 질문이다.</p>
+<h3 id="s9">3장. 책임을 뒤에서 앞으로 나눈다: 역전파 [챕터 1.3]</h3>
+<p>회사에서 사고가 났다고 하자. 최종 결과물이 엉망이다. 사장은 결과물을 만든 팀장들에게 "너희가 각각 얼마나 기여했나"를 묻고, 팀장들은 다시 자기 팀원들에게 같은 질문을 내려보낸다. 각 사람은 "내 위 사람이 받은 책임 × 내가 그 사람에게 준 영향력"만큼 책임을 진다. 모든 사람을 한 명씩 불러 실험하지 않아도, 맨 위에서 아래로 책임을 한 번 흘려보내면 모든 사람의 책임이 동시에 정해진다.</p>
+<p>신경망에서 이 일을 하는 방법이 <strong>역전파(backpropagation)</strong>다. 순서는 이렇다. 먼저 입력에서 출력 쪽으로 계산을 한 번 한다. 이것을 <strong>순전파(forward pass)</strong>라고 한다. 손실이 나오면, 이번에는 출력 쪽에서 입력 쪽으로 거꾸로 거슬러 가며 "이 값이 조금 바뀌면 손실이 얼마나 바뀌나"를 각 값마다 적어 내려간다. 이것이 <strong>역전파(backward pass)</strong>다. 거슬러 갈 때 쓰는 규칙은 고등학교 미적분의 <strong>연쇄 법칙(chain rule)</strong> 하나다. "A가 B에 주는 영향 × B가 손실에 주는 영향 = A가 손실에 주는 영향."</p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-3</strong> — 3Blue1Brown, <em>What is backpropagation really doing?</em> (Deep learning 3장, R1-3) 마지막 줄의 "2" 뉴런은 더 켜지고 나머지는 꺼져야 한다는 요구가 화살표로 표시되고, 그 요구들이 바로 앞줄의 뉴런 하나하나에 대한 "더 켜져라/꺼져라" 요구로 모여 내려가는 그림이 나온다. <strong>볼 것은</strong> 요구가 앞줄로 전달될 때 "연결 가중치가 큰 뉴런일수록 더 큰 요구를 받는다"는 점, 그리고 모든 출력 뉴런의 요구가 <strong>더해져서</strong> 하나로 합쳐진다는 점이다. 이 "더해서 합친다"가 아래 손 계산의 += 이다.</p>
+</blockquote>
+<p>작은 예로 직접 해 보자. 식이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mi>a</mi><mo>×</mo><mi>b</mi><mo>+</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">L = a \times b + a</annotation></semantics></math>이고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mn>2</mn><mo>,</mo><mspace width="0.222em"></mspace><mi>b</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">a = 2,\ b = 3</annotation></semantics></math>이라고 하자. 순전파로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>2</mn><mo>×</mo><mn>3</mn><mo>+</mo><mn>2</mn><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">L = 2 \times 3 + 2 = 8</annotation></semantics></math>이다. 이제 거꾸로 간다. L은 두 조각 (a × b)와 a의 합이다. 첫째 조각을 통해 a가 L에 주는 영향은 b = 3이다(a가 1 늘면 a × b는 3 는다). 둘째 조각을 통해서는 1이다. a는 L로 가는 길이 <strong>두 개</strong>이므로 두 길의 영향을 <strong>더한다</strong>. 그래서 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true"><mfrac><mrow><mi>∂</mi><mi>L</mi></mrow><mrow><mi>∂</mi><mi>a</mi></mrow></mfrac></mstyle><mo>=</mo><mn>3</mn><mo>+</mo><mn>1</mn><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">\dfrac{\partial L}{\partial a} = 3 + 1 = 4</annotation></semantics></math></span>다. b가 주는 영향은 a = 2 하나뿐이다. 확인해 보자. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>를 2.01로 바꾸면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>2.01</mn><mo>×</mo><mn>3</mn><mo>+</mo><mn>2.01</mn><mo>=</mo><mn>8.04</mn></mrow><annotation encoding="application/x-tex">L = 2.01 \times 3 + 2.01 = 8.04</annotation></semantics></math></span>로 0.04, 즉 0.01의 4배만큼 늘었다. 맞다.</p>
+<p>이 예에 역전파의 핵심이 다 들어 있다. 첫째, 한 번 거꾸로 훑으면 모든 값의 기울기가 동시에 나온다. 둘째, 한 값이 여러 길로 손실에 영향을 주면 그 영향을 더한다(코드에서 <code>grad +=</code>로 쓰는 이유). 셋째, 거꾸로 훑을 때는 반드시 "뒤에 있는 것부터" 처리해야 한다. 챕터 18 노트의 "backward()가 역위상정렬(reverse topological order)인 이유"와 "+= 누적의 이유", 그리고 "L = a*b + a에서 a.grad = 4.0"이 바로 이것이다.</p>
+<p>비용은 얼마나 들까? 역전파 한 번은 순전파 한 번의 약 2 [배]의 계산이 든다. 거꾸로 갈 때 "활성값에 대한 기울기"와 "가중치에 대한 기울기"를 둘 다 구해야 해서, 순전파의 행렬 곱셈 하나마다 비슷한 크기의 곱셈이 두 개씩 생기기 때문이다. 결국 다이얼 1조 개의 기울기를 구하는 데 1조 번의 실험이 아니라 <strong>순전파 1번 + 역전파 1번 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 순전파 3번 분량</strong>이면 된다. 3번 질문의 답이다.</p>
+<p>Welch Labs의 「Neural Networks Demystified」 4편은 이 규칙을 한 문장으로 줄인다. 연쇄 법칙은 "바깥 함수의 도함수 × 안쪽 함수의 도함수", 즉 도함수들의 곱이고, 역전파의 더 좋은 이름은 "연쇄 법칙을 절대 멈추지 마라"일지도 모른다는 것이다. 같은 영상은 연결 하나만 떼어 보면 z = a·w라는 직선이라서, 그 가중치의 기울기가 들어온 값 a 자체라는 점도 보여 준다. 위 예에서 a × b 조각을 통한 a의 영향이 상대편 값 b = 3이었던 것과 같은 규칙이고, 장면 1-3의 "연결이 센 쪽이 더 큰 요구를 받는다"와 짝을 이룬다. 다만 이 영상의 신경망은 시그모이드 활성화와 제곱 오차 손실을 쓰므로, 식의 부품은 GPT(소프트맥스와 −ln p)와 다르다. 가져오는 것은 연쇄 법칙과 "곱셈의 기울기는 상대편 값"이라는 규칙뿐이다.</p>
+<p>이제 학습이 무엇인지 한 문장으로 말할 수 있다. 데이터를 넣어 순전파로 손실을 재고(1.2), 역전파로 모든 파라미터의 기울기를 구하고(1.3), 경사하강법으로 다이얼을 조금 돌린다(1.2). 이것을 수없이 반복한다. 그러면 남은 질문은 "이 원리로 어떻게 문장을 만드는 기계가 되나"다.</p>
+<h4 id="s10">3장 보충: 늘 0인 입력의 가중치는 움직이지 않는다 [1.3b]</h4>
+<p>곱셈 노드에서 한쪽으로 가는 기울기는 상대편 값이다(위 a·b 예). 가중치 W와 입력 x를 곱하는 곳도 같아서, W가 받는 기울기는 x × (뒤에서 온 기울기)다. 그래서 어떤 입력 칸이 학습 내내 0이면, 뒤에서 아무리 큰 신호가 와도 그 칸에 붙은 가중치는 처음 값 그대로 남는다. 이것을 직접 쟀다(seed 0). 7×7 숫자 그림을 코드로 만들었다. 글꼴이 가운데 5칸에만 그려서 맨 왼쪽·맨 오른쪽 줄은 늘 0이다. 획은 15 % 확률로 지우고 가운데 빈칸은 5 % 확률로 켜는 잡음을 넣었다. 이 데이터는 설명용으로 직접 만든 것이다. 입력 49칸에서 숫자 10개로 가는 softmax 층 하나를 SGD로 300걸음 학습했다.</p>
+<ul>
+<li>시험 정확도는 20.45 %에서 99.75 %가 됐다.</li>
+<li>끝 두 줄 14칸의 가중치는 처음 값과 비트까지 같다(바뀐 크기 0.00).</li>
+<li>가운데 35칸은 모두 0.69~1.35만큼 바뀌었다.</li>
+</ul>
+<p>거꾸로도 읽을 수 있다. '7' 출력 쪽 가중치에서 늘어난 칸은 11개인데, 글꼴 7의 획 11칸과 정확히 같다(가장 작게 늘어난 칸 +0.26). 나머지 24칸은 모두 줄었다. 바뀐 위치와 부호만 보아도 입력이 무엇을 했는지 그림이 나온다. 가중치를 읽어 역할을 찾아내는 방법의 가장 작은 예다(MIT Weight Space Programming 해설 영상의 착상). LLM의 단어표에서도 기울기는 같아서, 배치에 나오지 않은 단어 줄의 기울기는 0이다. 다만 Adam처럼 관성을 쓰는 옵티마이저는 기울기가 0인 걸음에도 그 줄을 조금 움직일 수 있다.</p>
+<p><img src="../img/notes/neural-nets/b13_trace7-189.webp" width="1280" height="720" alt="7 출력의 가중치 변화와 글꼴 7" loading="lazy"></p>
+<h3 id="s11">4장. 숫자 분류기에서 다음 토큰 예측기로: GPT 한눈에 보기 [챕터 1.4]</h3>
+<p>GPT(Generative Pre-trained Transformer)도 1~3장의 기계와 같은 종류다. 숫자를 받아 숫자를 내놓고, 파라미터를 경사하강법과 역전파로 맞춘다. 달라진 것은 입력과 출력, 그리고 중간 건물의 모양이다.</p>
+<p>입력은 문장이다. 문장을 먼저 <strong>토큰(token)</strong>이라는 조각으로 자른다. 토큰은 글자도 단어도 아닌, 자주 쓰이는 문자열 조각이다. 그다음 토큰마다 숫자 벡터 하나를 붙인다. 모델은 토큰 번호마다 벡터 하나씩이 적힌 큰 표를 갖고 있고, 토큰 번호로 그 표의 한 줄을 꺼내 온다. 이 표를 <strong>임베딩 행렬(embedding matrix)</strong>, 꺼낸 벡터를 <strong>임베딩(embedding)</strong>이라고 한다. 이 표의 숫자도 학습으로 정해지는 파라미터다.</p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-4</strong> — 3Blue1Brown, <em>But what is a GPT? Visual intro to Transformers</em> (Deep learning 5장, R1-5) 단어들이 고차원 공간의 화살표로 놓이고, "남자→여자" 방향과 "왕→여왕" 방향이 거의 평행한 그림이 나온다. <strong>볼 것은</strong> 임베딩 공간에서 <strong>방향이 뜻을 갖는다</strong>는 점이다. 이 생각이 1.6의 "사실이 방향으로 저장된다"로 그대로 이어진다.</p>
+</blockquote>
+<p>이렇게 만든 벡터 줄(토큰 수만큼의 벡터)이 건물로 들어간다. 건물은 같은 층을 여러 번 쌓은 모양이고, 한 층은 두 칸으로 되어 있다. 첫째 칸 <strong>어텐션(attention)</strong>에서는 토큰 벡터들이 서로 정보를 주고받는다(5장). 둘째 칸 <strong>MLP(Multi-Layer Perceptron, 다층 퍼셉트론)</strong>에서는 각 토큰 벡터가 혼자서 1장과 같은 "행렬 곱 → 활성화 함수 → 행렬 곱"을 거친다(6장). 이 두 칸을 수십 층 반복한다.</p>
+<p>맨 위층을 나온 마지막 토큰의 벡터에 행렬을 하나 더 곱해, 어휘에 있는 토큰 수만큼의 숫자를 만든다. 이 행렬을 <strong>언임베딩(unembedding)</strong> 또는 출력층(<code>lm_head</code>)이라고 하고, 나온 숫자들을 <strong>로짓(logit)</strong>이라고 한다. 로짓은 아무 크기나 될 수 있으므로 <strong>소프트맥스(softmax)</strong>로 확률로 바꾼다. 소프트맥스는 각 숫자에 e를 거듭제곱한 뒤 전체 합으로 나누는 함수다. 큰 숫자는 더 커 보이게, 작은 숫자는 거의 0이 되게 만든다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub><mi>/</mi><mi>T</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mi>/</mi><mi>T</mi></mrow></msup></mrow></mfrac><mspace width="2.0em"></mspace><mo stretchy="false" form="prefix">(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>=</mo><mrow><mtext mathvariant="normal">토큰 </mtext><mspace width="0.333em"></mspace></mrow><mi>i</mi><mtext mathvariant="normal">의 로짓</mtext><mo>,</mo><mspace width="0.222em"></mspace><mi>T</mi><mo>=</mo><mtext mathvariant="normal">온도</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(i) = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}} \qquad (z_i = \text{토큰 } i \text{의 로짓},\ T = \text{온도})</annotation></semantics></math></p>
+<p>여기 들어간 T가 <strong>온도(temperature)</strong>다. T를 작게 하면 가장 큰 로짓 쪽으로 확률이 몰리고(대담하지 않고 뻔한 답), 크게 하면 확률이 고르게 퍼진다(다양하지만 엉뚱할 수 있는 답). 이 확률에서 토큰 하나를 뽑아 문장 끝에 붙이고, 늘어난 문장을 다시 넣어 다음 토큰을 뽑는다. 한 번에 한 토큰씩 자기가 쓴 것을 다시 읽으며 이어 쓰는 이 방식을 <strong>자기회귀(autoregressive)</strong> 생성이라고 한다.</p>
+<p>그러면 학습은? 1~3장 그대로다. 실제 문장에서 "여기까지 보고 다음 토큰은?"을 맞히게 하고, 정답 토큰에 준 확률로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">-\log P</annotation></semantics></math> 손실(2장의 교차 엔트로피)을 재고, 역전파로 기울기를 구해 모든 파라미터(임베딩 표, 어텐션 행렬, MLP 행렬, 언임베딩 행렬)를 조금씩 돌린다. GPT는 결국 "다음 토큰 확률을 맞히도록 다이얼이 맞춰진 거대한 함수"다.</p>
+<p>그런데 이 설명에 빈 곳이 하나 있다. 토큰마다 임베딩 표에서 벡터를 꺼내 오는데, '배'라는 토큰은 '먹는 배'든 '타는 배'든 '몸의 배'든 같은 줄을 꺼내 온다. 같은 벡터에서 출발하면 어떻게 다른 뜻을 구분하나? 4번 질문이다.</p>
+<h3 id="s12">5장. 단어들이 서로 쪽지를 주고받는다: 어텐션 [챕터 1.5]</h3>
+<p>"배가 고파서 배를 깎아 먹었다." 두 번째 '배'가 과일이라는 것은 '깎아'와 '먹었다'를 봐야 안다. 즉 토큰의 뜻은 <strong>주변 토큰과 묶어서 읽어야</strong> 정해진다. 어텐션이 하는 일이 이것이다. 다만 GPT는 문장을 왼쪽부터 읽고, 각 토큰은 <strong>자기보다 앞에 있는 토큰만</strong> 볼 수 있다(아래 인과 마스크). 그래서 '배' 자리에서는 뒤의 '깎아'가 보이지 않는다. 대신 '깎아'가 나오는 순간 '깎아'가 앞의 '배'를 돌아보며, "과일 배를 깎는다"는 뜻이 '깎아' 자리에서 완성된다.</p>
+<p>교실 비유로 시작하자. 학생(토큰)마다 쪽지 세 장을 쓴다. 첫째 쪽지는 "나는 이런 정보를 찾고 있어"라는 <strong>질문</strong>이다. 둘째 쪽지는 "나는 이런 정보를 갖고 있어"라는 <strong>명찰</strong>이다. 셋째 쪽지는 "나를 참고하겠다면 이 내용을 가져가"라는 <strong>내용물</strong>이다. 각 학생은 자기 질문 쪽지를 들고 다른 학생들의 명찰을 하나씩 대 본다. 잘 맞는 명찰일수록 그 학생의 내용물을 많이 가져와 자기 공책(자기 벡터)에 더한다.</p>
+<p>정식 이름으로 바꾸면 질문은 <strong>쿼리(Query, Q)</strong>, 명찰은 <strong>키(Key, K)</strong>, 내용물은 <strong>값(Value, V)</strong>이다. 세 쪽지는 모두 토큰 벡터에 각각의 가중치 행렬(W_Q, W_K, W_V)을 곱해 만든다. "잘 맞는 정도"는 Q와 K의 <strong>내적(dot product)</strong>으로 잰다. 내적은 두 벡터의 같은 자리 성분끼리 곱해 모두 더한 값으로, 두 벡터가 같은 방향을 가리킬수록 크다. 여기서 1장의 가중합을 떠올려 보자. 내적은 가중합과 <strong>같은 계산</strong>이다. 다른 점은 곱하는 상대가 고정된 다이얼(파라미터)이 아니라 그때그때 계산된 다른 토큰의 벡터(활성값)라는 것뿐이다.</p>
+<p>내적 점수들을 소프트맥스(4장)로 확률처럼 바꾸면 "누구를 얼마나 참고할지"의 비율이 된다. 이 비율을 <strong>어텐션 가중치(attention weight)</strong>라고 부르는데, 이름에 "가중치"가 들어 있지만 파라미터가 아니라 토큰마다 새로 계산되는 <strong>활성값</strong>이다. 마지막으로 이 비율대로 V들을 섞어 더하고, 그 결과를 자기 벡터에 더한다. 이렇게 '깎아' 자리의 벡터에는 앞의 두 번째 '배'의 내용이 섞여 들어가 "과일 배를 깎는다"는 쪽으로 방향이 바뀌고, 그 자리에서 다음 토큰 '먹었다'를 맞힐 수 있게 된다. 마찬가지로 '고파서' 자리는 앞의 첫 번째 '배'를 가져가 "몸의 배가 고프다"로 읽힌다. (BERT처럼 앞뒤를 모두 보는 모델이라면 '배' 자리가 직접 '깎아'를 볼 수 있지만, 다음 토큰을 맞히는 GPT에서는 이것이 막혀 있다.)</p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-5</strong> — 3Blue1Brown, <em>Visualizing Attention, a Transformer's Heart</em> (Deep learning 6장, R1-6) 영상은 "creature" 앞의 형용사 "fluffy", "blue"가 명사 벡터를 고쳐 쓰는 예로 Q·K 점수 격자를 보여 준다. 격자의 칸마다 점의 크기가 내적 점수이고, 각 열이 소프트맥스로 합이 1이 되도록 정규화된다. <strong>볼 것은</strong> 이 격자가 토큰 수 n × n 칸이라는 점, 그리고 격자의 절반, 즉 <strong>앞 토큰이 자기보다 뒤에 오는 토큰을 참고하는 칸</strong>을 모두 지워 버린다는 점이다. 앞 토큰이 뒤 토큰을 보면 "다음 토큰 맞히기"에서 답을 미리 보는 셈이기 때문이다. 이것을 <strong>인과 마스크(causal mask)</strong>라고 한다. 위의 '배' 예에서 "'배' 자리는 뒤의 '깎아'를 못 보고, '깎아'가 앞의 '배'를 돌아본다"고 한 것이 바로 이 규칙이다.</p>
+</blockquote>
+<p>두 가지만 더 적는다. 첫째, 이 쪽지 교환을 한 번만 하지 않고 서로 다른 Q·K·V 행렬로 여러 번 동시에 한다. 하나하나를 <strong>헤드(head)</strong>라고 하고, 이것을 <strong>멀티헤드 어텐션(multi-head attention)</strong>이라고 한다. 한 헤드는 "형용사 찾기", 다른 헤드는 "주어 찾기"처럼 다른 관계를 볼 수 있다. 둘째, 점수 격자가 n × n 칸이므로 토큰 수 n이 2배가 되면 칸 수는 4배가 된다. 이 "n의 제곱"이 챕터 2와 챕터 3의 비용 이야기의 출발점이다.</p>
+<p>이제 4번 질문의 답이 나온다. 두 '배'는 같은 임베딩 줄에서 출발한다. 그 뒤에 오는 토큰('고파서', '깎아')이 어텐션으로 앞의 '배'를 돌아보며 그 내용을 가져가고, 그 자리의 벡터가 "몸의 배"와 "과일 배"라는 서로 다른 방향으로 고쳐 써진다. 뜻은 임베딩 표에 고정되어 있지 않고, 층을 지나며 <strong>맥락으로 완성</strong>된다. 다음 토큰을 맞히는 기계는 그렇게 완성된 뜻을 보고 '먹었다'를 고른다. 그러면 남은 질문 하나. 어텐션은 "이미 문장 안에 있는 정보"를 옮길 뿐이다. 문장 어디에도 '농구'라는 말이 없는데 "마이클 조던은 ___ 선수다"에서 '농구'가 나온다면, 그 지식은 어디서 오는가?</p>
+<h3 id="s13">6장. 사실은 MLP에 저장되어 있다 [챕터 1.6]</h3>
+<p>3Blue1Brown의 7장(R1-7)은 이 질문을 정면으로 다룬다. 연구자들이 찾아낸 부분적 결론은, 사실 지식이 주로 <strong>MLP 블록</strong>에 들어 있는 것으로 보인다는 것이다. 그리고 모델 파라미터의 대부분이 MLP에 있다(2부에서 K2로 계산하면 99%가 넘는다).</p>
+<p>MLP 칸은 1장의 기계와 똑같이 생겼다. 토큰 벡터에 큰 행렬을 곱해 차원을 크게 늘리고(<strong>올림 투영, up-projection</strong>), 활성화 함수를 통과시키고, 다시 행렬을 곱해 원래 차원으로 줄인 뒤(<strong>내림 투영, down-projection</strong>), 그 결과를 원래 벡터에 더한다. 어텐션과 달리 토큰끼리 섞지 않는다. 토큰 벡터 하나하나가 따로 같은 계산을 받는다.</p>
+<p>영상의 예를 따라가 보자. 앞 층들을 거치며 "Jordan" 토큰의 벡터에는 이미 "이름이 Michael"이라는 방향과 "성이 Jordan"이라는 방향이 함께 들어 있다고 하자(어텐션이 앞 토큰 "Michael"에서 가져온 정보다). 올림 투영 행렬의 한 <strong>행</strong>은 벡터 하나이고, 토큰 벡터와 그 행의 내적은 "토큰 벡터가 이 방향을 얼마나 가리키나"를 묻는 질문이 된다. 어떤 행이 "Michael 방향 + Jordan 방향"이고 편향이 적당히 음수라면, 이 행의 출력은 둘 다 있을 때만 양수가 된다. 활성화 함수 ReLU가 음수를 0으로 자르므로, 이 뉴런은 <strong>"Michael이면서 Jordan인가?"라는 AND 질문</strong>에 대해 예일 때만 켜진다. 그다음 내림 투영 행렬에서 이 뉴런에 해당하는 <strong>열</strong>을 "농구 방향"으로 맞춰 두면, 뉴런이 켜질 때 토큰 벡터에 농구 방향이 더해진다. 그 결과 출력층에서 '농구' 토큰의 로짓이 커진다.</p>
+<blockquote>
+<p><strong>영상에서 볼 장면 1-6</strong> — 3Blue1Brown, <em>How might LLMs store facts</em> (Deep learning 7장, R1-7, 글 버전 3blue1brown.com/lessons/mlp) 올림 투영 행렬의 행 하나가 "Michael + Jordan" 방향으로 그려지고, ReLU 뒤의 뉴런이 켜지면 내림 투영 행렬의 열 하나가 "Basketball" 방향을 더하는 그림이 나온다. <strong>볼 것은</strong> 행렬의 <strong>행은 질문</strong>, <strong>열은 답으로 더할 방향</strong>이라는 읽는 법이다. 이 읽는 법 하나로 MLP가 "조건이 맞으면 사실을 꺼내 더하는 장치"로 보인다.</p>
+</blockquote>
+<p>활성화 함수가 MLP에서 하는 일은 기하로 보면 더 선명하다. Welch Labs 「How Models Learn」 3부는 벨기에·네덜란드 국경이 뒤엉킨 지도(바를러헤르토흐)를 2층 신경망으로 나누는 장면에서, ReLU 뉴런 하나가 지도를 <strong>선 하나를 따라 접는다</strong>는 그림을 보여 준다. 1층 뉴런 3개가 접는 선 3개를 만들면 지도가 영역 5개로 나뉘고, 2층 뉴런은 꺾인 평면들에 가중치를 곱해(음수면 뒤집어) 더한다. 출력 두 개의 높이를 "네덜란드라는 확신"과 "벨기에라는 확신"으로 읽고 두 곡면이 만나는 선을 찾으면 그것이 결정 경계다. 위의 "Michael이면서 Jordan인가?"라는 AND 질문이 ReLU의 "음수면 0"에서 나오듯, 접는 선도 같은 "음수면 0"에서 나온다.</p>
+<p>접기가 없으면 어떻게 될까? 활성화 함수를 빼고 두 층을 그대로 이어 붙이면, 식을 전개해 묶었을 때 새 상수 세 개(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>,</mo><mi>b</mi><mo>,</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">a, b, c</annotation></semantics></math>)짜리 평면 하나만 남는다. 층을 아무리 쌓아도 한 층과 같다. 아래 그림은 같은 영상 3부의 식 장면을 옮겨 그리고, 직접 고른 가중치로 "두 층 = 한 층"을 숫자로 확인한 것이다(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>0.6</mn><mo>,</mo><mn>0.4</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">x = (0.6, 0.4)</annotation></semantics></math>에서 둘 다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.3</mn></mrow><annotation encoding="application/x-tex">-0.3</annotation></semantics></math>).</p>
+<p><img src="../img/notes/neural-nets/wl_port_linear_collapse-190.webp" width="1280" height="720" alt="두 선형층의 붕괴 (Welch Labs의 식 장면을 옮겨 그림, 가중치는 직접 고름)" loading="lazy"></p>
+<p>실제 언어 모델에서 왜 이런 접기가 필요한지는 같은 시리즈 2부의 "언어의 지도"가 보여 준다. 실제 모델의 마지막 위치 잔차 스트림 벡터를 2차원으로 펼쳐 보면, 다음 토큰이 똑같이 "Paris"인 문맥들도 공간에서 여러 섬으로 흩어져 있다. 한 번의 직선 구분으로는 묶을 수 없으니, 모델은 층을 거치며 공간을 접고 휘어 같은 답을 내야 할 문맥들을 한쪽으로 모은다.</p>
+<p>5번 질문의 답은 이렇다. '농구'라는 사실은 MLP 행렬 속의 <strong>방향</strong>으로 들어 있다. 어떤 행이 조건을 묻고, 대응하는 열이 답을 더한다. 영상은 이것이 단순화된 그림이고 실제 모델에서 하나의 사실이 뉴런 하나에 깔끔하게 들어 있지는 않다고 분명히 말한다. 그 이유가 이 챕터의 마지막 개념이다.</p>
+<p>생각해 보면 이상하다. 벡터의 차원이 d [개]면 서로 완전히 수직인 방향은 d [개]까지밖에 없다. 그런데 모델이 아는 개념은 차원 수보다 훨씬 많아 보인다. 비결은 "완전히 수직"을 포기하고 "<strong>거의 수직</strong>"(예: 89도~91도)을 허용하는 것이다. 고차원 공간에서는 거의 수직인 방향을 차원 수보다 엄청나게 많이 넣을 수 있다. 그 수는 차원이 늘수록 <strong>지수적으로</strong> 늘어난다(존슨-린덴스트라우스 보조정리, Johnson–Lindenstrauss lemma). 그래서 모델은 개념 하나에 뉴런 하나를 배정하지 않고, 수많은 개념을 거의 수직인 방향들로 <strong>겹쳐서</strong> 저장한다. 이것을 <strong>중첩(superposition)</strong> 가설이라고 한다(R3). 중첩 때문에 뉴런 하나를 열어 보면 서로 관계없는 여러 개념에 조금씩 반응하고, 사람이 "이 뉴런은 무엇 담당"이라고 이름 붙이기 어렵다. 챕터 3.5에서 "MoE 전문가에게 사람이 이름을 붙일 수 없는 이유"로 이 개념이 다시 나온다.</p>
+<p>여기까지가 첫 읽기다. 신경망은 다이얼(파라미터) 덩어리이고(1.1), 틀린 정도를 숫자로 재서(1.2) 거꾸로 책임을 나눠 다이얼을 돌리며 배운다(1.3). GPT는 그 기계를 토큰 예측에 맞춰 조립한 것이고(1.4), 그 안에서 어텐션은 토큰끼리 정보를 옮기고(1.5) MLP는 저장된 사실을 꺼내 더한다(1.6).</p>
+<h3 id="s14">직접 해 보기</h3>
+<p>종이와 계산기만 있으면 된다. 답은 접어 두었다.</p>
+<p><strong>① 다이얼 세기.</strong> 784 → 32 → 10 짜리 기계의 파라미터 수를 구하라. 은닉층 하나를 없앴는데 영상의 기계(13,002 [개])보다 많은가, 적은가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>784 × 32 + 32 + 32 × 10 + 10 = 25,088 + 32 + 320 + 10 = <strong>25,450 [개]</strong>. 층은 줄었지만 첫 연결이 2배라서 더 많다. 파라미터 수는 "층 수"가 아니라 "인접한 두 줄의 곱"이 지배한다.</p>
+</details>
+
+<p><strong>② 찍기 손실.</strong> 어휘가 27 [개]인 microgpt, 163,840 [개]인 Kimi K2가 아무것도 모를 때의 손실을 nats와 bits로 구하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>microgpt: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>27</mn><mo>≈</mo></mrow><annotation encoding="application/x-tex">\ln 27 \approx</annotation></semantics></math> <strong>3.30 [nats]</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mn>2</mn></msub><mn>27</mn><mo>≈</mo><mn>4.75</mn></mrow><annotation encoding="application/x-tex">= \log_2 27 \approx 4.75</annotation></semantics></math> [bits]. K2: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>163</mn><mo>,</mo><mn>840</mn><mo>≈</mo></mrow><annotation encoding="application/x-tex">\ln 163{,}840 \approx</annotation></semantics></math> <strong>12.01 [nats]</strong> <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mn>2</mn></msub><mn>163</mn><mo>,</mo><mn>840</mn><mo>≈</mo><mn>17.32</mn></mrow><annotation encoding="application/x-tex">= \log_2 163{,}840 \approx 17.32</annotation></semantics></math></span> [bits]. microgpt 학습 시작 손실 약 3.37 [nats]는 찍기 수준(3.30)과 거의 같다.</p>
+</details>
+
+<p><strong>③ 역전파 손 계산.</strong> <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mi>a</mi><mo>×</mo><mi>b</mi><mo>+</mo><mi>b</mi><mo>×</mo><mi>c</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>a</mi><mo>=</mo><mn>1</mn><mo>,</mo><mspace width="0.222em"></mspace><mi>b</mi><mo>=</mo><mn>4</mn><mo>,</mo><mspace width="0.222em"></mspace><mi>c</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">L = a \times b + b \times c,\ a = 1,\ b = 4,\ c = 2</annotation></semantics></math></span>일 때 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>a</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>b</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">\partial L/\partial a,\ \partial L/\partial b,\ \partial L/\partial c</annotation></semantics></math></span>를 구하라. 어느 값이 += 로 두 번 누적되는가?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>4</mn><mo>+</mo><mn>8</mn><mo>=</mo><mn>12</mn></mrow><annotation encoding="application/x-tex">L = 4 + 8 = 12</annotation></semantics></math>. <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>a</mi><mo>=</mo><mi>b</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">\partial L/\partial a = b = 4</annotation></semantics></math></span>, <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>c</mi><mo>=</mo><mi>b</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">\partial L/\partial c = b = 4</annotation></semantics></math></span>, <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>b</mi><mo>=</mo><mi>a</mi><mo>+</mo><mi>c</mi><mo>=</mo><mn>1</mn><mo>+</mo><mn>2</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">\partial L/\partial b = a + c = 1 + 2 =</annotation></semantics></math></span> <strong>3</strong> (두 길로 들어가므로 += 누적). 검산: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>=</mo><mn>4.01</mn></mrow><annotation encoding="application/x-tex">b = 4.01</annotation></semantics></math>이면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>4.01</mn><mo>+</mo><mn>8.02</mn><mo>=</mo><mn>12.03</mn></mrow><annotation encoding="application/x-tex">L = 4.01 + 8.02 = 12.03</annotation></semantics></math>, 0.01의 3배 증가.</p>
+</details>
+
+<p><strong>④ 소프트맥스와 온도.</strong> 로짓 [2, 1, 0]을 T = 1과 T = 0.5에서 확률로 바꿔라.</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T = 1</annotation></semantics></math>: <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>2</mn></msup><mo>=</mo><mn>7.389</mn><mo>,</mo><mspace width="0.222em"></mspace><msup><mi>e</mi><mn>1</mn></msup><mo>=</mo><mn>2.718</mn><mo>,</mo><mspace width="0.222em"></mspace><msup><mi>e</mi><mn>0</mn></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">e^2 = 7.389,\ e^1 = 2.718,\ e^0 = 1</annotation></semantics></math></span>, 합 11.107 → <strong>[0.665, 0.245, 0.090]</strong>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">T = 0.5</annotation></semantics></math>: 로짓이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>4</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>0</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[4, 2, 0]</annotation></semantics></math>이 된 셈. <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>4</mn></msup><mo>=</mo><mn>54.598</mn><mo>,</mo><mspace width="0.222em"></mspace><msup><mi>e</mi><mn>2</mn></msup><mo>=</mo><mn>7.389</mn><mo>,</mo><mspace width="0.222em"></mspace><msup><mi>e</mi><mn>0</mn></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">e^4 = 54.598,\ e^2 = 7.389,\ e^0 = 1</annotation></semantics></math></span>, 합 62.987 → <strong>[0.867, 0.117, 0.016]</strong>. 온도를 낮추니 1등 확률이 0.665 → 0.867로 몰렸다.</p>
+</details>
+
+<p><strong>⑤ 내적 = 가중합.</strong> 쿼리 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>2</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">q = [1, 0, 2]</annotation></semantics></math>, 키 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>k</mi><mn>1</mn></msub><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mn>2</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">k_1 = [2, 1, 1]</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>k</mi><mn>2</mn></msub><mo>=</mo><mo stretchy="false" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>3</mn><mo>,</mo><mi>−</mi><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">k_2 = [0, 3, -1]</annotation></semantics></math>일 때 두 점수를 구하고, 어느 토큰을 더 참고하는가?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>⋅</mo><msub><mi>k</mi><mn>1</mn></msub><mo>=</mo><mn>2</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>2</mn><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">q \cdot k_1 = 2 + 0 + 2 = 4</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>⋅</mo><msub><mi>k</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn><mo>+</mo><mn>0</mn><mo>−</mo><mn>2</mn><mo>=</mo><mi>−</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">q \cdot k_2 = 0 + 0 - 2 = -2</annotation></semantics></math>. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>k</mi><mn>1</mn></msub><annotation encoding="application/x-tex">k_1</annotation></semantics></math> 쪽. 소프트맥스하면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle displaystyle="true"><mfrac><msup><mi>e</mi><mn>4</mn></msup><mrow><msup><mi>e</mi><mn>4</mn></msup><mo>+</mo><msup><mi>e</mi><mrow><mi>−</mi><mn>2</mn></mrow></msup></mrow></mfrac></mstyle><mo>≈</mo><mn>0.998</mn></mrow><annotation encoding="application/x-tex">\dfrac{e^4}{e^4 + e^{-2}} \approx 0.998</annotation></semantics></math></span>로 거의 전부 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>k</mi><mn>1</mn></msub><annotation encoding="application/x-tex">k_1</annotation></semantics></math>을 본다.</p>
+</details>
+
+<hr />
+<h2 id="s15">2부 두 번째 읽기: K2로 다시 계산하고, 다른 얼굴을 알아보기</h2>
+<h3 id="s16">2.1 Kimi K2 안의 파라미터와 활성값 [챕터 1.1 → 3.8]</h3>
+<p>1장의 구분을 실제 모델에 대 보자. K2 <code>config.json</code>(R4)의 핵심 값은 이렇다. 토큰 벡터의 차원 <code>hidden_size</code> = 7,168 [차원], 층 수 <code>num_hidden_layers</code> = 61 [층], 어휘 <code>vocab_size</code> = 163,840 [토큰], 어텐션 헤드 <code>num_attention_heads</code> = 64 [헤드], 첫 1층만 일반 MLP이고(<code>first_k_dense_replace</code> = 1) 나머지 60층은 384 [개]의 전문가 중 8 [개]를 고르는 MoE이며, 활성화 함수 <code>hidden_act</code>는 SiLU다.</p>
+<p>토큰 하나가 층 하나를 지날 때 흐르는 활성값은 7,168 [개]의 숫자다. 61층을 다 지나도 토큰 하나가 한순간에 들고 있는 "주 흐름"은 7,168 [개]짜리 벡터 하나다. 반면 파라미터는 약 1.03조 개다. 숫자의 개수로만 보면 파라미터가 활성값보다 1억 배 이상 많다. 이 비대칭이 챕터 3의 "디코드는 가중치를 읽는 데 시간이 걸린다"의 근본 원인이다.</p>
+<p><strong>식 ① 가중치 메모리</strong>가 1.1에서 바로 나온다. K2는 가중치를 FP8(숫자 하나에 1 [byte])로 배포한다(<code>quantization_config</code>의 <code>fp8</code>).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">식 ①</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mtext mathvariant="normal">전체 파라미터</mtext><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mtext mathvariant="normal">정밀도</mtext><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes/개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>1</mn><mo>,</mo><mn>026</mn><mo>,</mo><mn>407</mn><mo>,</mo><mn>202</mn><mo>,</mo><mn>816</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>1</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">byte/개</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>1</mn><mo>,</mo><mn>026</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">GB</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{식 ①} &amp;= \text{전체 파라미터}\ [\text{개}] \times \text{정밀도}\ [\text{bytes/개}] \\ &amp;= 1{,}026{,}407{,}202{,}816\ [\text{개}] \times 1\ [\text{byte/개}] \approx 1{,}026\ \text{GB} \end{aligned} </annotation></semantics></math></p>
+<p><strong>식 ③ 파라미터 연산</strong>의 "2"도 1.1에서 나온다. 가중합에서 가중치 하나는 "활성값과 곱하기 1번 + 누적합에 더하기 1번"에 쓰인다. 부동소수점 연산 횟수를 <strong>FLOPs(floating-point operations)</strong>로 세면 가중치 하나당 2 [FLOPs]다. 토큰 하나를 처리할 때 실제로 계산에 쓰이는 파라미터(활성 파라미터)만 세면 된다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">식 ③</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs/개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mtext mathvariant="normal">활성 파라미터</mtext><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>=</mo><mn>2</mn><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>65.7</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">GFLOPs/토큰</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{식 ③} &amp;= 2\ [\text{FLOPs/개}] \times \text{활성 파라미터}\ [\text{개}] \\ &amp;= 2 \times 32{,}860{,}471{,}296\ [\text{개}] \approx 65.7\ \text{GFLOPs/토큰} \end{aligned} </annotation></semantics></math></p>
+<p>즉 식 ①은 "다이얼이 몇 개 있나", 식 ③은 "토큰 하나가 다이얼을 몇 개 쓰나"를 센다. 두 식에 들어가는 숫자가 다른 이유(1.03T vs 32.9B)는 챕터 3.5의 MoE에서 다룬다.</p>
+<h3 id="s17">2.2 학습 비용: 식 ③에 3을 곱한다 [챕터 1.2·1.3]</h3>
+<p>다섯 개의 식은 이미 학습된 모델을 돌리는 <strong>추론(inference)</strong> 비용의 식이다. 학습 비용은 그 연장선에 있다. 3장에서 본 것처럼 역전파는 순전파의 약 2 [배]이므로, 토큰 하나로 학습하는 비용은 순전파(2) + 역전파(4) = 활성 파라미터당 약 6 [FLOPs]다. 즉 <strong>학습 연산 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 3 × 식 ③</strong>이다. 이 "6 × 파라미터 × 토큰"은 학습 연산을 어림할 때 널리 쓰는 근사다(가정: 어텐션 연산, 임베딩 조회의 차이 등은 무시).</p>
+<p>K2는 15.5조 [토큰]으로 사전학습되었다(R5, 기술 보고서).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">학습 연산</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>≈</mo><mn>6</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs/(개·토큰)</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>32</mn><mo>,</mo><mn>860</mn><mo>,</mo><mn>471</mn><mo>,</mo><mn>296</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>15</mn><mo>,</mo><mn>500</mn><mo>,</mo><mn>000</mn><mo>,</mo><mn>000</mn><mo>,</mo><mn>000</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">토큰</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>≈</mo><mn>3.06</mn><mo>×</mo><msup><mn>10</mn><mn>24</mn></msup><mspace width="0.222em"></mspace><mtext mathvariant="normal">FLOPs</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{학습 연산} &amp;\approx 6\ [\text{FLOPs/(개·토큰)}] \times 32{,}860{,}471{,}296\ [\text{개}] \times 15{,}500{,}000{,}000{,}000\ [\text{토큰}] \\ &amp;\approx 3.06 \times 10^{24}\ \text{FLOPs} \end{aligned} </annotation></semantics></math></p>
+<p>이것이 어느 정도인지 감을 잡으려고, H200 한 장이 bf16 이론 최대치 989 TFLOPS의 40%로 계속 돈다고 <strong>가정</strong>하면(40%는 대형 학습에서 흔히 보고되는 수준을 빌린 추정이며 K2 실제 하드웨어·효율은 이 노트에서 확인하지 않음):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mn>3.06</mn><mo>×</mo><msup><mn>10</mn><mn>24</mn></msup><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs</mtext><mo stretchy="false" form="postfix">]</mo></mrow><mrow><mn>989</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup><mo>×</mo><mn>0.4</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">FLOPs/s</mtext><mo stretchy="false" form="postfix">]</mo></mrow></mfrac><mo>≈</mo><mn>7.7</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">s</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>215</mn><mtext mathvariant="normal">만</mtext><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">GPU·시간</mtext><mo stretchy="false" form="postfix">]</mo><mspace width="1.0em"></mspace><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">추정</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\frac{3.06 \times 10^{24}\ [\text{FLOPs}]}{989 \times 10^{12} \times 0.4\ [\text{FLOPs/s}]} \approx 7.7 \times 10^{9}\ [\text{s}] \approx 215\text{만}\ [\text{GPU·시간}] \quad (\text{추정})</annotation></semantics></math></p>
+<p>메모리 쪽은 식 ①의 "정밀도" 항이 학습 때 커진다. 학습 중에는 가중치뿐 아니라 각 파라미터의 기울기(1.3), 그리고 경사하강법을 똑똑하게 만드는 보조 기록(<strong>옵티마이저 상태, optimizer state</strong>)도 들고 있어야 하기 때문이다. 널리 쓰이는 AdamW + 혼합정밀도 조합을 <strong>가정</strong>하면 파라미터 하나에 bf16 가중치 2 + bf16 기울기 2 + fp32 원본 가중치 4 + fp32 모멘트 두 개 8 = 16 [bytes]가 든다. K2는 AdamW 대신 모멘트를 하나만 두는 <strong>MuonClip</strong> 옵티마이저를 썼다(R5). 모멘트 하나(4 [bytes])를 빼면 12 [bytes]다(추정, 실제 구현의 정밀도 배치는 확인 안 함).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">AdamW 가정:</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>1</mn><mo>,</mo><mn>026</mn><mo>,</mo><mn>407</mn><mo>,</mo><mn>202</mn><mo>,</mo><mn>816</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>16</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes/개</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>16.4</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">TB</mtext></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">Muon 가정:</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>1</mn><mo>,</mo><mn>026</mn><mo>,</mo><mn>407</mn><mo>,</mo><mn>202</mn><mo>,</mo><mn>816</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>12</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">bytes/개</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>12.3</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">TB</mtext></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">추론 FP8:</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>1</mn><mo>,</mo><mn>026</mn><mo>,</mo><mn>407</mn><mo>,</mo><mn>202</mn><mo>,</mo><mn>816</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>1</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">byte/개</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>1.03</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">TB</mtext><mo stretchy="false" form="postfix">)</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{AdamW 가정:}&amp;\quad 1{,}026{,}407{,}202{,}816\ [\text{개}] \times 16\ [\text{bytes/개}] \approx 16.4\ \text{TB} \\ \text{Muon 가정:}&amp;\quad 1{,}026{,}407{,}202{,}816\ [\text{개}] \times 12\ [\text{bytes/개}] \approx 12.3\ \text{TB} \\ (\text{추론 FP8:}&amp;\quad 1{,}026{,}407{,}202{,}816\ [\text{개}] \times 1\ [\text{byte/개}] \approx 1.03\ \text{TB}) \end{aligned} </annotation></semantics></math></p>
+<p>학습 메모리는 활성 파라미터가 아니라 <strong>전체</strong> 파라미터를 따른다. 384 [개] 전문가 모두가 언젠가는 기울기를 받고 옵티마이저 상태를 갖기 때문이다. "서빙은 활성을 따르고 학습은 전체를 따른다"는 RL 비용 이중 구조(챕터 6 이후)의 뿌리가 여기 있다.</p>
+<p>손실 숫자도 K2로 다시 보자. 아무것도 모를 때 K2의 손실은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>163</mn><mo>,</mo><mn>840</mn><mo>≈</mo><mn>12.0</mn></mrow><annotation encoding="application/x-tex">\ln 163{,}840 \approx 12.0</annotation></semantics></math> [nats]다. microgpt(3.30 [nats])보다 출발점이 높은 것은 모델이 나빠서가 아니라 고를 토큰이 6,000배 넘게 많기 때문이다. 그래서 <strong>손실 숫자는 어휘가 같은 모델끼리만 직접 비교할 수 있다</strong>. 손실을 e의 지수로 되돌린 e^손실은 <strong>퍼플렉서티(perplexity)</strong>라고 하는데, "평균적으로 몇 개 중에서 고르는 것처럼 헷갈리나"로 읽는다. microgpt는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>3.37</mn></msup><mo>≈</mo><mn>29</mn></mrow><annotation encoding="application/x-tex">e^{3.37} \approx 29</annotation></semantics></math> [개]에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>2.37</mn></msup><mo>≈</mo><mn>10.7</mn></mrow><annotation encoding="application/x-tex">e^{2.37} \approx 10.7</annotation></semantics></math> [개] 수준으로 내려간 것이다.</p>
+<h3 id="s18">2.3 임베딩과 언임베딩의 비중 [챕터 1.4 → 19]</h3>
+<p>4장의 임베딩 표와 언임베딩 행렬은 모두 "어휘 수 × 차원" 크기다. K2는 둘을 따로 둔다(<code>tie_word_embeddings</code> = false).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">K2:</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>163</mn><mo>,</mo><mn>840</mn><mo>×</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>348</mn><mo>,</mo><mn>810</mn><mo>,</mo><mn>240</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>→</mo><mrow><mtext mathvariant="normal">전체의 약 </mtext><mspace width="0.333em"></mspace></mrow><mn>0.23</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mi>%</mi><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">microgpt:</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>27</mn><mo>×</mo><mn>16</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>864</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd><mtd columnalign="right" style="text-align: right; padding-right: 0"></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mo>→</mo><mrow><mtext mathvariant="normal">전체 </mtext><mspace width="0.333em"></mspace></mrow><mn>4</mn><mo>,</mo><mn>192</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mrow><mtext mathvariant="normal">의 약 </mtext><mspace width="0.333em"></mspace></mrow><mn>20.6</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mi>%</mi><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{K2:}&amp;\quad 163{,}840 \times 7{,}168 \times 2 = 2{,}348{,}810{,}240\ [\text{개}] &amp;&amp;\rightarrow \text{전체의 약 } 0.23\ [\%] \\ \text{microgpt:}&amp;\quad 27 \times 16 \times 2 = 864\ [\text{개}] &amp;&amp;\rightarrow \text{전체 } 4{,}192\ [\text{개}]\text{의 약 } 20.6\ [\%] \end{aligned} </annotation></semantics></math></p>
+<p>작은 모델에서는 임베딩이 파라미터의 5분의 1을 차지하지만, 거대 모델에서는 1%도 안 된다. 어휘 수는 수십만 단위에서 멈추는데 건물(층과 MLP)은 계속 커지기 때문이다. 챕터 19의 "임베딩 비중" 실험이 이 차이를 직접 재 본다.</p>
+<h3 id="s19">2.4 어텐션의 크기와 점수 나누기 [챕터 1.5 → 2.1, 3.3]</h3>
+<p>K2의 헤드 하나에서 Q와 K의 내적에 쓰이는 벡터 길이는 192 차원이다. 길이가 긴 벡터끼리 내적하면 값이 커지기 쉽고, 그러면 소프트맥스가 한 토큰에 확률을 몰아 버린다. 그래서 점수를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mtext mathvariant="normal">차원</mtext></msqrt><annotation encoding="application/x-tex">\sqrt{\text{차원}}</annotation></semantics></math>으로 나눈다. K2라면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>192</mn></msqrt><mo>≈</mo><mn>13.9</mn></mrow><annotation encoding="application/x-tex">\sqrt{192} \approx 13.9</annotation></semantics></math>로 나눈다. 4장의 온도 T와 같은 손잡이다. 점수를 나누는 것은 온도를 올리는 것과 같다.</p>
+<p>파라미터로 보면 어텐션은 의외로 작다. K2 어텐션 행렬 전체는 61층 합계 약 6.17 × <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>9</mn></msup><annotation encoding="application/x-tex">10^{9}</annotation></semantics></math> [개]로 전체의 약 0.60 [%]다. 그런데도 어텐션이 비용의 주인공이 되는 이유는, 어텐션 비용이 파라미터가 아니라 <strong>토큰 수 n</strong>을 따르기 때문이다. 5장의 n × n 격자가 <strong>식 ④ 어텐션 연산</strong>과 <strong>식 ② KV 캐시</strong>의 출발점이고, 그 계산은 챕터 2와 3.8에서 한다.</p>
+<h3 id="s20">2.5 MLP가 99%다 [챕터 1.6 → 3.5]</h3>
+<p>6장에서 "파라미터의 대부분이 MLP에 있다"고 했다. K2로 세 보자(<code>config.json</code>의 값으로 계산).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">라우팅 전문가 384개</mtext><mo>×</mo><mtext mathvariant="normal">60층</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>1</mn><mo>,</mo><mn>014</mn><mo>,</mo><mn>686</mn><mo>,</mo><mn>023</mn><mo>,</mo><mn>680</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">공유 전문가 1개</mtext><mo>×</mo><mtext mathvariant="normal">60층</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>2</mn><mo>,</mo><mn>642</mn><mo>,</mo><mn>411</mn><mo>,</mo><mn>520</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">첫 층의 일반 MLP</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>396</mn><mo>,</mo><mn>361</mn><mo>,</mo><mn>728</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right; padding-right: 0"><mtext mathvariant="normal">MLP 계열 합계</mtext></mtd><mtd columnalign="left" style="text-align: left; padding-left: 0"><mspace width="1.0em"></mspace><mn>1</mn><mo>,</mo><mn>017</mn><mo>,</mo><mn>724</mn><mo>,</mo><mn>796</mn><mo>,</mo><mn>928</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">개</mtext><mo stretchy="false" form="postfix">]</mo><mo>→</mo><mrow><mtext mathvariant="normal">전체의 약 </mtext><mspace width="0.333em"></mspace></mrow><mn>99.2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mi>%</mi><mo stretchy="false" form="postfix">]</mo></mtd></mtr></mtable><annotation encoding="application/x-tex"> \begin{aligned} \text{라우팅 전문가 384개} \times \text{60층} &amp;\quad 1{,}014{,}686{,}023{,}680\ [\text{개}] \\ \text{공유 전문가 1개} \times \text{60층} &amp;\quad 2{,}642{,}411{,}520\ [\text{개}] \\ \text{첫 층의 일반 MLP} &amp;\quad 396{,}361{,}728\ [\text{개}] \\[4pt] \text{MLP 계열 합계} &amp;\quad 1{,}017{,}724{,}796{,}928\ [\text{개}] \rightarrow \text{전체의 약 } 99.2\ [\%] \end{aligned} </annotation></semantics></math></p>
+<p>K2의 MLP는 6장의 두 행렬(올림 → ReLU → 내림)과 조금 다르다. 행렬이 세 개다. 올림 행렬을 두 개 두고, 하나는 SiLU를 통과시켜 다른 하나의 출력에 곱하는 "문(gate)"으로 쓴 뒤 내림 행렬을 곱한다. 이것을 <strong>SwiGLU</strong>라고 한다. 전문가 하나는 7,168 → 2,048 → 7,168의 SwiGLU이고 파라미터는 3 × 7,168 × 2,048 = 44,040,192 [개]다. 이름은 "전문가(expert)"지만 정체는 6장의 그 MLP다. 6장의 "행은 질문, 열은 답할 방향"이라는 읽는 법은 행렬이 세 개여도 그대로 통한다(문 행렬이 질문을 하나 더 거는 것뿐이다).</p>
+<h3 id="s21">2.6 같은 놈의 다른 얼굴 (가가 가다)</h3>
+<p>챕터 1의 개념들은 뒤에서 이름을 바꿔 계속 나타난다. 가장 자주 바뀌는 것은 <strong>가중합</strong>이다. 1장에서 뉴런 하나의 가중합으로 처음 나오고, 줄 전체를 모으면 행렬 × 벡터, 즉 <strong>선형층(linear layer)</strong>이 된다. 5장의 Q·K 점수도 내적이므로 같은 계산이고, 6장에서 행렬의 행 하나와 토큰 벡터의 내적이 "질문"이 될 때도 같은 계산이다. 이름이 뉴런, 선형층, 어텐션 점수, MLP 질문으로 바뀌어도 <strong>곱해서 더하기</strong>라는 놈은 하나다. 차이는 곱하는 상대가 파라미터냐 활성값이냐뿐이다.</p>
+<p><strong>손실</strong>도 여러 얼굴을 한다. 2장의 교차 엔트로피, 코드의 <code>loss_t = -log P</code>, nats·bits라는 단위, e^손실인 퍼플렉서티는 모두 "정답에 준 확률이 얼마나 낮았나"를 다른 눈금으로 읽은 것이다. 챕터 4에서 사전학습 손실과 SFT 손실이 "같은 식"이라는 말이 나오는데, 둘 다 이 −log P이기 때문이다.</p>
+<p><strong>역전파</strong>는 구현에서 이름이 많다. 연쇄 법칙, 역방향 자동미분(reverse-mode autodiff), micrograd의 <code>backward()</code>, PyTorch의 <code>loss.backward()</code>는 모두 3장의 "책임을 뒤에서 앞으로 나누기"다.</p>
+<p><strong>온도</strong>는 두 곳에 나온다. 4장의 샘플링 온도 T와 2.4의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>d</mi></msqrt><annotation encoding="application/x-tex">\sqrt{d}</annotation></semantics></math> 나누기는 둘 다 소프트맥스에 들어가기 전에 점수를 나누는 같은 손잡이다. 챕터 12의 "Pass@1(T = 0.6)"에서 다시 만난다.</p>
+<p><strong>MLP</strong>는 FFN(Feed-Forward Network), SwiGLU 블록, 그리고 챕터 3.5의 MoE <strong>전문가</strong>라는 이름으로 나타난다. 전문가 하나 = MLP 하나다.</p>
+<p><strong>경사하강법</strong>은 챕터 5.3에서 의외의 얼굴로 나온다. "맥락 안 학습(ICL)은 실행 중의 경사하강법처럼 볼 수 있다"는 주장이다. 2장의 산 내려가기가 그 챕터에서 어떤 의미로 쓰이는지 견주어 보면 좋다.</p>
+<h3 id="s22">2.7 닮았지만 다른 놈</h3>
+<p>가장 자주 헷갈리는 쌍은 <strong>파라미터와 활성값</strong>이다. 둘 다 "모델 안의 숫자"지만 파라미터는 학습 후 고정되는 다이얼이고 식 ①을 결정하며, 활성값은 토큰마다 새로 계산되고 식 ②의 KV 캐시가 바로 이것이다. 여기에 세 번째 이웃이 있다. <strong>하이퍼파라미터(hyperparameter)</strong>는 사람이 학습 전에 정하는 설정값(층 수, 차원 7,168, 학습률, 온도)으로, 경사하강법이 건드리지 않는다. config.json에 적힌 숫자 대부분이 하이퍼파라미터다.</p>
+<p><strong>어텐션 가중치와 모델 가중치</strong>도 이름이 같아 헷갈린다. 모델 가중치(W_Q 등)는 파라미터이고, 어텐션 가중치(소프트맥스로 나온 "누구를 얼마나 볼지" 비율)는 활성값이다. 파라미터 수를 셀 때 어텐션 가중치는 0개다.</p>
+<p><strong>경사하강법과 역전파</strong>는 짝으로 다니지만 하는 일이 다르다. 역전파는 "기울기를 구하는 방법"이고, 경사하강법(과 Adam, Muon 같은 변형)은 "구한 기울기로 다이얼을 돌리는 규칙"이다. 역전파 없이 기울기를 다른 방법으로 구할 수도 있고, 같은 기울기로 다른 옵티마이저를 쓸 수도 있다.</p>
+<p><strong>손실과 정확도</strong>도 다르다. 손실은 정답에 준 확률까지 반영하는 연속값이라 미분할 수 있고, 정확도(맞힌 비율)는 계단처럼 변해 미분할 수 없어 학습 신호로 못 쓴다. 그래서 학습은 손실로 하고 평가는 정확도로 하는 일이 많다(챕터 12).</p>
+<p>마지막으로 <strong>뉴런과 개념</strong>이다. 6장의 중첩 때문에 뉴런 하나 ≠ 개념 하나다. "7,168 [차원]이니 개념도 7,168개"라는 생각은 틀렸다. 차원 수는 "완전히 수직인 방향"의 상한일 뿐이고, 저장되는 개념의 수를 정하지 않는다.</p>
+<hr />
+<h2 id="s23">3부 정리와 점검</h2>
+<h3 id="s24">3.1 분류 지도 (챕터 1 하위 지도)</h3>
+<p>대분류는 "학습된 기계에서 그 개념이 무슨 역할인가" 하나의 기준으로 나눴다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대분류</th>
+<th>중분류</th>
+<th>소분류</th>
+<th>챕터</th>
+<th>다섯 식과의 관계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 기계의 재료</td>
+<td>1.1 숫자의 두 종류</td>
+<td>파라미터(가중치·편향) / 활성값</td>
+<td>1.1</td>
+<td>파라미터 → 식 ①, 활성값 → 식 ②</td>
+</tr>
+<tr>
+<td></td>
+<td>1.2 뉴런 하나의 계산</td>
+<td>가중합 / 활성화 함수(시그모이드·ReLU·SiLU)</td>
+<td>1.1</td>
+<td>가중합의 곱+덧셈 → 식 ③의 "2"</td>
+</tr>
+<tr>
+<td></td>
+<td>1.3 설정값</td>
+<td>하이퍼파라미터(층 수·차원·학습률·온도)</td>
+<td>1.1, 1.4</td>
+<td>식의 계수(층 수, 차원)</td>
+</tr>
+<tr>
+<td>2. 배우는 방법</td>
+<td>2.1 틀림 재기</td>
+<td>손실 / 교차 엔트로피 / nats·퍼플렉서티</td>
+<td>1.2</td>
+<td>— (학습 목표)</td>
+</tr>
+<tr>
+<td></td>
+<td>2.2 내려가기</td>
+<td>그래디언트 / 경사하강법 / 학습률 / 미니배치</td>
+<td>1.2</td>
+<td>학습 메모리 = 식 ①의 정밀도 확장(12~16 bytes/개)</td>
+</tr>
+<tr>
+<td></td>
+<td>2.3 책임 나누기</td>
+<td>순전파 / 역전파 / 연쇄 법칙 / += 누적</td>
+<td>1.3</td>
+<td>학습 연산 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 3 × 식 ③</td>
+</tr>
+<tr>
+<td>3. GPT의 부품</td>
+<td>3.1 들어가고 나오기</td>
+<td>토큰 / 임베딩 / 언임베딩 / 로짓 / 소프트맥스 / 온도 / 자기회귀</td>
+<td>1.4</td>
+<td>임베딩 = 식 ①의 일부(K2 0.23 %)</td>
+</tr>
+<tr>
+<td></td>
+<td>3.2 토큰끼리 섞기</td>
+<td>Q·K·V / 내적 점수 / 어텐션 가중치 / 인과 마스크 / 멀티헤드</td>
+<td>1.5</td>
+<td>n × n 격자 → 식 ②④ (챕터 2, 3.8)</td>
+</tr>
+<tr>
+<td></td>
+<td>3.3 사실 꺼내기</td>
+<td>MLP(올림·활성화·내림) / SwiGLU / 중첩</td>
+<td>1.6</td>
+<td>MLP = 식 ①의 99.2 %(K2), 전문가 → 챕터 3.5</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s25">3.2 통과 기준</h3>
+<p>다섯 가지가 모두 되면 챕터 1을 통과한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>기준</th>
+<th>할 수 있어야 하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 말로 설명</td>
+<td>책을 덮고 1~6장을 각각 비유 한 문장 + 정의 한 문장으로 말한다 (다이얼 / 안개 낀 산 / 책임 나누기 / 다음 토큰 확률 함수 / 쪽지 교환 / 행은 질문·열은 답)</td>
+</tr>
+<tr>
+<td>② 손으로 계산</td>
+<td>임의의 층 구성의 파라미터 수, 찍기 손실 ln V, 작은 식의 역전파, 소프트맥스와 온도, K2의 식 ①·③과 학습 연산을 단위까지 계산한다</td>
+</tr>
+<tr>
+<td>③ 분류</td>
+<td>3.1 표를 백지에 대분류 → 중분류까지 쓰고, 각 개념이 파라미터 쪽인지 활성값 쪽인지 말한다</td>
+</tr>
+<tr>
+<td>④ 알아보기</td>
+<td>선형층·어텐션 점수·MLP 질문이 모두 "가중합"이고, <code>loss_t = -log P</code>·퍼플렉서티·교차 엔트로피가 같은 놈임을 알아본다</td>
+</tr>
+<tr>
+<td>⑤ 이웃과 구분</td>
+<td>파라미터 vs 활성값 vs 하이퍼파라미터, 어텐션 가중치 vs 모델 가중치, 역전파 vs 경사하강법을 한 문장씩 구분한다</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s26">3.3 확인문제와 답</h3>
+<p><strong>Q1. (말로 설명)</strong> 읽기 전 질문 1번에 답하라. 손글씨 "7"을 알아보는 기계 안에 "7의 규칙"은 어떤 모양으로 들어 있나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>규칙 문장은 어디에도 없다. 있는 것은 가중치(다이얼 값)의 배치다. 어떤 뉴런의 가중치가 "위쪽 가로줄 칸은 양수, 주변은 음수"로 놓여 있으면 그 뉴런은 위 가로획이 있을 때 켜진다. 이런 부분 특징들의 조합이 층을 지나며 쌓여 마지막 줄의 "7" 뉴런을 켠다 (1.1).</p>
+</details>
+
+<p><strong>Q2. (계산)</strong> 입력 512, 은닉 2,048, 출력 512인 MLP(편향 포함)의 파라미터 수는? 같은 크기의 SwiGLU(편향 없음, 행렬 3개)라면?</p>
+<details>
+
+<summary>답</summary>
+
+<p>일반 MLP: 512 × 2,048 + 2,048 + 2,048 × 512 + 512 = 1,048,576 + 2,048 + 1,048,576 + 512 = <strong>2,099,712 [개]</strong>. SwiGLU: 3 × 512 × 2,048 = <strong>3,145,728 [개]</strong>. 행렬이 하나 더 있어 약 1.5 [배]다 (1.1, 2.5).</p>
+</details>
+
+<p><strong>Q3. (계산)</strong> 어휘가 50,000 [토큰]인 모델의 학습 시작 손실이 약 10.8 [nats]였다. 이 모델은 출발할 때 찍기 수준이었나? 학습 후 손실 2.0 [nats]는 퍼플렉서티로 몇인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>50</mn><mo>,</mo><mn>000</mn><mo>≈</mo><mn>10.82</mn></mrow><annotation encoding="application/x-tex">\ln 50{,}000 \approx 10.82</annotation></semantics></math> [nats]이므로 찍기 수준에서 출발했다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>2.0</mn></msup><mo>≈</mo><mn>7.4</mn></mrow><annotation encoding="application/x-tex">e^{2.0} \approx 7.4</annotation></semantics></math> — 평균적으로 약 7.4 [개] 후보 중 고르는 정도로 헷갈린다 (1.2, 2.2).</p>
+</details>
+
+<p><strong>Q4. (계산)</strong> <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mi>b</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>a</mi><mo>=</mo><mn>1</mn><mo>,</mo><mspace width="0.222em"></mspace><mi>b</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">L = (a + b) \times b,\ a = 1,\ b = 2</annotation></semantics></math></span>. 순전파 값과 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>a</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>b</mi></mrow><annotation encoding="application/x-tex">\partial L/\partial a,\ \partial L/\partial b</annotation></semantics></math></span>를 구하고, b의 기울기에서 += 가 어떻게 쓰이는지 설명하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>3</mn><mo>×</mo><mn>2</mn><mo>=</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">L = 3 \times 2 = 6</annotation></semantics></math>. <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>a</mi><mo>=</mo><mi>b</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\partial L/\partial a = b = 2</annotation></semantics></math></span>. b는 두 길로 L에 들어간다. (a + b)를 통해서는 "바깥 곱의 상대" b = 2, 곱의 오른쪽 인자로서는 (a + b) = 3. 두 길을 더해 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>L</mi><mi>/</mi><mi>∂</mi><mi>b</mi><mo>=</mo><mn>2</mn><mo>+</mo><mn>3</mn><mo>=</mo></mrow><annotation encoding="application/x-tex">\partial L/\partial b = 2 + 3 =</annotation></semantics></math></span> <strong>5</strong>. 검산: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>=</mo><mn>2.01</mn></mrow><annotation encoding="application/x-tex">b = 2.01</annotation></semantics></math>이면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>3.01</mn><mo>×</mo><mn>2.01</mn><mo>=</mo><mn>6.0501</mn></mrow><annotation encoding="application/x-tex">L = 3.01 \times 2.01 = 6.0501</annotation></semantics></math></span>, 0.01의 약 5배 (1.3).</p>
+</details>
+
+<p><strong>Q5. (K2 계산)</strong> K2 활성 파라미터 32,860,471,296 [개]로 ① 토큰 1개 추론 연산, ② 토큰 1개 학습 연산, ③ 15.5조 [토큰] 사전학습 총연산을 구하라. 각각 다섯 식의 어느 항과 연결되나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 2 × 32.86B <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> <strong>65.7 GFLOPs</strong> — 식 ③ 그대로. ② 6 × 32.86B <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> <strong>197 GFLOPs</strong> — 식 ③ × 3 (순전파 1 + 역전파 2). ③ <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>197</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup><mo>×</mo><mn>15.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup><mo>≈</mo></mrow><annotation encoding="application/x-tex">197 \times 10^{9} \times 15.5 \times 10^{12} \approx</annotation></semantics></math></span> <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.06</mn><mo>×</mo><msup><mn>10</mn><mn>24</mn></msup></mrow><annotation encoding="application/x-tex">3.06 \times 10^{24}</annotation></semantics></math> FLOPs</strong> (2.2).</p>
+</details>
+
+<p><strong>Q6. (구분)</strong> "K2는 활성 파라미터가 32.9B이니, 학습 때 옵티마이저 상태도 32.9B × 12 [bytes]면 된다"는 주장의 오류는?</p>
+<details>
+
+<summary>답</summary>
+
+<p>옵티마이저 상태와 기울기는 <strong>전체</strong> 파라미터마다 필요하다. 384 [개] 전문가 모두 학습 중 언젠가 선택되어 기울기를 받는다. 1.03T × 12 [bytes] <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 12.3 TB(Muon 가정)가 맞는 어림이다. 활성 파라미터가 줄이는 것은 토큰당 연산(식 ③)이다 (2.2).</p>
+</details>
+
+<p><strong>Q7. (구분)</strong> 어텐션 헤드가 64 [개]인 모델에서 어떤 문장의 "어텐션 가중치"를 그림으로 출력했더니 숫자가 수천 개였다. 이 숫자들을 모델의 파라미터 수에 더해야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>아니다. 어텐션 가중치는 소프트맥스로 나온 "누구를 얼마나 볼지"의 비율로, 입력 문장마다 새로 계산되는 <strong>활성값</strong>이다. 파라미터는 그 비율을 만드는 W_Q, W_K, W_V, W_O 행렬의 원소다 (1.5, 2.7).</p>
+</details>
+
+<p><strong>Q8. (알아보기)</strong> 어떤 논문이 "우리는 각 토큰 표현에 대해 학습된 패턴 벡터 집합과의 유사도를 구하고, 임계값을 넘는 패턴에 대응하는 출력 벡터를 더해 준다"고 썼다. MLP라는 단어는 없다. 이놈은 누구인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>MLP다. "패턴 벡터와의 유사도" = 올림 행렬의 행과의 내적(질문), "임계값을 넘는" = 편향 + ReLU, "대응하는 출력 벡터를 더함" = 내림 행렬의 열(답할 방향). 6장의 Michael Jordan 그림 그대로다 (1.6, 2.6).</p>
+</details>
+
+<p><strong>Q9. (알아보기)</strong> 서빙 엔진 설정에서 <code>temperature=0.6</code>을, 어텐션 코드에서 <code>scores / math.sqrt(head_dim)</code>을 봤다. 둘은 같은 놈인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>같은 손잡이다. 둘 다 소프트맥스에 넣기 전에 점수를 나눠 확률 분포의 뾰족함을 조절한다. 나누는 수가 클수록 분포가 평평해진다. 다른 점은 적용 위치뿐이다 — 하나는 마지막 토큰 샘플링, 하나는 층마다의 어텐션 점수 (1.4, 2.4).</p>
+</details>
+
+<p><strong>Q10. (설명)</strong> 읽기 전 질문 5번에 답하고, 왜 "MLP의 1,234번 뉴런 = 농구 담당"처럼 깔끔하게 말할 수 없는지 설명하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>'농구'는 MLP 행렬 속의 방향으로 들어 있다. 올림 행렬의 어떤 행이 "Michael이면서 Jordan인가"를 묻고, 그 뉴런이 켜지면 내림 행렬의 해당 열이 농구 방향을 토큰 벡터에 더한다. 하지만 실제 모델은 차원보다 훨씬 많은 개념을 거의 수직인 방향들로 <strong>겹쳐</strong> 저장한다(중첩). 그래서 뉴런 하나가 여러 개념에 조금씩 반응하고, 개념 하나는 여러 뉴런에 흩어져 있다 (1.6).</p>
+</details>
+
+<hr />
+<h2 id="s27">부록</h2>
+<h3 id="s28">부록 A. 측정값·계산표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>계산</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3Blue1Brown 숫자 분류기 파라미터</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>784</mn><mo>⋅</mo><mn>16</mn><mo>+</mo><mn>16</mn><mo>⋅</mo><mn>16</mn><mo>+</mo><mn>16</mn><mo>⋅</mo><mn>10</mn><mo>+</mo><mn>42</mn></mrow><annotation encoding="application/x-tex">784 \cdot 16 + 16 \cdot 16 + 16 \cdot 10 + 42</annotation></semantics></math></span></td>
+<td>13,002 [개]</td>
+</tr>
+<tr>
+<td>microgpt 찍기 손실</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>27</mn></mrow><annotation encoding="application/x-tex">\ln 27</annotation></semantics></math></td>
+<td>3.30 [nats] = 4.75 [bits]</td>
+</tr>
+<tr>
+<td>K2 찍기 손실</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>163</mn><mo>,</mo><mn>840</mn></mrow><annotation encoding="application/x-tex">\ln 163{,}840</annotation></semantics></math></td>
+<td>12.01 [nats] = 17.32 [bits]</td>
+</tr>
+<tr>
+<td>microgpt 퍼플렉서티 (시작 → 끝)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mn>3.37</mn></msup><mo>→</mo><msup><mi>e</mi><mn>2.37</mn></msup></mrow><annotation encoding="application/x-tex">e^{3.37} \rightarrow e^{2.37}</annotation></semantics></math></span></td>
+<td>약 29 → 약 10.7 [개]</td>
+</tr>
+<tr>
+<td>K2 전체 파라미터</td>
+<td><code>config.json</code>의 값으로 계산</td>
+<td>1,026,407,202,816 [개]</td>
+</tr>
+<tr>
+<td>K2 활성 파라미터</td>
+<td>같은 계산</td>
+<td>32,860,471,296 [개]</td>
+</tr>
+<tr>
+<td>K2 식 ① (FP8)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.026</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup><mo>×</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">1.026 \times 10^{12} \times 1</annotation></semantics></math></span> [byte/개]</td>
+<td>약 1,026 GB</td>
+</tr>
+<tr>
+<td>K2 식 ③</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>32.86</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">2 \times 32.86 \times 10^{9}</annotation></semantics></math></td>
+<td>약 65.7 GFLOPs/토큰</td>
+</tr>
+<tr>
+<td>K2 학습 연산 / 토큰</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mo>×</mo><mn>32.86</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">6 \times 32.86 \times 10^{9}</annotation></semantics></math></td>
+<td>약 197 GFLOPs/토큰</td>
+</tr>
+<tr>
+<td>K2 사전학습 총연산</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>197</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup><mo>×</mo><mn>15.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">197 \times 10^{9} \times 15.5 \times 10^{12}</annotation></semantics></math></span></td>
+<td>약 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.06</mn><mo>×</mo><msup><mn>10</mn><mn>24</mn></msup></mrow><annotation encoding="application/x-tex">3.06 \times 10^{24}</annotation></semantics></math> FLOPs</td>
+</tr>
+<tr>
+<td>K2 임베딩 + 언임베딩</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>163</mn><mo>,</mo><mn>840</mn><mo>×</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">163{,}840 \times 7{,}168 \times 2</annotation></semantics></math></span></td>
+<td>2,348,810,240 [개] (0.23 %)</td>
+</tr>
+<tr>
+<td>microgpt 임베딩 + 출력층</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>27</mn><mo>×</mo><mn>16</mn><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">27 \times 16 \times 2</annotation></semantics></math></td>
+<td>864 [개] (20.6 %)</td>
+</tr>
+<tr>
+<td>K2 어텐션 전체</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>101</mn><mo>,</mo><mn>122</mn><mo>,</mo><mn>048</mn><mo>×</mo><mn>61</mn></mrow><annotation encoding="application/x-tex">101{,}122{,}048 \times 61</annotation></semantics></math></td>
+<td>6,168,444,928 [개] (0.60 %)</td>
+</tr>
+<tr>
+<td>K2 MLP 계열 전체</td>
+<td>라우팅 + 공유 + 일반 MLP</td>
+<td>1,017,724,796,928 [개] (99.2 %)</td>
+</tr>
+<tr>
+<td>K2 전문가 1개 (SwiGLU)</td>
+<td><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>7</mn><mo>,</mo><mn>168</mn><mo>×</mo><mn>2</mn><mo>,</mo><mn>048</mn></mrow><annotation encoding="application/x-tex">3 \times 7{,}168 \times 2{,}048</annotation></semantics></math></span></td>
+<td>44,040,192 [개]</td>
+</tr>
+<tr>
+<td>K2 점수 나눗수</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mn>192</mn></msqrt><annotation encoding="application/x-tex">\sqrt{192}</annotation></semantics></math></td>
+<td>약 13.9</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s29">부록 B. 추정과 가정</h3>
+<ul>
+<li><strong>학습 연산 6 × 파라미터 × 토큰</strong>: 순전파 2 + 역전파 4의 근사. 어텐션 연산(n에 비례), 임베딩 조회(곱셈이 아니라 표 조회) 등은 무시했다.</li>
+<li><strong>식 ③의 활성 파라미터</strong>: 임베딩 표 조회도 2 [FLOPs/개]로 세는 셈이라 약간 과대 계산이다(임베딩 11.7억 [개] × 2 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≈</mo><annotation encoding="application/x-tex">\approx</annotation></semantics></math> 2.3 GFLOPs, 전체의 약 3.6 %).</li>
+<li><strong>H200 215만 GPU·시간</strong>: H200 bf16 이론치 989 TFLOPS와 효율 40 %를 <strong>가정</strong>한 환산. K2가 실제로 어떤 하드웨어로, 얼마 동안 학습했는지는 이 노트에서 확인하지 않았다.</li>
+<li><strong>학습 메모리 16 / 12 [bytes/개]</strong>: AdamW 혼합정밀도의 통상 배치와, Muon이 모멘트를 하나만 둔다는 점에서 뺀 <strong>추정</strong>. 분산 학습의 샤딩, 활성값 저장(체크포인팅)은 포함하지 않았다.</li>
+<li><strong>중첩</strong>: 아직 가설이며 실제 모델에서의 완전한 기계적 이해는 미해결이다(R1-7, R3).</li>
+</ul>
+<h3 id="s30">부록 C. 참고 자료</h3>
+<ul>
+<li>R1. 3Blue1Brown, Neural Networks 시리즈 목록 — <a href="https://www.3blue1brown.com/topics/neural-networks">https://www.3blue1brown.com/topics/neural-networks</a>
+<ul>
+<li>R1-1. <em>But what is a Neural Network?</em> (1장) — <a href="https://www.youtube.com/watch?v=aircAruvnKk">https://www.youtube.com/watch?v=aircAruvnKk</a></li>
+<li>R1-2. <em>Gradient descent, how neural networks learn</em> (2장) — <a href="https://www.youtube.com/watch?v=IHZwWFHWa-w">https://www.youtube.com/watch?v=IHZwWFHWa-w</a></li>
+<li>R1-3. <em>What is backpropagation really doing?</em> (3장) — <a href="https://www.youtube.com/watch?v=Ilg3gGewQ5U">https://www.youtube.com/watch?v=Ilg3gGewQ5U</a></li>
+<li>R1-4. <em>Backpropagation calculus</em> (4장, 미적분 버전) — <a href="https://www.youtube.com/watch?v=tIeHLnjs5U8">https://www.youtube.com/watch?v=tIeHLnjs5U8</a></li>
+<li>R1-5. <em>But what is a GPT? Visual intro to Transformers</em> (5장) — <a href="https://www.youtube.com/watch?v=wjZofJX0v4M">https://www.youtube.com/watch?v=wjZofJX0v4M</a></li>
+<li>R1-6. <em>Visualizing Attention, a Transformer's Heart</em> (6장) — <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">https://www.youtube.com/watch?v=eMlx5fFNoYc</a></li>
+<li>R1-7. <em>How might LLMs store facts</em> (7장) — 글 버전 <a href="https://3blue1brown.com/lessons/mlp">https://3blue1brown.com/lessons/mlp</a></li>
+</ul></li>
+<li>R3. Elhage et al., <em>Toy Models of Superposition</em> (Anthropic, 2022) — <a href="https://transformer-circuits.pub/2022/toy_model/index.html">https://transformer-circuits.pub/2022/toy_model/index.html</a></li>
+<li>R4. Kimi K2 <code>config.json</code> — <a href="https://huggingface.co/moonshotai/Kimi-K2-Instruct/blob/main/config.json">https://huggingface.co/moonshotai/Kimi-K2-Instruct/blob/main/config.json</a></li>
+<li>R5. Kimi Team, <em>Kimi K2: Open Agentic Intelligence</em> — <a href="https://arxiv.org/pdf/2507.20534">https://arxiv.org/pdf/2507.20534</a> (15.5T 토큰, MuonClip)</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>3Blue1Brown 신경망·딥러닝 시리즈 (Grant Sanderson)</li><li>Welch Labs, Neural Networks Demystified / How Models Learn 시리즈</li><li>Elhage et al., Toy Models of Superposition (Anthropic, 2022)</li><li>Kimi Team, Kimi K2: Open Agentic Intelligence (arXiv 2507.20534)와 공개 config.json</li></ul></section>
+<p class="turn"><a href="llm-overview.html">← LLM 한 바퀴</a><a href="transformer.html">Transformer 기초 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

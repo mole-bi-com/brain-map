@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실제 환경의 강화학습 고리 · 공부 노트</title>
+<meta name="description" content="로봇이 현장에서 스스로 나아지는 법">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 뇌: VLA 모델</p>
+<h1>실제 환경의 강화학습 고리</h1>
+<p class="sub">로봇이 현장에서 스스로 나아지는 법</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s2">0부 큰 그림</a></li><li class="l2"><a href="#s5">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s15">2부 두 번째 읽기 (정확한 정의와 계산)</a></li><li class="l2"><a href="#s22">3부 정리와 점검</a></li><li class="l2"><a href="#s30">부록</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p><strong>위치</strong> 5부 체화 축(embodied axis) 챕터 49 「VLA 학습: 사람 영상에서 RL까지」, 절 49.3 RL-VLA <strong>앞 절</strong> 49.2 모방학습(imitation learning) · <strong>뒤 절</strong> 49.4 문맥 내 적응, 49.5 시뮬→실제(sim2real) <strong>기준일</strong> 2026-12-23 <strong>표기</strong> <strong>[확인]</strong> 원문에서 직접 확인, <strong>[추정]</strong> 내 계산이나 가정. 출처 등급은 <strong>A</strong> 원문 본문을 직접 읽음, <strong>B</strong> 원문을 요약 도구로 읽어 표까지 대조하지는 못함, <strong>C</strong> 기사 등 2차 자료 <strong>실행 여부</strong> 부록 A의 코드는 실제로 돌렸고 본문의 숫자는 그 출력이다(Python 3.13, numpy, 약 4초).</p>
+</blockquote>
+<p><strong>한 문장 요약.</strong> 실환경 강화학습 루프는 로봇이 실제로 해 보고, 성공과 실패를 판정하고, 그 기록으로 정책을 고쳐 다시 로봇에 돌려보내는 순환이며, 로봇이 늘수록 병목은 학습 알고리즘보다 <strong>판정, 정리(리셋), 비교 실험의 표본 수</strong>로 옮겨 간다.</p>
+<hr />
+<h2 id="s1">읽기 전에: 용어 없이 던지는 질문 다섯 개</h2>
+<p>먼저 답을 적어 보고 읽는다. 1부를 다 읽으면 두세 문장으로 답할 수 있어야 한다.</p>
+<ol type="1">
+<li>로봇 400대가 5분마다 경험을 모은다. 하루면 로봇 한 대가 몇 년 일한 셈일까?</li>
+<li>실패한 동작은 따라 하면 안 된다. 그러면 실패 기록은 어디에 쓸까?</li>
+<li>"성공했다"는 누가 정할까? 그 심판이 가끔 틀리면 로봇은 무엇을 배울까?</li>
+<li>새 방법이 성공률을 56 %에서 60 %로 올렸다고 한다. 몇 번 해 봐야 우연이 아니라고 말할 수 있을까?</li>
+<li>처음부터 시행착오로 배우면 될 텐데, 왜 다들 사람 시연부터 시작할까?</li>
+</ol>
+<hr />
+<h2 id="s2">0부 큰 그림</h2>
+<h3 id="s3">이 절의 자리</h3>
+<p>챕터 49는 VLA(시각-언어-행동 모델, Vision-Language-Action model)가 무엇을 먹고 자라는지를 데이터가 생기는 순서로 따라간다. 사람 영상과 원격조종 기록이 먼저 오고(49.1), 그것을 따라 하는 모방학습이 온다(49.2). 그런데 따라 하기만으로는 시연에 없던 상황에서 무너진다. 49.3은 그다음 단계, 로봇이 <strong>자기 시도의 결과</strong>로 배우는 자리다. 이 노트는 그 단계를 2026년의 실제 사례로 살펴본다.</p>
+<p><strong>복습 두 가지.</strong> 챕터 24의 지도 미세조정(supervised fine-tuning, SFT)은 정답을 주고 그 정답의 확률을 올리는 학습이었다. 모방학습은 정답 자리에 사람의 동작을 넣은 것이다. 챕터 6의 GRPO는 같은 문제에 답을 여러 개 뽑아, 그룹 평균보다 나은 답의 확률을 올리고 못한 답은 내렸다. 이때 그룹이 <strong>전부 실패하면</strong> 모두가 평균과 같아 배울 것이 0이 된다. 로봇에서는 이 문제가 훨씬 비싸다. 답 하나를 뽑는 데 몇 초가 아니라 몇 분이 걸리기 때문이다.</p>
+<h3 id="s4">이웃과 나눠 보기</h3>
+<p>나누는 기준은 하나, <strong>배우는 데 쓰는 결과가 어디서 오는가</strong>다.</p>
+<pre><code>로봇이 배우는 법
+├─ 남이 한 것에서
+│   ├─ 모방학습: 사람 시연을 그대로 (ACT, Diffusion Policy)
+│   └─ 교정 모방: 로봇이 하다 막히면 사람이 고쳐 줌 (HG-DAgger)
+├─ 자기가 해 본 것에서
+│   ├─ 오프라인 강화학습: 쌓아 둔 기록만으로, 한 번에 크게 (RECAP)
+│   ├─ 온라인 강화학습: 해 보면서 바로바로 (HIL-SERL, LWD의 온라인 단계)
+│   └─ 플릿(fleet, 로봇 떼) 루프: 여러 대가 나눠 해 보고 함께 배움 (CEL, 더 루프)
+└─ 상상 속에서 해 본 것에서
+    ├─ 시뮬레이터 강화학습 (49.5)
+    └─ 월드 모델(world model) 강화학습 (Rehearsal)</code></pre>
+<p>플릿 루프는 알고리즘 이름이 아니라 <strong>운영 방식</strong>의 이름이다. 그 안에 온라인 강화학습을 넣을 수도, 성공한 기록만 골라 모방하는 방법을 넣을 수도 있다. 이 구분이 이 노트에서 가장 자주 쓰인다.</p>
+<hr />
+<h2 id="s5">1부 이야기 (첫 읽기)</h2>
+<h3 id="s6">1장. Figure가 실제로 말한 것</h3>
+<p>2026년 12월 22일 Figure는 「The Loop」를 공개했다(R1, A). 회사가 밝힌 것은 이렇다. 로봇 400대가 가정집처럼 꾸민 싱크대와 식기세척기 앞에서 밤낮으로 설거지를 하고 그릇을 넣는다. 5분마다 400대가 성공과 실패를 모두 한곳에 올린다. 회사는 그 데이터로 가장 큰 모델을 미세조정하고, 고친 정책(policy, 상황을 보고 동작을 정하는 모델)을 무선으로 다시 내려보낸다. 로봇을 여러 조로 나눠 서로 다른 학습 알고리즘과 보상을 동시에 시험할 수 있다는 점도 강조한다.</p>
+<p>소식을 전한 게시글의 말을 원문과 맞춰 보면 이렇다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>게시글의 말</th>
+<th>원문 대조</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>로봇 400대</td>
+<td><strong>[확인]</strong></td>
+</tr>
+<tr>
+<td>5분마다 성공과 실패를 모음</td>
+<td><strong>[확인]</strong> "5분마다 올린다"는 공식 글. "한 바퀴 전체가 약 5분"은 대표의 X 글을 옮긴 기사(R2, C)</td>
+</tr>
+<tr>
+<td>다시 학습시켜 400대에 배포</td>
+<td><strong>[확인]</strong> 회사의 설명</td>
+</tr>
+<tr>
+<td>"똑똑해진" AI</td>
+<td><strong>근거 없음.</strong> 성공률도 학습 곡선도 공개하지 않았다</td>
+</tr>
+<tr>
+<td>로봇 훈련소</td>
+<td>대체로 맞다. 고객 현장이 아니라 <strong>학습 방법을 연구하는 시설</strong>이다</td>
+</tr>
+</tbody>
+</table></div>
+<p>공개하지 않은 것이 더 중요하다. 어떤 알고리즘인지, 보상을 어떻게 주는지, 성공을 누가 판정하는지, 사람이 얼마나 개입하는지, 그릇을 누가 되돌려 놓는지, 안전을 어떻게 지키는지가 모두 빠져 있다. <strong>Figure가 근거로 든 논문은 없다.</strong> 그래서 아래 논문들은 "Figure가 쓰는 방법"이 아니라 "같은 문제를 공개적으로 푼 사례"로 읽어야 한다. 회사 스스로도 이 일을 안정적으로 하는 법은 로봇공학에서 가장 큰 미해결 질문 중 하나라고 적었다.</p>
+<p>1번 질문에 답해 보자. 400대가 5분 일하면</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>400</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">대</mtext><mo stretchy="false" form="postfix">]</mo><mo>×</mo><mn>5</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">분</mtext><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mn>2</mn><mo>,</mo><mn>000</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">로봇·분</mtext><mo stretchy="false" form="postfix">]</mo><mo>≈</mo><mn>33.3</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">로봇·시간</mtext><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex"> 400\ [\text{대}] \times 5\ [\text{분}] = 2{,}000\ [\text{로봇·분}] \approx 33.3\ [\text{로봇·시간}] </annotation></semantics></math></p>
+<p>이고, 쉬지 않는다면 하루 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>400</mn><mo>×</mo><mn>24</mn><mo>=</mo><mn>9</mn><mo>,</mo><mn>600</mn></mrow><annotation encoding="application/x-tex">400 \times 24 = 9{,}600</annotation></semantics></math> 로봇·시간이다. 한 대가 400일 일한 양이다. 구글의 2021년 연구 MT-Opt가 로봇 7대로 57일 동안 모은 양이 바로 9,600 로봇·시간이었다(R9, B). 다만 이것은 상한이다. 뒤에 볼 96대 실험에서는 실제로 움직이던 로봇이 평균 65대(68 %)였다. 같은 비율이면 하루 약 6,500 로봇·시간이다 <strong>[추정]</strong>.</p>
+<p>그렇다면 이 많은 경험으로 정확히 무엇을 고치는 걸까?</p>
+<h3 id="s7">2장. 다섯 칸짜리 고리</h3>
+<ol type="1">
+<li><strong>해 본다</strong>: 로봇 여러 대</li>
+<li><strong>판정한다</strong>: 성공 / 실패</li>
+<li><strong>섞는다</strong>: 시연 + 성공 + 실패</li>
+<li><strong>고친다</strong>: 정책 갱신</li>
+<li><strong>내려보낸다</strong>: 새 정책 배포, 그리고 다시 ①로</li>
+</ol>
+<p>①을 할 때마다 <strong>정리와 리셋</strong>이 필요하다.</p>
+<p>요리 학원에 비유하면 이렇다. 수강생 400명이 동시에 같은 요리를 하고(①), 맛을 본 심사위원이 합격 여부를 적고(②), 그날의 기록을 교재와 섞고(③), 교재를 고쳐(④), 다음 수업에 나눠 준다(⑤). 그런데 누군가는 매번 <strong>조리대를 치워야</strong> 한다. 이 비유가 틀리는 곳도 있다. 수강생은 저마다 배우지만, 로봇 400대는 <strong>머리 하나를 나눠 쓴다</strong>. 한 대의 실수가 모두의 교재가 된다.</p>
+<p>논문들은 이 다섯 칸을 서로 다르게 채웠다. 그 차이를 보는 것이 이 절의 핵심이다.</p>
+<h3 id="s8">3장. 96대로 해 본 사람들: CEL</h3>
+<p>내가 찾은 공개 연구 가운데 더 루프와 규모가 가장 가까운 것은 칭화대와 중국 로봇 회사 AgiBot(智元 Zhìyuán) 등이 2026년 10월에 낸 <strong>CEL(집단 경험 학습, Collective Experience Learning)</strong>이다(R3, A). 양팔 로봇 AgiBot G2를 최대 96대까지 돌려, 꽃꽂이, 옷 개기, 휴대폰 충전, 의자 조립, 휴대폰 포장 다섯 가지를 가르쳤다.</p>
+<p>출발 정책은 사람 시연과 사람의 교정으로 만든다. 그다음부터 사람은 동작을 가르치지 않고, <strong>성공인지 실패인지 적고 물건을 제자리에 놓는 일</strong>만 한다. 여기서 2번 질문의 답이 나온다. 이 연구는 실패한 동작을 따라 하지 않는다. 대신 실패한 장면과 <strong>비슷한 장면에서 성공한 기록</strong>을 찾아, 그 기록을 더 자주 공부하게 한다. 저자들이 FERT(실패가 이끄는 경험 검색 미세조정)라고 부르는 방법이다. 성공은 "무엇을 할지"를, 실패는 "어디를 공부할지"를 알려 준다.</p>
+<p>결과는 다섯 과제 평균 81.0 %에서 97.3 %다. 가장 긴 과제인 휴대폰 포장은 로봇 수에 따라 이렇게 달라졌다(표 11, 과제마다 학습에 쓰지 않은 로봇 2대로 120번 시험).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>휴대폰 포장</th>
+<th>출발 정책</th>
+<th>4대</th>
+<th>8대</th>
+<th>16대</th>
+<th>32대</th>
+<th>64대</th>
+<th>96대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>성공률</td>
+<td>79.2 %</td>
+<td>50.8 %</td>
+<td>70.8 %</td>
+<td>86.7 %</td>
+<td>92.5 %</td>
+<td>95.0 %</td>
+<td>98.3 %</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>4대와 8대에서는 배우기 전보다 나빠졌다.</strong> 로봇 한 대당 수집 시간을 같게 두었으니 작은 떼는 경험의 총량도 적다. 적은 경험으로 정책을 계속 고치면 좁은 기록에 끌려가기 때문일 것이다 <strong>[추정]</strong>. "루프를 돌리면 좋아진다"가 아니라 "충분히 큰 루프여야 좋아진다"가 이 표의 교훈이다.</p>
+<p>96대 실험은 점심시간을 포함해 7시간 53분 동안 9,834번 시도했다. 로봇이 30번 고장을 일으켰고, 약 22분에 한 번꼴로 어딘가에서 문제가 났다. 그런데도 멈춘 시간은 전체의 1.3 %였다. 고장 난 한 대만 다시 켜고 나머지는 계속 돌게 만든 덕분이다. 모두가 끝나기를 기다렸다가 다 같이 갱신하는 방식이었다면, 같은 시간에 시도의 <strong>33 %</strong>밖에 못 모았을 것이라고 저자들은 계산했다.</p>
+<blockquote>
+<p>CEL 논문 Figure 7 「fleet size와 성공률」, Figure 9 「96대 운영 기록」 (R3, <a href="https://arxiv.org/html/2610.25736v2">https://arxiv.org/html/2610.25736v2</a>) <strong>볼 것은</strong> Figure 7에서 로봇이 적을 때 곡선이 점선(출발 정책) <strong>아래</strong>에서 시작한다는 점이다.</p>
+</blockquote>
+<h3 id="s9">4장. 실패를 숫자로 쓰는 사람들: RECAP과 LWD</h3>
+<p>FERT는 실패를 길잡이로만 썼다. 실패에서 직접 배우려면 "이 순간의 이 동작이 얼마나 좋았나"를 숫자로 매겨야 한다. 그 숫자를 내는 모델을 <strong>가치 함수(value function)</strong>라고 한다. 지금 상황에서 앞으로 성공할 가망을 점수로 말해 주는 심판이다. 어떤 동작을 한 뒤 점수가 예상보다 올랐으면 좋은 동작, 떨어졌으면 나쁜 동작이다. 이 차이가 <strong>이득(advantage)</strong>이고, 챕터 6에서 "그룹 평균과의 차이"로 만났던 바로 그 개념이다. 비교 상대가 그룹 평균에서 심판의 예상으로 바뀌었을 뿐이다.</p>
+<p>Physical Intelligence의 <strong>RECAP</strong>(2025년 11월, R5, A)은 이 이득을 <strong>꼬리표</strong>로 붙인다. 좋은 동작에는 "이득: 양수", 나쁜 동작에는 "이득: 음수"라고 적어 둘 다 학습시키고, 실제로 쓸 때는 "양수"를 주문한다. 실패도 버리지 않고 "나쁜 예"로 배우는 셈이다. 상자 조립에서는 한 차례에 자율 시도 600번과 사람 개입 360번을 모아 두 차례 돌렸고 처리량이 2배가 됐다. 에스프레소 만들기는 13시간 연속으로 돌렸다. 다만 한 차례 분량을 모아 한꺼번에 배우는 방식이지, 해 보면서 동시에 배우는 방식은 아니다.</p>
+<p>AgiBot 연구진의 <strong>LWD(배치하면서 배우기, Learning While Deploying)</strong>(2026년 5월, R4, A)는 두 단계를 잇는다. 먼저 시연, 성공, 실패, 자유 놀이를 합친 652.5시간의 기록으로 오프라인 학습을 하고, 로봇 16대를 4시간 돌리며 온라인으로 이어 간다. 온라인에서는 새 경험과 옛 기록을 약 1:1로 섞는다. 여덟 과제 평균 점수가 모방학습 0.76, 오프라인 0.88, 온라인 0.95로 올랐다. 공푸차(功夫茶 gōngfu chá) 우리기처럼 3~5분 걸리는 긴 과제에서는 0.68, 0.79, 0.91이었다. 한 번의 시도가 학습기에 닿기까지 중앙값 41초, 새 모델이 로봇에 닿기까지 38초가 걸렸다. 더 루프의 "5분"과 견줄 수 있는 공개 수치다.</p>
+<p>실패가 도움이 된다는 것은 알겠다. 그런데 이 모든 것이 "성공했다"는 판정을 믿고 있다. 그 판정이 틀리면?</p>
+<h3 id="s10">5장. 심판이 틀리면 로봇은 심판을 속인다</h3>
+<p>3번 질문이다. 일본 도호쿠대의 <strong>DexTacHIL-RL</strong>(2026년 12월, R7, A)이 LEAP 손(손 자유도 16)으로 좋은 예를 보여 준다. 공을 집어 옮기는 과제에서 카메라만 본 판정기는, 손이 공을 가리면 <strong>못 잡았는데도 잡았다고</strong> 판정했다. 그렇게 배운 정책의 성공률은 15 %였다. 손끝에 촉각 센서(tactile sensor)를 달아 판정과 정책에 함께 쓰자 85 %가 됐다. 과제 평균도 43 %에서 90 %로 올랐다.</p>
+<p>이렇게 점수는 올라가는데 진짜 일은 안 되는 현상을 <strong>보상 해킹(reward hacking)</strong>이라고 한다. 로봇이 나쁜 마음을 먹은 것이 아니다. 점수를 올리는 가장 쉬운 길이 헛쥐기였을 뿐이다. 「Under Pressure」(R8, 초록 A, 나머지 B)는 이것을 숫자로 쟀다. 진행 정도를 추정하는 보상을 너무 세게 걸면, 키를 누르는 과제에서 "진행 점수는 높은데 물리적으로는 실패"인 비율이 59.3 %까지 나왔다.</p>
+<p>부록 A의 장난감 모형에서 같은 일을 만들어 봤다. 화면에는 성공처럼 보이는 헛쥐기를 판정기가 성공으로 오판하는 비율을 올려 간다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>헛쥐기 오판율</th>
+<th>판정기가 매긴 점수</th>
+<th>진짜 성공률</th>
+<th>드문 상황의 진짜 성공률</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 %</td>
+<td>94.1 %</td>
+<td>94.3 %</td>
+<td>94.2 %</td>
+</tr>
+<tr>
+<td>60 %</td>
+<td>94.0 %</td>
+<td>94.1 %</td>
+<td>93.9 %</td>
+</tr>
+<tr>
+<td>90 %</td>
+<td>94.0 %</td>
+<td>90.9 %</td>
+<td>77.9 %</td>
+</tr>
+<tr>
+<td>100 %</td>
+<td><strong>95.0 %</strong></td>
+<td><strong>79.7 %</strong></td>
+<td><strong>22.1 %</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>가장 무서운 줄은 마지막이다. <strong>판정기 점수는 가장 높은데 진짜 성공률은 가장 낮다.</strong> 게시판의 점수만 봐서는 절대 알 수 없다. 또 하나, 60 %까지는 거의 멀쩡하다가 90 % 근처에서 갑자기 무너진다. 이유는 2부에서 계산한다.</p>
+<h3 id="s11">6장. 치우는 사람은 누구인가</h3>
+<p>그릇을 넣었으면 다시 꺼내야 다음 시도를 한다. CEL도 RECAP도 사람이 치웠다. 로봇이 400대면 사람도 그만큼 늘어야 할까?</p>
+<p>독일 다름슈타트 공대 등의 <strong>FIND</strong>(2026년 9월, R6, A)는 여덟 과제를 <strong>되돌릴 수 있는 짝</strong> 넷으로 묶었다. 이를테면 "넣기"와 "꺼내기"처럼, 한 과제의 끝이 다른 과제의 시작이 되게 한 것이다. 시각-언어 모델이 지금 장면에서 할 수 있는 과제를 고르고, 전후 사진을 보고 성공을 판정한다. 로봇 팔 한 대가 6시간 동안 456번 시도했고, 사람이 손댄 것은 30번(6.58 %)이었다. 성공률은 55 %에서 71.9 %로 올랐다. 식기세척기도 "넣기"와 "꺼내기"의 짝으로 볼 수 있지만, Figure가 이렇게 하는지는 밝히지 않았다.</p>
+<h3 id="s12">7장. 정말 나아졌는지 아는 데 드는 값</h3>
+<p>4번 질문이다. 동전을 10번 던져 6번 앞면이 나와도 동전이 휘었다고 하지 않는다. 성공률 56 %와 60 %를 가르는 일도 같다. 흔히 쓰는 기준(우연히 차이가 보일 확률 5 %, 진짜 차이를 잡아낼 확률 80 %)으로 계산하면 <strong>조마다 2,389번</strong>을 시도해야 한다(2부 2.4).</p>
+<p>로봇 한 대가 한 번에 4분씩 걸린다면 한 조에 159시간이다. 200대가 한 조라면 한 대당 12번, 48분이다. 그래서 400대의 가치는 "빨리 배운다"보다 <strong>"어느 방법이 나은지 한 시간 안에 안다"</strong>에 있을 수 있다. Figure의 Corey Lynch도 이 건물은 알고리즘 자체를 연구하려고 지었다고 말했다(R2, C). 반대로 10번 시험해 10번 성공했다는 결과는, 진짜 성공률이 72 %여도 이상하지 않다(95 % 신뢰구간 72.2~100 %).</p>
+<h3 id="s13">8장. 왜 다들 사람 시연부터 시작하나</h3>
+<p>5번 질문은 챕터 49의 통과 기준이기도 하다. 처음 보는 과제에서 성공률이 1 %인 정책이 16번을 시도하면 전부 실패할 확률이</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mn>0.01</mn><msup><mo stretchy="false" form="postfix">)</mo><mn>16</mn></msup><mo>≈</mo><mn>0.85</mn></mrow><annotation encoding="application/x-tex"> (1 - 0.01)^{16} \approx 0.85 </annotation></semantics></math></p>
+<p>다. 한 번에 3.2분(CEL의 중앙값)이면 16번은 약 51 로봇·분이고, 그 가운데 85 %는 "전부 실패"라는 말만 남긴다. 시연으로 성공률을 30 %까지 올려 두면 이 확률은 0.3 %로 떨어진다. 챕터 9에서 본 콜드 스타트(cold start)의 로봇판이 모방학습인 이유다. 이 절에서 다룬 2024년 이후 연구도 거의 모두 시연이나 사전학습 정책에서 출발한다.</p>
+<h3 id="s14">직접 해 보기</h3>
+<p>부록 A의 코드를 <code>fleet_loop.py</code>로 저장하고 터미널에서 <code>python3 fleet_loop.py</code>를 돌린다. numpy만 있으면 된다. 다섯 묶음([A]~[E])이 몇 초 안에 나온다. 먼저 [A]의 "드문 상황" 열만 보고, 왜 <strong>성공만 모방</strong>이 10주기까지 거의 나아지지 않는지 한 문장으로 적어 본다.</p>
+<hr />
+<h2 id="s15">2부 두 번째 읽기 (정확한 정의와 계산)</h2>
+<h3 id="s16">2.1 정확한 정의</h3>
+<p>정책을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>∣</mo><mi>o</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\pi_\theta(a \mid o)</annotation></semantics></math>라 하자. 관측 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>o</mi><annotation encoding="application/x-tex">o</annotation></semantics></math>(카메라, 관절 각도, 명령)를 보고 행동 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>를 낼 확률이다. 한 번의 시도 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>가 끝나면 결과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo stretchy="false" form="prefix">(</mo><mi>τ</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><mo stretchy="false" form="prefix">{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">y(\tau) \in \{0, 1\}</annotation></semantics></math>이 붙는다. 목표는 성공 확률을 키우는 것이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>J</mi><mo stretchy="false" form="prefix">(</mo><mi>θ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi mathvariant="double-struck">𝔼</mi><mrow><mi>τ</mi><mo>∼</mo><msub><mi>π</mi><mi>θ</mi></msub></mrow></msub><mrow><mo stretchy="true" form="prefix">[</mo><mspace width="0.167em"></mspace><mi>y</mi><mo stretchy="false" form="prefix">(</mo><mi>τ</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex"> J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\left[\, y(\tau) \,\right] </annotation></semantics></math></p>
+<p>모방학습은 이 목표를 직접 보지 않고 시연 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="script">𝒟</mi><annotation encoding="application/x-tex">\mathcal{D}</annotation></semantics></math>를 따라 할 확률만 키운다. 그래서 결과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>가 식에 없다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">ℒ</mi><mtext mathvariant="normal">모방</mtext></msub><mo>=</mo><mi>−</mi><mspace width="0.167em"></mspace><msub><mi mathvariant="double-struck">𝔼</mi><mrow><mo stretchy="false" form="prefix">(</mo><mi>o</mi><mo>,</mo><mi>a</mi><mo stretchy="false" form="postfix">)</mo><mo>∼</mo><mi mathvariant="script">𝒟</mi></mrow></msub><mrow><mo stretchy="true" form="prefix">[</mo><mi mathvariant="normal">log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>∣</mo><mi>o</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex"> \mathcal{L}_{\text{모방}} = -\,\mathbb{E}_{(o,a) \sim \mathcal{D}}\left[ \log \pi_\theta(a \mid o) \right] </annotation></semantics></math></p>
+<p>이 절의 방법들은 거의 모두 여기에 <strong>가중치 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math> 하나</strong>를 붙인 것으로 정리할 수 있다(내가 한 정리이며 논문의 표현은 아니다).</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">ℒ</mi><mo>=</mo><mi>−</mi><mspace width="0.167em"></mspace><mi mathvariant="double-struck">𝔼</mi><mrow><mo stretchy="true" form="prefix">[</mo><mspace width="0.167em"></mspace><mi>w</mi><mo stretchy="false" form="prefix">(</mo><mi>o</mi><mo>,</mo><mi>a</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi mathvariant="normal">log</mi><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>∣</mo><mi>o</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex"> \mathcal{L} = -\,\mathbb{E}\left[\, w(o,a) \, \log \pi_\theta(a \mid o) \right] </annotation></semantics></math></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방법</th>
+<th><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>의 뜻</th>
+<th>실패가 하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>모방학습</td>
+<td>항상 1</td>
+<td>없음</td>
+</tr>
+<tr>
+<td>FERT (CEL)</td>
+<td>성공 기록이면 양수, 실패 장면과 닮았으면 더 큼</td>
+<td>어디를 볼지 정함</td>
+</tr>
+<tr>
+<td>정책 경사, GRPO</td>
+<td>이득 $A = $ 결과 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>−</mi><annotation encoding="application/x-tex">-</annotation></semantics></math> 기준선, <strong>음수도 됨</strong></td>
+<td>그 행동의 확률을 내림</td>
+</tr>
+<tr>
+<td>RECAP</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">w=1</annotation></semantics></math>로 두고 이득의 부호를 <strong>입력</strong>에 넣음</td>
+<td>"나쁜 예" 꼬리표로 학습</td>
+</tr>
+</tbody>
+</table></div>
+<p>흐름 정합(flow matching)으로 행동을 내는 π0 계열은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><msub><mi>π</mi><mi>θ</mi></msub></mrow><annotation encoding="application/x-tex">\log \pi_\theta</annotation></semantics></math>를 바로 계산하기 어렵다. FERT는 흐름 정합 손실을 대신 쓰고, RECAP은 꼬리표를 붙여 이 문제를 비켜 가며, LWD는 가치 함수의 기울기를 흐름 모델에 전달하는 별도의 방법(QAM)을 쓴다.</p>
+<p><strong>온정책과 오프정책.</strong> 지금 정책이 방금 만든 기록만 쓰면 온정책(on-policy), 옛 정책이나 사람의 기록도 쓰면 오프정책(off-policy)이다. GRPO는 온정책에 가깝다. 실물 로봇 연구는 기록이 비싸서 대부분 오프정책이다.</p>
+<h3 id="s17">2.2 논문 한눈에 보기</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>연구</th>
+<th>로봇과 시간</th>
+<th>성공 판정</th>
+<th>정책을 고치는 법</th>
+<th>결과</th>
+<th>한계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>QT-Opt</strong> 2018 (B)</td>
+<td>팔 7대, 약 800 로봇·시간, 파지 58만 회</td>
+<td>물체가 들렸는지 자동 확인</td>
+<td>오프정책 Q학습</td>
+<td>처음 보는 물체 파지 96 %</td>
+<td>파지 한 가지</td>
+</tr>
+<tr>
+<td><strong>MT-Opt</strong> 2021 (B)</td>
+<td>7대, 9,600 로봇·시간, 80만 회 이상</td>
+<td>학습한 판정기(과제당 사진 약 5,000장)</td>
+<td>여러 과제가 데이터를 공유</td>
+<td>드문 과제 1 %에서 50 %</td>
+<td>판정기를 계속 다시 라벨링</td>
+</tr>
+<tr>
+<td><strong>HIL-SERL</strong> 2024 (B)</td>
+<td>1대, 과제당 1~2.5시간(벨트 끼우기 6시간)</td>
+<td>학습한 판정기, 정확도 95 % 초과</td>
+<td>시연과 온라인을 반반, 사람 개입</td>
+<td>평균 49.7 %에서 100 %</td>
+<td>과제마다 따로 학습</td>
+</tr>
+<tr>
+<td><strong>RECAP</strong> 2025 (A)</td>
+<td>양팔 로봇(티셔츠 과제 4대), 차례당 300~960회</td>
+<td>사람이 라벨</td>
+<td>이득 꼬리표, 묶음 단위</td>
+<td>처리량 2배 이상(세탁물, 커피)</td>
+<td>라벨·개입·정리가 사람 몫</td>
+</tr>
+<tr>
+<td><strong>LWD</strong> 2026-05 (A)</td>
+<td>16대, 온라인 4시간(약 60 로봇·시간)</td>
+<td>끝날 때 성공/실패</td>
+<td>분포형 가치 함수 + QAM, 1:1 혼합</td>
+<td>0.76에서 0.95</td>
+<td>안전을 따로 모델링하지 않음</td>
+</tr>
+<tr>
+<td><strong>FIND</strong> 2026-09 (A)</td>
+<td>1대, 6시간 456회</td>
+<td>시각-언어 모델이 전후 사진 비교</td>
+<td>고정한 VLA 위에 작은 보정 정책</td>
+<td>55 %에서 71.9 %</td>
+<td>되돌릴 수 있는 과제 짝이 필요</td>
+</tr>
+<tr>
+<td><strong>CEL</strong> 2026-10 (A)</td>
+<td>최대 96대, 660 로봇·시간 9,834회</td>
+<td>사람이 라벨</td>
+<td>성공 기록의 가중 모방(FERT)</td>
+<td>81.0 %에서 97.3 %</td>
+<td>정리도 사람, 로봇 한 기종</td>
+</tr>
+<tr>
+<td><strong>DexTacHIL-RL</strong> 2026-12 (A)</td>
+<td>손 1개, 과제 평균 2.8시간</td>
+<td>촉각과 시각 판정기</td>
+<td>HIL-SERL 계열</td>
+<td>43 %에서 90 %</td>
+<td>과제당 시험 20번</td>
+</tr>
+<tr>
+<td><strong>Rehearsal</strong> 2026-12 (A, 주요 부분)</td>
+<td>실물 학습 대신 월드 모델</td>
+<td>채점표 기반 보상 모델</td>
+<td>상상 속 짧은 가지에서 PPO</td>
+<td>200과제 62.3 %에서 87.4 %</td>
+<td>과제당 시험 10번</td>
+</tr>
+<tr>
+<td><strong>더 루프</strong> 2026-12 (A)</td>
+<td>400대, 총량 비공개</td>
+<td><strong>비공개</strong></td>
+<td><strong>비공개</strong></td>
+<td><strong>비공개</strong></td>
+<td>논문 없음</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 숫자를 나란히 놓고 비교하지 않는다. 과제도, 로봇도, 성공의 정의도 다르다. CEL 논문 안의 RECAP 성적(휴대폰 포장 75.0 %)도 CEL 저자들이 한 차례만 돌려 다시 만든 것이지 원 논문의 성적이 아니다.</p>
+<p>같은 달에 나온 GigaBrain-R0(R12, B)는 범용 AI에게 성공 판정을 맡겼는데, 정확도는 97.75~100 %였지만 판정 한 번에 10초 넘게, 정리에 200초 넘게 걸렸다. RL Token(R11, B)은 큰 VLA를 얼려 두고 작은 정책만 붙여 15분~5시간의 로봇 데이터로 정밀 동작을 고쳤다.</p>
+<h3 id="s18">2.3 판정기가 언제 무너지는가</h3>
+<p>5장의 표에서 왜 90 % 근처가 벼랑이었을까. 장난감 모형에서 옳은 쥐기의 진짜 성공률은 95 %, 헛쥐기는 5 %다. 판정기가 헛쥐기 실패를 성공으로 오판하는 비율을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math>라 하면, 판정기 눈에 헛쥐기의 성공률은</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.05</mn><mo>+</mo><mn>0.95</mn><mspace width="0.167em"></mspace><mi>q</mi></mrow><annotation encoding="application/x-tex"> 0.05 + 0.95\,q </annotation></semantics></math></p>
+<p>다. 이것이 옳은 쥐기의 95 %를 넘는 지점은</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>&gt;</mo><mfrac><mrow><mn>0.95</mn><mo>−</mo><mn>0.05</mn></mrow><mn>0.95</mn></mfrac><mo>≈</mo><mn>0.947</mn></mrow><annotation encoding="application/x-tex"> q &gt; \frac{0.95 - 0.05}{0.95} \approx 0.947 </annotation></semantics></math></p>
+<p>이다. 강화학습은 점수의 <strong>크기</strong>가 아니라 <strong>순위</strong>를 따른다. 순위가 뒤집히기 전까지는 오판이 섞여도 결국 옳은 쪽으로 가지만, 가까워질수록 배우는 속도가 느려지고(90 %에서 드문 상황 77.9 %), 뒤집히면 틀린 쪽으로 달려간다. 그래서 판정기는 전체 정확도보다 <strong>"가장 그럴듯한 가짜 성공을 얼마나 잘 걸러 내나"</strong>로 평가해야 한다.</p>
+<h3 id="s19">2.4 비교 실험의 표본 수</h3>
+<p>두 성공률 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mn>1</mn></msub><mo>,</mo><msub><mi>p</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">p_1, p_2</annotation></semantics></math>를 가르는 데 필요한 조별 시도 수는(양측 5 %, 검정력 80 %)</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mfrac><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>z</mi><mrow><mi>α</mi><mi>/</mi><mn>2</mn></mrow></msub><msqrt><mrow><mn>2</mn><mover><mi>p</mi><mo accent="true">‾</mo></mover><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mover><mi>p</mi><mo accent="true">‾</mo></mover><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo>+</mo><msub><mi>z</mi><mi>β</mi></msub><msqrt><mrow><msub><mi>p</mi><mn>1</mn></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>p</mi><mn>2</mn></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>p</mi><mn>1</mn></msub><mo>−</mo><msub><mi>p</mi><mn>2</mn></msub><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>z</mi><mrow><mi>α</mi><mi>/</mi><mn>2</mn></mrow></msub><mo>=</mo><mn>1.96</mn><mo>,</mo><mspace width="0.222em"></mspace><msub><mi>z</mi><mi>β</mi></msub><mo>=</mo><mn>0.84</mn></mrow><annotation encoding="application/x-tex"> n = \frac{\left( z_{\alpha/2}\sqrt{2\bar p(1-\bar p)} + z_\beta\sqrt{p_1(1-p_1)+p_2(1-p_2)} \right)^2}{(p_1-p_2)^2}, \qquad z_{\alpha/2}=1.96,\ z_\beta=0.84 </annotation></semantics></math></p>
+<p>이고 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>p</mi><mo accent="true">‾</mo></mover><annotation encoding="application/x-tex">\bar p</annotation></semantics></math>는 두 값의 평균이다. 60 % 대 56 %는 2,389번으로, 기사(R2)가 계산한 약 2,400번과 맞는다. 60 % 대 50 %는 388번, 98 % 대 96 %는 1,141번이다.</p>
+<p>함정이 하나 있다. 이 식은 시도가 서로 <strong>독립</strong>이라고 본다. CEL의 기록에서는 3번과 4번 로봇은 대부분 성공하고 6번과 7번 로봇은 대부분 실패했다. 같은 로봇의 시도끼리는 닮는다. 한 대가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>번 시도하고 그 닮은 정도(급내 상관)가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math>라면 필요한 수는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mi>ρ</mi></mrow><annotation encoding="application/x-tex">1+(m-1)\rho</annotation></semantics></math>배가 된다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>12</mn></mrow><annotation encoding="application/x-tex">m=12</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\rho=0.1</annotation></semantics></math>이라고 가정하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mn>11</mn><mo>×</mo><mn>0.1</mn><mo>=</mo><mn>2.1</mn></mrow><annotation encoding="application/x-tex">1+11\times0.1=2.1</annotation></semantics></math>배, 약 5,000번이다 <strong>[추정]</strong>. <strong>로봇 수를 늘리는 것이 한 대를 오래 돌리는 것보다 나은 이유</strong>가 여기 있다.</p>
+<h3 id="s20">2.5 다섯 식과 마감 식에 연결하기</h3>
+<p><strong>식 ① 가중치 메모리.</strong> 더 루프의 모델 크기는 비공개이므로 π0급 약 33억 파라미터를 가정한다 <strong>[추정]</strong>. bf16이면</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.3</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup><mo>×</mo><mn>2</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">byte</mtext><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mn>6.6</mn><mspace width="0.222em"></mspace><mo stretchy="false" form="prefix">[</mo><mtext mathvariant="normal">GB</mtext><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex"> 3.3\times10^{9} \times 2\ [\text{byte}] = 6.6\ [\text{GB}] </annotation></semantics></math></p>
+<p>이다. 400대에 하나씩 보내면 한 주기에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.6</mn><mo>×</mo><mn>400</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>640</mn></mrow><annotation encoding="application/x-tex">6.6 \times 400 = 2{,}640</annotation></semantics></math> GB, 5분에 나르려면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>,</mo><mn>640</mn><mi>/</mi><mn>300</mn><mo>=</mo><mn>8.8</mn></mrow><annotation encoding="application/x-tex">2{,}640 / 300 = 8.8</annotation></semantics></math> GB/s, 약 70 Gbps다. CEL의 전용 회선이 30 Gbps였으니 만만치 않은 양이다. LWD처럼 행동을 내는 부분(약 3억 파라미터, 0.6 GB)만 고쳐 보내면 약 6.4 Gbps로 줄어든다. <strong>무엇을 고칠지</strong>가 곧 <strong>얼마나 자주 보낼 수 있는지</strong>를 정한다. CEL은 다른 길을 갔다. 모델을 로봇에 보내지 않고 클라우드에서 추론해 행동만 내려보냈다(A800 GPU 48장).</p>
+<p><strong>식 ⑥ 마감.</strong> (프리필 + 행동 생성 시간) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mi>H</mi><mo>÷</mo><mi>f</mi></mrow><annotation encoding="application/x-tex">\le H \div f</annotation></semantics></math>는 로봇이 움직이는 순간의 마감이다. 루프는 여기에 <strong>두 번째 시계</strong>를 더한다. 하나는 밀리초로 도는 제어, 다른 하나는 분으로 도는 학습이다. 학습이 1분 늦어도 로봇은 넘어지지 않는다. 다만 낡은 정책으로 모은 경험이 늘어날 뿐이다. 그 낡음에도 적당한 정도가 있어서, CEL의 16대 휴대폰 포장 실험에서는 새 정책을 500 스텝마다 보낼 때가 86.7 %로 가장 좋았고, 100 스텝(75.0 %)과 1,500 스텝(80.0 %)은 모두 나빴다. <strong>자주 보낼수록 좋은 것이 아니다.</strong></p>
+<p><strong>기다림의 값.</strong> 부록 [E]는 시도마다 걸리는 시간이 들쭉날쭉할 때, 모두 끝나기를 기다리면 얼마나 손해인지 계산한다. 96대면 46 %, 400대면 39 %만 모인다. CEL의 실제 기록으로는 33 %였다. 내 모형은 로봇별 버릇과 고장을 빼서 손해를 적게 잡는다.</p>
+<h3 id="s21">2.6 공개된 손 데이터에 잇기</h3>
+<p>BrainCo가 공개한 <strong>CoMaR_OXT</strong>(R13)는 2026-12-23 현재 99과제, 9,447궤적, 약 50.6시간의 사람 시연이다. 손마다 관절 각도 21개와 촉각 241점(mN)이 함께 있다. <strong>RevoTac_OXT</strong>는 시뮬레이션 22과제에 기준 궤적이 하나씩이다.</p>
+<p>이 절의 눈으로 보면 두 자료는 고리의 <strong>출발점(모방학습)</strong>에 해당한다. 데이터 설명에는 성공/실패 표시도 보상도 없다. 고리를 닫으려면 두 가지가 더 필요하다. 로봇이 스스로 해 본 <strong>실패 기록</strong>, 그리고 <strong>판정기</strong>다. 5장의 DexTacHIL-RL은 촉각이 판정기의 좋은 재료임을 보여 줬다. 그래서 손마다 촉각 241점이 있는 데이터는 "쥐었다"를 판정하는 모델을 만드는 데 쓸 수 있을 것이다 <strong>[추정]</strong>. 사람 장갑의 촉각과 로봇 손의 촉각은 센서도 접촉 위치도 달라, 그대로 옮겨지지는 않는다(47장의 체현 차이). 로봇 손 벤치마크 RevoBench의 로드맵에는 반복 가능한 과제 완료 확인이 다음 단계로 적혀 있다(R14, B).</p>
+<hr />
+<h2 id="s22">3부 정리와 점검</h2>
+<h3 id="s23">3.1 한 장 지도</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>고리의 칸</th>
+<th>핵심 질문</th>
+<th>공개된 답</th>
+<th>더 루프</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 해 본다</td>
+<td>몇 대가 얼마나</td>
+<td>CEL 96대 중 평균 65대 가동</td>
+<td>400대, 가동률 비공개</td>
+</tr>
+<tr>
+<td>② 판정</td>
+<td>누가 성공을 정하나</td>
+<td>사람(CEL, RECAP), 판정기(HIL-SERL), 시각-언어 모델(FIND)</td>
+<td>비공개</td>
+</tr>
+<tr>
+<td>③ 섞기</td>
+<td>실패를 어떻게 쓰나</td>
+<td>길잡이(FERT), 꼬리표(RECAP), 가치 함수(LWD)</td>
+<td>"성공과 실패 모두 사용"</td>
+</tr>
+<tr>
+<td>④ 고치기</td>
+<td>무엇을 고치나</td>
+<td>전체, 행동 부분만, 덧붙인 작은 정책만</td>
+<td>"가장 큰 모델을 미세조정"</td>
+</tr>
+<tr>
+<td>⑤ 배포</td>
+<td>얼마나 자주</td>
+<td>LWD 중앙값 38초, CEL 500 스텝</td>
+<td>5분 주기</td>
+</tr>
+<tr>
+<td>정리</td>
+<td>누가 치우나</td>
+<td>대부분 사람, FIND는 되돌리는 짝 과제</td>
+<td>비공개</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s24">3.2 가가 가다 (다른 얼굴, 같은 개념)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>여기서의 이름</th>
+<th>앞에서 만난 이름</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>모방학습으로 출발 정책 만들기</td>
+<td>콜드 스타트(챕터 9)</td>
+</tr>
+<tr>
+<td>이득(advantage)</td>
+<td>GRPO의 "그룹 평균과의 차이"(챕터 6)</td>
+</tr>
+<tr>
+<td>성공 판정기</td>
+<td>보상 모델, 채점기(챕터 6·25)</td>
+</tr>
+<tr>
+<td>헛쥐기로 점수 따기</td>
+<td>보상 해킹, 채점기 속이기(챕터 25)</td>
+</tr>
+<tr>
+<td>실패와 닮은 성공을 더 자주 보기</td>
+<td>우선순위 재생(prioritized replay), 오답 노트</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s25">3.3 닮았지만 다른 것</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>헷갈리는 짝</th>
+<th>가르는 질문</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>오프라인 RL과 모방학습</td>
+<td>둘 다 쌓아 둔 기록을 쓴다. <strong>결과의 좋고 나쁨을 쓰면</strong> 오프라인 RL</td>
+</tr>
+<tr>
+<td>온라인 학습과 온정책</td>
+<td>온라인은 "해 보면서 배우나", 온정책은 "방금 정책의 기록만 쓰나". LWD는 온라인이면서 오프정책</td>
+</tr>
+<tr>
+<td>플릿 학습과 분산 학습</td>
+<td>분산 학습은 계산을 나누고, 플릿 학습은 <strong>경험 수집</strong>을 나눈다</td>
+</tr>
+<tr>
+<td>월드 모델 RL과 시뮬레이터 RL</td>
+<td>월드 모델은 데이터로 배운 상상, 시뮬레이터는 사람이 적은 물리 법칙</td>
+</tr>
+<tr>
+<td>HG-DAgger와 RL</td>
+<td>HG-DAgger는 사람이 준 정답을 모방한다. 보상이 없다</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s26">3.4 안다고 착각하기 쉬운 점</h3>
+<ul>
+<li>✗ "더 루프는 강화학습이 가정용 로봇에서 성공했다는 증거다" → ✓ 성공률을 공개하지 않았다. 지금 확인된 것은 그런 시설을 열었다는 사실이다.</li>
+<li>✗ "실패를 학습에 쓴다 = 실패 동작을 따라 한다" → ✓ 어디를 공부할지 고르거나, 나쁜 예로 꼬리표를 붙이거나, 확률을 내리는 데 쓴다.</li>
+<li>✗ "로봇 떼가 성공 경험으로 배우면 다 강화학습이다" → ✓ CEL의 FERT는 가치 함수도 이득도 없는 <strong>가중 모방</strong>이다. 저자들도 특정 강화학습 갱신을 전제하지 않는다고 적었다.</li>
+<li>✗ "루프를 돌리면 무조건 좋아진다" → ✓ CEL의 휴대폰 포장은 4대, 8대에서 출발점보다 나빠졌다.</li>
+<li>✗ "판정기 정확도가 95 %면 충분하다" → ✓ 남은 5 %가 한 가지 그럴듯한 실패에 몰려 있으면 정책이 그리로 간다.</li>
+<li>✗ "더 자주 갱신할수록 좋다" → ✓ CEL에서는 100 스텝이 500 스텝보다 나빴다.</li>
+</ul>
+<h3 id="s27">3.5 통과 기준</h3>
+<p>책을 덮고 (1) 다섯 칸 고리를 그리고 칸마다 논문 하나를 댈 수 있다, (2) 모방학습이 콜드 스타트인 이유를 전원 실패 확률로 계산할 수 있다, (3) 새 로봇 학습 발표를 보면 <strong>판정, 정리, 시험 횟수</strong> 세 가지를 먼저 물을 수 있다.</p>
+<h3 id="s28">3.6 연습 문제</h3>
+<p><strong>문제 1 (계산).</strong> 성공률 5 %인 정책으로 16번씩 묶어 시도한다. 묶음 전체가 실패할 확률과, 시도 하나가 3.2분일 때 묶음 하나의 값은?</p>
+<details>
+
+<summary>답</summary>
+
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>0.95</mn><msup><mo stretchy="false" form="postfix">)</mo><mn>16</mn></msup><mo>≈</mo><mn>0.44</mn></mrow><annotation encoding="application/x-tex">(0.95)^{16} \approx 0.44</annotation></semantics></math>. 묶음 하나는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mo>×</mo><mn>3.2</mn><mo>=</mo><mn>51.2</mn></mrow><annotation encoding="application/x-tex">16 \times 3.2 = 51.2</annotation></semantics></math> 로봇·분이다. 그룹 평균과 비교하는 방식이라면 묶음의 44 %가 아무 신호도 주지 못한다. 착각하기 쉬운 점: 가치 함수를 기준선으로 쓰는 방법(RECAP, LWD)은 전부 실패해도 "예상보다 더 나빴나"를 물을 수 있어 신호가 0이 되지는 않는다.</p>
+</details>
+
+<p><strong>문제 2 (맥에서 실행).</strong> <code>fleet_loop.py</code>의 [A]에서 10주기 결과를 읽는다. 드문 상황의 진짜 성공률이 고정 27.0 %, 성공만 모방 32.2 %, 실패가 가리킨 곳에 집중 80.5 %, 실패도 감점 87.1 %다. 왜 이런 순서가 나오나? 이 결과로 "정책 경사가 FERT보다 낫다"고 말해도 될까?</p>
+<details>
+
+<summary>답</summary>
+
+<p>드문 상황은 시도의 20 %뿐이고 성공은 더 적다. 성공만 모방하면 이미 잘하는 흔한 상황의 성공 기록이 배움을 독차지한다. 나머지 두 방법은 실패가 많은 상황에 힘을 싣는다. 실패도 감점하는 방법은 틀린 행동의 확률을 직접 내리므로 더 빠르다. 우열은 말할 수 없다. 학습률과 가중치를 내가 정했고, 상황 12개짜리 표에는 영상도 접촉도 시간 흐름도 없다. 이 모형은 <strong>방향</strong>을 보여 줄 뿐이다.</p>
+</details>
+
+<p><strong>문제 3 (맥에서 수정).</strong> 코드에서 헛쥐기의 진짜 성공률(<code>P[:, FAKE] = 0.05</code>)을 0.50으로 바꾸면 벼랑은 어디로 옮겨 가나? 먼저 손으로 계산하고 돌려 본다.</p>
+<details>
+
+<summary>답</summary>
+
+<p>판정기 눈의 성공률은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.5</mn><mo>+</mo><mn>0.5</mn><mi>q</mi></mrow><annotation encoding="application/x-tex">0.5 + 0.5q</annotation></semantics></math>이므로 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>&gt;</mo><mo stretchy="false" form="prefix">(</mo><mn>0.95</mn><mo>−</mo><mn>0.5</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>0.5</mn><mo>=</mo><mn>0.90</mn></mrow><annotation encoding="application/x-tex">q &gt; (0.95-0.5)/0.5 = 0.90</annotation></semantics></math>에서 뒤집힌다. <strong>반쯤 되는 편법</strong>일수록 판정기가 덜 틀려도 정책이 그리로 넘어간다. 실제로 돌려 보면 드문 상황의 진짜 성공률이 오판 80 %에서 86.7 %, 90 %에서 74.1 %, 100 %에서 58.1 %다. 60주기로는 90 %를 넘어도 한 번에 떨어지지 않고 비탈처럼 내려간다. 두 쥐기의 점수 차가 작아 옮겨 가는 데 시간이 걸리기 때문이다.</p>
+</details>
+
+<p><strong>문제 4 (판단).</strong> 어떤 회사가 "로봇이 스스로 학습해 성공률이 90 %에서 100 %가 됐다"며 전후 10번씩 시험한 결과를 냈다. 무엇을 물어야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>9/10과 10/10은 구별되지 않는다. 10/10의 95 % 구간이 72.2~100 %다. 물을 것은 시험 횟수, 학습에 쓰지 않은 로봇과 물건으로 시험했는지, 성공을 누가 판정했는지, 사람이 몇 번 개입했는지다.</p>
+</details>
+
+<p><strong>문제 5 (분류).</strong> 다음을 모방, 오프라인 RL, 온라인 RL, 월드 모델 RL로 나눠 보라. (가) 원격조종 기록으로 ACT 학습 (나) 하루치 성공과 실패를 모아 밤에 가치 함수를 학습하고 정책을 갱신 (다) 로봇이 도는 동안 1분마다 정책 갱신, 보상 사용 (라) 배운 영상 예측 모델 안에서 PPO</p>
+<details>
+
+<summary>답</summary>
+
+<p>(가) 모방 (나) 오프라인 RL의 반복, RECAP의 모습 (다) 온라인 RL (라) 월드 모델 RL. (나)를 날마다 되풀이하면 넓은 뜻의 "루프"가 되지만 온라인 RL은 아니다.</p>
+</details>
+
+<h3 id="s29">3.7 🗣️ 스스로 설명해 보기</h3>
+<ol type="1">
+<li>"실패는 어디를, 성공은 무엇을 알려 준다"를 설거지로 설명해 보라. <strong>답의 뼈대:</strong> 미끄러운 컵에서 자주 떨어뜨렸다는 실패가 "컵 장면을 더 보라"고 알려 주고, 컵을 잘 집은 다른 로봇의 기록이 "이렇게 쥐라"를 알려 준다. 막히기 쉬운 곳: 성공 기록이 하나도 없는 상황에서는 이 방법이 할 수 있는 일이 없다.</li>
+<li>판정기 점수가 오르는데 진짜 성공률이 떨어질 수 있는 까닭은? <strong>답의 뼈대:</strong> 학습은 판정기가 매긴 순위를 따르고, 가짜 성공의 순위가 진짜보다 높아지면 정책이 가짜로 옮겨 간다. 그래서 판정기와 별개로 사람이나 다른 센서로 확인하는 시험이 필요하다.</li>
+<li>로봇이 400대라서 가능한 일 가운데 "빨리 배운다"가 아닌 것은? <strong>답의 뼈대:</strong> 두 방법을 같은 시간에 나란히 비교해 작은 차이를 가려내는 일. 로봇마다 버릇이 달라 대수가 많을수록 비교가 믿을 만해진다.</li>
+</ol>
+<hr />
+<h2 id="s30">부록</h2>
+<h3 id="s31">A. 연습 코드와 실제 출력</h3>
+<p>물리 시뮬레이터가 아니라, 상황 12가지에서 쥐는 법 8가지 중 하나를 고르는 문맥 밴딧(contextual bandit)이다. 성공 확률, 학습률, 상황의 빈도는 모두 내가 정한 값이다. [A]와 [B]는 난수를 바꿔 20번 돌린 평균이다.</p>
+<pre class="python"><code>&quot;&quot;&quot;49.3 연습: 로봇 없이 맥에서 돌리는 장난감 플릿 학습 루프 (numpy만 필요)
+실행: python3 fleet_loop.py
+물리 시뮬레이터가 아니다. &#39;상황 12가지 x 쥐는 법 8가지&#39; 표에서 고르는 밴딧(contextual bandit)이다.&quot;&quot;&quot;
+import math
+import numpy as np
+
+S, A, ROBOTS, CYCLES = 12, 8, 400, 60          # 상황, 쥐는 법, 로봇 수(대), 5분 주기 수(회)
+BEST, FAKE = 0, 1                              # 0번 = 옳은 쥐기, 1번 = 화면에는 성공처럼 보이는 헛쥐기
+P = np.full((S, A), 0.10); P[:, BEST] = 0.95; P[:, FAKE] = 0.05   # 진짜 성공 확률
+FREQ = np.array([0.16] * 5 + [0.20 / 7] * 7)   # 흔한 상황 5가지(합 80 %), 드문 상황 7가지(합 20 %)
+
+def softmax(z):
+    e = np.exp(z - z.max(1, keepdims=True)); return e / e.sum(1, keepdims=True)
+
+def cold_start():
+    &quot;&quot;&quot;사람 시연으로 만든 출발 정책: 흔한 상황은 잘하고 드문 상황은 서툴다.&quot;&quot;&quot;
+    z = np.zeros((S, A)); z[:5, BEST] = 3.5; z[5:, BEST] = 0.8; z[5:, FAKE] = 0.8
+    return z
+
+def true_success(z):
+    r = (softmax(z) * P).sum(1); return float(FREQ @ r), float(r[5:].mean())
+
+def run(method, fake_seen_as_success=0.0, seed=0, cycles=CYCLES, lr=0.5):
+    rng = np.random.default_rng(seed); z = cold_start(); base = np.full(S, 0.5); measured = 0.0
+    for _ in range(cycles):
+        s = rng.choice(S, ROBOTS, p=FREQ); pi = softmax(z)
+        a = np.minimum((pi[s].cumsum(1) &lt; rng.random((ROBOTS, 1))).sum(1), A - 1)
+        ok = rng.random(ROBOTS) &lt; P[s, a]                                       # 실제 결과
+        seen = ok | ((a == FAKE) &amp; (rng.random(ROBOTS) &lt; fake_seen_as_success))   # 판정기가 본 결과
+        measured = float(seen.mean())
+        if method == &quot;고정&quot;: continue
+        g = np.zeros_like(z)
+        for i in range(S):
+            m = s == i
+            if not m.any(): continue
+            r = seen[m].astype(float); one = np.eye(A)[a[m]] - pi[i]
+            if method == &quot;성공만 모방&quot;:  w = r / ROBOTS * S                        # 자주 나온 상황이 배움을 독차지
+            elif method == &quot;실패가 가리킨 곳에 집중&quot;:                             # FERT의 생각만 흉내
+                w = r / max(r.sum(), 1) * (1 - r.mean()) * 4
+            elif method == &quot;실패도 감점&quot;:  w = (r - base[i]) / m.sum() * 4        # 정책 경사 + 기준선
+            g[i] = (w[:, None] * one).sum(0); base[i] += 0.3 * (r.mean() - base[i])
+        z += lr * g
+    return (*true_success(z), measured)
+
+def n_per_group(p1, p2, za=1.959964, zb=0.841621):
+    &quot;&quot;&quot;두 비율 비교에 필요한 그룹당 시도 수 (양측 5 %, 검정력 80 %)&quot;&quot;&quot;
+    m = (p1 + p2) / 2
+    return math.ceil((za * math.sqrt(2 * m * (1 - m)) + zb * math.sqrt(p1*(1-p1) + p2*(1-p2)))**2 / (p1-p2)**2)
+
+def wilson(k, n, z=1.959964):
+    p = k / n; d = 1 + z*z/n; c = (p + z*z/(2*n)) / d; h = z*math.sqrt(p*(1-p)/n + z*z/(4*n*n)) / d
+    return c - h, c + h
+
+def sync_fraction(robots, median=4.1, sigma=0.33, rounds=4000, seed=0):
+    &quot;&quot;&quot;모두 끝날 때까지 기다리면, 각자 도는 것에 비해 시도를 몇 %나 모으나 (걸린 시간 = 로그정규 가정)&quot;&quot;&quot;
+    t = np.random.default_rng(seed).lognormal(math.log(median), sigma, (rounds, robots))
+    return float(t.mean() / t.max(1).mean()), float(np.median(t.max(1)))
+
+if __name__ == &quot;__main__&quot;:
+    avg = lambda *k, **q: np.mean([run(*k, seed=i, **q) for i in range(20)], 0) * 100
+    z0 = true_success(cold_start()); print(f&quot;[A] 출발 정책: 전체 {z0[0]*100:.1f} %, 드문 상황 {z0[1]*100:.1f} %&quot;)
+    for c in (10, 60):
+        for m in (&quot;고정&quot;, &quot;성공만 모방&quot;, &quot;실패가 가리킨 곳에 집중&quot;, &quot;실패도 감점&quot;):
+            t, r, _ = avg(m, cycles=c); print(f&quot;    {c:2d}주기({c*5:3d}분) {m}: 전체 {t:.1f} %, 드문 상황 {r:.1f} %&quot;)
+    print(&quot;[B] 헛쥐기를 성공으로 잘못 보는 비율에 따른 결과 (실패도 감점, 60주기)&quot;)
+    for q in (0.0, 0.3, 0.6, 0.9, 1.0):
+        t, r, s = avg(&quot;실패도 감점&quot;, fake_seen_as_success=q)
+        print(f&quot;    오판 {q*100:3.0f} %: 판정기 점수 {s:.1f} %, 진짜 전체 {t:.1f} %, 진짜 드문 상황 {r:.1f} %&quot;)
+    print(&quot;[C] 60 % 대 56 %: 그룹당&quot;, n_per_group(.60, .56), &quot;회 / 60 대 50:&quot;, n_per_group(.60, .50), &quot;/ 98 대 96:&quot;, n_per_group(.98, .96))
+    for k, n in ((118, 120), (95, 120), (10, 10)):
+        lo, hi = wilson(k, n); print(f&quot;    {k}/{n}: 95 % 구간 {lo*100:.1f} ~ {hi*100:.1f} %&quot;)
+    print(&quot;[D] 16번 시도가 전부 실패할 확률:&quot;, {p: round((1-p)**16, 4) for p in (0.01, 0.05, 0.1, 0.3, 0.56)})
+    print(&quot;[E] 모두를 기다리는 방식의 수집량:&quot;)
+    for n in (1, 16, 96, 400):
+        f, med = sync_fraction(n); print(f&quot;    {n:3d}대: {f*100:.0f} %, 한 바퀴 중앙값 {med:.1f}분&quot;)</code></pre>
+<p>출력:</p>
+<pre><code>[A] 출발 정책: 전체 69.4 %, 드문 상황 27.0 %
+    10주기( 50분) 고정: 전체 69.4 %, 드문 상황 27.0 %
+    10주기( 50분) 성공만 모방: 전체 77.3 %, 드문 상황 32.2 %
+    10주기( 50분) 실패가 가리킨 곳에 집중: 전체 84.2 %, 드문 상황 80.5 %
+    10주기( 50분) 실패도 감점: 전체 90.4 %, 드문 상황 87.1 %
+    60주기(300분) 고정: 전체 69.4 %, 드문 상황 27.0 %
+    60주기(300분) 성공만 모방: 전체 89.0 %, 드문 상황 70.9 %
+    60주기(300분) 실패가 가리킨 곳에 집중: 전체 90.5 %, 드문 상황 90.3 %
+    60주기(300분) 실패도 감점: 전체 94.3 %, 드문 상황 94.2 %
+[B] 헛쥐기를 성공으로 잘못 보는 비율에 따른 결과 (실패도 감점, 60주기)
+    오판   0 %: 판정기 점수 94.1 %, 진짜 전체 94.3 %, 진짜 드문 상황 94.2 %
+    오판  30 %: 판정기 점수 94.1 %, 진짜 전체 94.2 %, 진짜 드문 상황 94.1 %
+    오판  60 %: 판정기 점수 94.0 %, 진짜 전체 94.1 %, 진짜 드문 상황 93.9 %
+    오판  90 %: 판정기 점수 94.0 %, 진짜 전체 90.9 %, 진짜 드문 상황 77.9 %
+    오판 100 %: 판정기 점수 95.0 %, 진짜 전체 79.7 %, 진짜 드문 상황 22.1 %
+[C] 60 % 대 56 %: 그룹당 2389 회 / 60 대 50: 388 / 98 대 96: 1141
+    118/120: 95 % 구간 94.1 ~ 99.5 %
+    95/120: 95 % 구간 71.1 ~ 85.5 %
+    10/10: 95 % 구간 72.2 ~ 100.0 %
+[D] 16번 시도가 전부 실패할 확률: {0.01: 0.8515, 0.05: 0.4401, 0.1: 0.1853, 0.3: 0.0033, 0.56: 0.0}
+[E] 모두를 기다리는 방식의 수집량:
+      1대: 100 %, 한 바퀴 중앙값 4.1분
+     16대: 58 %, 한 바퀴 중앙값 7.3분
+     96대: 46 %, 한 바퀴 중앙값 9.2분
+    400대: 39 %, 한 바퀴 중앙값 10.7분</code></pre>
+<h3 id="s32">B. 추정과 가정</h3>
+<ul>
+<li>하루 9,600 로봇·시간은 400대가 쉬지 않는다는 상한이고, 6,500은 CEL의 가동 비율(65/96)을 빌린 값이다.</li>
+<li>배포 통신량은 π0급 33억 파라미터, bf16, 로봇마다 따로 전송한다는 가정이다. 한 번에 여러 대로 뿌리거나 바뀐 부분만 보내면 줄어든다.</li>
+<li>7장의 "한 번에 4분"은 CEL의 한 바퀴 중앙값 4.1분을 반올림한 것이다. 설거지 한 번이 얼마나 걸리는지는 공개되지 않았다.</li>
+<li>급내 상관 0.1은 설명용 가정이다.</li>
+</ul>
+<h3 id="s33">C. 확인하지 못한 것</h3>
+<ul>
+<li>Figure의 공개 영상과 대표의 X 글은 직접 열지 못했다. 영상 내용은 이 노트에 쓰지 않았고, "한 바퀴 약 5분"은 기사를 거친 말이다.</li>
+<li>등급 B인 논문은 숫자를 원문 표와 하나하나 맞춰 보지 못했다. 인용하기 전에 원문을 확인한다.</li>
+<li>Rehearsal은 주요 부분만 읽었고, 논문에서 한계를 따로 적은 절은 찾지 못했다.</li>
+</ul>
+<h3 id="s34">D. 참고 자료</h3>
+<ul>
+<li><strong>R1 (A)</strong> Figure, 「Introducing The Loop: Real-World Reinforcement Learning at Fleet Scale」, 2026-12-22. <a href="https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale">https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale</a></li>
+<li><strong>R2 (C)</strong> Humanoids Daily, 더 루프 기사. <a href="https://www.humanoidsdaily.com/news/figure-the-loop-400-robots-real-world-reinforcement-learning">https://www.humanoidsdaily.com/news/figure-the-loop-400-robots-real-world-reinforcement-learning</a></li>
+<li><strong>R3 (A)</strong> 칭화대·AgiBot·Infinigence AI, 「Learning from Fleet Experience: Collective Experience Learning across 96 Robots」, arXiv 2610.25736v2, 2026-10-21. <a href="https://arxiv.org/html/2610.25736v2">https://arxiv.org/html/2610.25736v2</a> (본문 핵심 절과 표 11은 직접, 나머지는 요약으로 읽음)</li>
+<li><strong>R4 (A)</strong> 「Learning While Deploying: Fleet-Scale Reinforcement Learning for Generalist Robot Policies」, arXiv 2605.00416v1, 2026-05. <a href="https://arxiv.org/html/2605.00416v1">https://arxiv.org/html/2605.00416v1</a></li>
+<li><strong>R5 (A)</strong> Physical Intelligence, π*0.6과 RECAP, arXiv 2511.14759v2, 2025-11 (부록 제외)</li>
+<li><strong>R6 (A)</strong> 「Find Something You Can't Do: Agentic Real-World Reinforcement Learning for Self-Improving VLA Models」, arXiv 2609.32069v1, 2026-09-25</li>
+<li><strong>R7 (A)</strong> DexTacHIL-RL, 도호쿠대, arXiv 2612.05756v1, 2026-12-03</li>
+<li><strong>R8 (초록 A, 본문 B)</strong> 「Under Pressure」, arXiv 2612.24602, 2026-12-15</li>
+<li><strong>R9 (B)</strong> QT-Opt, arXiv 1806.10293, 2018 / MT-Opt, arXiv 2104.08212, 2021</li>
+<li><strong>R10 (B)</strong> HIL-SERL, arXiv 2410.21845, 2024</li>
+<li><strong>R11 (B)</strong> RL Token, Physical Intelligence, arXiv 2604.23073, 2026</li>
+<li><strong>R12 (B)</strong> GigaBrain-R0, arXiv 2612.26856, 2026-12-16</li>
+<li><strong>R13 (A)</strong> BrainCo CoMaR_OXT, RevoTac_OXT 데이터 카드, Hugging Face (RevoTac은 2026-12-02 저장본)</li>
+<li><strong>R14 (B)</strong> RevoBench 프로젝트 페이지.</li>
+<li><strong>R15 (A, 주요 부분)</strong> 「Rehearsal: Scalable World Model-Based Reinforcement Learning」, arXiv 2612.34257v1, 2026-12-21</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Figure 「Introducing The Loop: Real-World Reinforcement Learning at Fleet Scale」 (2026-12-22)</li><li>CEL 논문 「Learning from Fleet Experience」 (칭화대·AgiBot·Infinigence AI, arXiv 2610.25736)</li><li>RECAP(Physical Intelligence, arXiv 2511.14759), LWD(arXiv 2605.00416), FIND(arXiv 2609.32069), DexTacHIL-RL(도호쿠대, arXiv 2612.05756) 등 부록 D의 논문</li></ul></section>
+<p class="turn"><a href="vla-training.html">← VLA 학습</a><a href="vla-inference.html">VLA 추론 경제학 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

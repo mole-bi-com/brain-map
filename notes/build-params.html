@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>파라미터 회계 · 공부 노트</title>
+<meta name="description" content="4,192개의 숫자가 어디에 쓰이나">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>파라미터 회계</h1>
+<p class="sub">4,192개의 숫자가 어디에 쓰이나</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s9">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s12">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>이 노트는 18장 microgpt의 숫자 4,192개를 손으로 세는 데서 시작한다. 0부는 큰 그림, 1부는 이야기, 2부는 두 번째 읽기, 3부는 정리와 점검이다. 부록 A의 값은 모두 직접 측정했다.</p>
+<p>읽기 전에 물어볼 것 세 가지:</p>
+<blockquote>
+<p>모델의 크기를 정하는 손잡이는 무엇이고, 각각이 숫자 개수를 어떻게 바꾸나? 거대 모델에서 "단어표"는 왜 무시할 만큼 작아지나? 숫자를 늘리면 언제나 더 잘 배우나?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>파라미터(학습되는 숫자)</td>
+<td>parameter</td>
+<td>参数</td>
+</tr>
+<tr>
+<td>파라미터 회계</td>
+<td>parameter accounting</td>
+<td>参数核算</td>
+</tr>
+<tr>
+<td>임베딩(단어표)</td>
+<td>embedding</td>
+<td>嵌入</td>
+</tr>
+<tr>
+<td>위치 임베딩</td>
+<td>positional embedding</td>
+<td>位置嵌入</td>
+</tr>
+<tr>
+<td>폭(내부 숫자 개수)</td>
+<td>width, n_embd</td>
+<td>宽度</td>
+</tr>
+<tr>
+<td>깊이(층 수)</td>
+<td>depth, n_layer</td>
+<td>深度</td>
+</tr>
+<tr>
+<td>잔차 연결</td>
+<td>residual connection</td>
+<td>残差连接</td>
+</tr>
+<tr>
+<td>기울기</td>
+<td>gradient</td>
+<td>梯度</td>
+</tr>
+<tr>
+<td>학습에 쓰지 않은 데이터의 손실</td>
+<td>held-out loss</td>
+<td>留出损失</td>
+</tr>
+<tr>
+<td>스케일링</td>
+<td>scaling</td>
+<td>缩放</td>
+</tr>
+<tr>
+<td>토큰 예산</td>
+<td>token budget</td>
+<td>词元预算</td>
+</tr>
+<tr>
+<td>옵티마이저 상태</td>
+<td>optimizer state</td>
+<td>优化器状态</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>18장에서 모델은 숫자 4,192개를 고쳐 가며 이름을 배웠다. 19장은 그 숫자가 어디에 몇 개씩 있는지 세는 장이다. 세는 법을 알면 임의의 설정(폭, 깊이, 어휘 크기)을 보고 크기를 암산할 수 있고, 3장의 Kimi K3 2.8T도 같은 방법으로 설명할 수 있다. 그다음 실제로 폭과 깊이를 키워 학습해 보고, 마지막으로 잔차 연결을 빼서 그 부품이 무슨 일을 하는지 본다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 모양을 먼저 적는다</h3>
+<p>microgpt의 숫자는 모두 <code>state_dict</code> 안의 행렬에 있다. 행렬마다 모양(출력 수 × 입력 수)을 적고 곱하면 개수가 나온다. 바이어스가 없는 구조라 곱셈만으로 맞아떨어진다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이름</th>
+<th>모양</th>
+<th>개수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wte (단어표)</td>
+<td>27 × 16</td>
+<td>432</td>
+</tr>
+<tr>
+<td>wpe (위치표)</td>
+<td>16 × 16</td>
+<td>256</td>
+</tr>
+<tr>
+<td>lm_head (출력)</td>
+<td>27 × 16</td>
+<td>432</td>
+</tr>
+<tr>
+<td>attn_wq, wk, wv, wo</td>
+<td>16 × 16 각각</td>
+<td>1,024 (넷 합)</td>
+</tr>
+<tr>
+<td>mlp_fc1</td>
+<td>64 × 16</td>
+<td>1,024</td>
+</tr>
+<tr>
+<td>mlp_fc2</td>
+<td>16 × 64</td>
+<td>1,024</td>
+</tr>
+<tr>
+<td>합</td>
+<td></td>
+<td>4,192</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s5">2장. 한 줄 공식</h3>
+<p>어휘 크기를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>, 문맥 길이를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>, 폭을 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>, 층 수를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>이라 하면</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>=</mo><mn>2</mn><mi>V</mi><mi>d</mi><mo>+</mo><mi>T</mi><mi>d</mi><mo>+</mo><mi>L</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>4</mn><msup><mi>d</mi><mn>2</mn></msup><mo>+</mo><mn>8</mn><msup><mi>d</mi><mn>2</mn></msup><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>2</mn><mi>V</mi><mi>d</mi><mo>+</mo><mi>T</mi><mi>d</mi><mo>+</mo><mn>12</mn><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">P = 2Vd + Td + L\,(4d^2 + 8d^2) = 2Vd + Td + 12Ld^2</annotation></semantics></math></p>
+<p>이다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>=</mo><mn>27</mn><mo>,</mo><mi>T</mi><mo>=</mo><mn>16</mn><mo>,</mo><mi>d</mi><mo>=</mo><mn>16</mn><mo>,</mo><mi>L</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">V=27, T=16, d=16, L=1</annotation></semantics></math>을 넣으면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>864</mn><mo>+</mo><mn>256</mn><mo>+</mo><mn>3</mn><mo>,</mo><mn>072</mn><mo>=</mo><mn>4</mn><mo>,</mo><mn>192</mn></mrow><annotation encoding="application/x-tex">864 + 256 + 3{,}072 = 4,192</annotation></semantics></math>이다. 한 층 안에서 MLP가 2,048개로 어텐션 1,024개의 두 배다. 층은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>d</mi><mn>2</mn></msup><annotation encoding="application/x-tex">d^2</annotation></semantics></math>에 비례하고 임베딩은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>에 한 번 비례하므로, 폭이 커질수록 층이 숫자 대부분을 차지한다.</p>
+<h3 id="s6">3장. 단어표의 비중</h3>
+<p>microgpt에서는 임베딩(wte, wpe, lm_head)이 1,120개로 전체의 26.7%다. Kimi K3는 단어 163,840개 × 7,168의 입력 단어표가 11.7억 개이고, 출력층을 묶지 않아(config.json <code>tie_word_embeddings: false</code>) 같은 크기의 출력층이 하나 더 있다. 둘을 합친 23.5억 개도 전체 2.8T(회사 발표)의 0.08%다. microgpt의 26.7%도 단어표·위치표·출력층을 합친 값이라 이것이 같은 잣대다. 같은 구조라도 크기가 달라지면 무게중심이 단어표에서 층(특히 MoE 전문가)으로 옮겨 간다.</p>
+<p>연습으로 게임 신경망 500 → 32 → 32 → 5를 세면 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>500</mn><mo>×</mo><mn>32</mn><mo>+</mo><mn>32</mn><mo>=</mo><mn>16</mn><mo>,</mo><mn>032</mn></mrow><annotation encoding="application/x-tex">500 \times 32 + 32 = 16{,}032</annotation></semantics></math></span>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>32</mn><mo>+</mo><mn>32</mn><mo>=</mo><mn>1</mn><mo>,</mo><mn>056</mn></mrow><annotation encoding="application/x-tex">32 \times 32 + 32 = 1{,}056</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mo>×</mo><mn>5</mn><mo>+</mo><mn>5</mn><mo>=</mo><mn>165</mn></mrow><annotation encoding="application/x-tex">32 \times 5 + 5 = 165</annotation></semantics></math>, 합 17,253이다(MIT Weight Space Programming 해설 영상의 예). 바이어스가 있으면 층마다 출력 수만큼 더한다.</p>
+<h3 id="s7">4장. 키워 보기</h3>
+<p>폭 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>를 8, 16, 24, 32, 48로, 깊이를 1, 2, 4층으로 바꿔 같은 조건(1,000스텝, seed 42, Adam 설정 동일)으로 학습했다. 학습에 쓰지 않은 이름 500개로 손실을 쟀다(부록 A). 폭만 바꾼 다섯 개 중 held-out 손실이 가장 낮은 것은 d=32(2.352)였고, 폭 8 → 16에서만 0.039(2.397 → 2.358) 줄고 그 뒤로는 거의 평평했으며, 전체에서 가장 낮은 것은 d=32, L=1(2.352)였다. 숫자를 늘린다고 그만큼 좋아지지는 않았다. 1,000스텝 동안 본 토큰은 약 7,120개로, "파라미터 1개당 토큰 20개"라는 Chinchilla 기준(CME295 2강, 강의 주장)으로 4,192개 모델에 필요한 83,840개의 10분의 1도 안 된다. 큰 모델일수록 데이터와 스텝도 같이 늘려야 한다.</p>
+<p><strong>더 보기: 실제 대형 모델은 Chinchilla 기준을 훨씬 넘는다.</strong> AI Frontier 「2030년, 10²⁹ FLOP짜리 모델을 학습할 수 있을까?」 5장(Epoch 모델 DB 인용)에 따르면, 파라미터 1개당 학습 토큰은 Chinchilla(2022) 20개, Llama 3.1-405B(2024) 39개였다. 활성 파라미터 기준으로는 Qwen3-235B 1,636개, DeepSeek V4.1 Flash 2,812개이고, 중앙값은 640개(Chinchilla의 32배)다. 대형 모델은 모두 MoE이고 활성 파라미터는 전체의 3~10%라서 활성 기준으로 세면 비율이 크게 나온다. 학습 연산은 대략 6 × 파라미터 × 토큰(역전파까지 곱셈·덧셈을 세면 약 6배, EP 125 09:09)이고, 같은 기준으로 2030년 프론티어 런은 5.9×10²⁹ FLOP까지 간다.</p>
+<p>폭을 키울수록 held-out 손실이 계속 내려가지 않은 모습은 Welch Labs 「Neural Networks Demystified」 7편의 "모델 복잡도 대 오차" 곡선과 겉모양이 닮았다. 그 곡선에서 학습 오차는 모델이 복잡해질수록 계속 내려가고, 시험 오차만 어느 지점부터 다시 올라간다. 이것이 과적합이다. 그런데 우리 표는 이유가 다르다. d=48은 held-out 손실(2.369)만이 아니라 학습 손실(마지막 100스텝 평균 2.297)도 d=32(2.279)보다 높다. 학습 데이터에도 덜 맞았으니 과적합이 아니라, 1,000스텝 안에 큰 모델을 다 학습시키지 못한 것이다. held-out 손실이 다시 오를 때는 학습 손실을 같이 봐야 둘을 가를 수 있다.</p>
+<p>깊이 쪽은 어떨까. Welch Labs 「How Models Learn」 3부에서는 뉴런 128개를 32개씩 4층으로 쌓은 모델이 한 층 10만 개 모델보다 국경을 더 정확히 맞춘다(영상의 실험 결과). 우리 표에서는 d=16에서 깊이를 1, 2, 4층으로 바꿔도 held-out 손실이 2.358, 2.355, 2.363으로 거의 같았다. 이름 데이터와 1,000스텝에서는 깊이의 이득이 보이지 않았다. 둘 다 "같은 파라미터를 어떻게 배치하나"를 묻지만, 우리 실험은 데이터와 학습량이 적어 그 차이를 가를 만큼 학습되지 않았다.</p>
+<h3 id="s8">5장. 잔차 연결을 빼 보기</h3>
+<p>잔차 연결은 블록의 출력에 입력을 그대로 더하는 지름길이다. d=16에서 이것을 빼고 같은 조건으로 학습했다. 1층에서는 held-out 손실이 2.358에서 2.478로, 4층에서는 2.363에서 2.831로 바뀌었다. 첫 스텝에서 단어표(wte)까지 내려오는 기울기 크기는 4층 잔차 있음 1.0564, 잔차 없음 0.0624였다. 지름길이 없으면 기울기가 모든 블록을 곱셈으로 통과해야 해서, 층이 깊을수록 아래쪽 숫자가 받는 신호가 달라진다.</p>
+<p>8층으로도 재 보았다(1,000스텝, seed 42). 잔차 있음은 held-out 2.360으로 1층(2.358)·4층(2.363)과 같았고, 잔차 없음은 2.832로 4층 잔차 없음(2.831)과 거의 같았다. 이 2.83이 무엇인지 같은 held-out 이름 500개(3,538토큰)에 <strong>앞 글자를 전혀 보지 않고 글자 빈도만 쓰는 예측</strong>(유니그램, unigram)을 대어 보니 2.8235였다. 잔차 없는 4층·8층은 유니그램보다 0.008 나쁠 뿐이다. 즉 입력 글자의 정보가 블록들을 지나 출력까지 거의 오지 못해, 모델이 "다음 글자는 대체로 a, e, n…"이라는 빈도만 배운 것이다. 첫 스텝 단어표 기울기도 8층 잔차 있음 1.0266, 잔차 없음 0.038901였다. Welch Labs ResNet 영상의 74층 CNN(잔차 없이 38.9 %, 있으면 72.6 %, 2장)과 같은 현상을 우리 장난감에서 숫자로 본 셈이다.</p>
+<h2 id="s9">2부. 두 번째 읽기</h2>
+<h3 id="s10">6장. 학습 메모리: 파라미터 수 다음 칸</h3>
+<p>파라미터 수가 정해지면 학습에 드는 메모리를 셀 수 있다. 모두 fp32로 둔다고 가정하면 파라미터마다 가중치 4바이트, 기울기 4바이트, Adam의 두 상태 4바이트씩, 합 16바이트다. K3(2.8T)라면 약 44.8 TB다. 실제로는 혼합 정밀도와 분산 저장(ZeRO 등)을 쓰고, 활성값 메모리가 따로 든다. 18장 부록 B의 K2 추정(12.3 TB)이 그 예다.</p>
+<p><strong>실측으로 확인.</strong> 16바이트는 가정이었으므로 PyTorch로 쟀다. 24장 덧셈 모델(가중치 799,488개, fp32)로 한 걸음 학습한 뒤 가중치·기울기·옵티마이저 상태 텐서의 바이트를 모두 더했다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>옵티마이저</th>
+<th>상태</th>
+<th>파라미터당 바이트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SGD</td>
+<td>없음</td>
+<td>8</td>
+</tr>
+<tr>
+<td>SGD + 모멘텀</td>
+<td>속도 1개</td>
+<td>12</td>
+</tr>
+<tr>
+<td>AdamW</td>
+<td>1차·2차 모멘트 2개</td>
+<td>16.0001</td>
+</tr>
+</tbody>
+</table></div>
+<p>AdamW의 끝자리는 텐서마다 하나씩 있는 걸음 수 칸이다(19개 × 4바이트 = 76바이트). 옵티마이저를 고르는 순간 학습 메모리가 가중치의 2배, 3배, 4배로 정해진다.</p>
+<p>CME295 5강 [06:56]의 예 100B 모델에 이 16바이트를 쓰면 1,600 GB다. 강의가 든 H200 한 장은 141 GB(강의 주장)다. ZeRO [53:31]는 이것을 GPU 사이에 나눠 저장한다. GPU 8장일 때 한 장에 남는 양은 이렇다(활성값 제외).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 것</th>
+<th>GPU 한 장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>나누지 않음</td>
+<td>1,600 GB</td>
+</tr>
+<tr>
+<td>ZeRO-1: 옵티마이저 상태</td>
+<td>900 GB</td>
+</tr>
+<tr>
+<td>ZeRO-2: + 기울기</td>
+<td>550 GB</td>
+</tr>
+<tr>
+<td>ZeRO-3: + 가중치</td>
+<td>200 GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>ZeRO-3로도 8장이면 한 장에 200 GB라 141 GB를 넘는다. 1,600 ÷ 141을 올림하면 최소 12장이다. 나눌수록 메모리는 줄지만 GPU끼리 주고받는 통신이 는다(강의가 든 대가).</p>
+<h3 id="s11">7장. 3장과의 연결</h3>
+<p>3장의 K3 손계산(전문가 1명 3 × 3,584 × 3,072, 한 층 898명, 92층)은 이 장의 공식과 같은 방식이다. 차이는 MLP 자리를 전문가 896명 + 공유 2명이 채운다는 것뿐이다. 그래서 "모델을 키운다 = 전문가를 늘린다"가 숫자로 나온다.</p>
+<h2 id="s12">3부. 정리와 점검</h2>
+<h3 id="s13">한 장 정리</h3>
+<ul>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>=</mo><mn>2</mn><mi>V</mi><mi>d</mi><mo>+</mo><mi>T</mi><mi>d</mi><mo>+</mo><mn>12</mn><mi>L</mi><msup><mi>d</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">P = 2Vd + Td + 12Ld^2</annotation></semantics></math> (바이어스 없는 microgpt 구조)</li>
+<li>폭이 커지면 임베딩 비중은 사라진다: microgpt 26.7% vs K3 0.08%(단어표 + 출력층)</li>
+<li>짧은 학습에서는 숫자를 늘린 만큼 좋아지지 않는다: 토큰도 같이 늘려야 한다</li>
+<li>잔차 연결은 깊은 층에서 기울기의 지름길이다</li>
+<li>학습 메모리 ≈ 파라미터 × 16바이트(fp32 가정) + 활성값</li>
+</ul>
+<h3 id="s14">통과 기준</h3>
+<p>임의의 하이퍼파라미터에서 파라미터 수를 암산한다. K3의 2.8T를 자기 계산으로 설명한다.</p>
+<h3 id="s15">확인문제</h3>
+<ol type="1">
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>=</mo><mn>27</mn><mo>,</mo><mi>T</mi><mo>=</mo><mn>16</mn><mo>,</mo><mi>d</mi><mo>=</mo><mn>32</mn><mo>,</mo><mi>L</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">V=27, T=16, d=32, L=2</annotation></semantics></math>의 파라미터 수는? (답: 26,816)</li>
+<li>d를 두 배로 하면 층의 숫자는 몇 배가 되나? 임베딩은? (답: 4배, 2배)</li>
+<li>게임 신경망에서 입력을 500칸에서 1,000칸으로 늘리면 몇 개가 늘어나나? (답: 16,000개)</li>
+<li>4,192개 모델이 Chinchilla 기준으로 보려면 몇 토큰이 필요한가? 실제로 본 토큰은? (답: 83,840 / 약 7,120)</li>
+<li>잔차 연결을 뺐을 때 깊은 모델에서 무엇이 먼저 달라지는가?</li>
+<li>파라미터 70억 개를 fp32 AdamW로 학습하면 가중치·기울기·옵티마이저만 몇 GB인가? SGD로 바꾸면? (답: 112 GB, 56 GB)</li>
+</ol>
+<h3 id="s16">부록 A. 직접 측정한 값 (seed 42, 1,000스텝)</h3>
+<p>held-out은 seed 42로 섞은 뒤 마지막 이름 500개다(학습에 쓰지 않음). 18장과 같은 설정(d=16, L=1)의 마지막 100스텝 평균은 2.276으로 18장 부록 A의 2.276과 같다(held-out 집합은 18장과 다르다).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>d</th>
+<th>L</th>
+<th>잔차</th>
+<th>파라미터</th>
+<th>마지막 100스텝 평균</th>
+<th>held-out 손실</th>
+<th>스텝당 초</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>1</td>
+<td>있음</td>
+<td>1,328</td>
+<td>2.307</td>
+<td>2.397</td>
+<td>0.017</td>
+</tr>
+<tr>
+<td>16</td>
+<td>1</td>
+<td>있음</td>
+<td>4,192</td>
+<td>2.276</td>
+<td>2.358</td>
+<td>0.061</td>
+</tr>
+<tr>
+<td>24</td>
+<td>1</td>
+<td>있음</td>
+<td>8,592</td>
+<td>2.282</td>
+<td>2.354</td>
+<td>0.173</td>
+</tr>
+<tr>
+<td>32</td>
+<td>1</td>
+<td>있음</td>
+<td>14,528</td>
+<td>2.279</td>
+<td>2.352</td>
+<td>0.393</td>
+</tr>
+<tr>
+<td>48</td>
+<td>1</td>
+<td>있음</td>
+<td>31,008</td>
+<td>2.297</td>
+<td>2.369</td>
+<td>1.036</td>
+</tr>
+<tr>
+<td>16</td>
+<td>2</td>
+<td>있음</td>
+<td>7,264</td>
+<td>2.277</td>
+<td>2.355</td>
+<td>0.149</td>
+</tr>
+<tr>
+<td>16</td>
+<td>4</td>
+<td>있음</td>
+<td>13,408</td>
+<td>2.280</td>
+<td>2.363</td>
+<td>0.446</td>
+</tr>
+<tr>
+<td>16</td>
+<td>1</td>
+<td>없음</td>
+<td>4,192</td>
+<td>2.397</td>
+<td>2.478</td>
+<td>0.060</td>
+</tr>
+<tr>
+<td>16</td>
+<td>4</td>
+<td>없음</td>
+<td>13,408</td>
+<td>2.751</td>
+<td>2.831</td>
+<td>0.414</td>
+</tr>
+<tr>
+<td>16</td>
+<td>8</td>
+<td>있음</td>
+<td>25,696</td>
+<td>2.285</td>
+<td>2.360</td>
+<td>1.306</td>
+</tr>
+<tr>
+<td>16</td>
+<td>8</td>
+<td>없음</td>
+<td>25,696</td>
+<td>2.752</td>
+<td>2.832</td>
+<td>1.102</td>
+</tr>
+</tbody>
+</table></div>
+<p>스텝당 시간은 9개 실험을 동시에 돌린 상태에서 잰 값이라 단독 실행보다 길 수 있다.</p>
+<h3 id="s17">부록 B. 출처와 가정</h3>
+<ul>
+<li>기준 코드: 카파시의 <code>microgpt.py</code>. 실험 코드는 그 복사본이다.</li>
+<li>K3 수치: 3장.</li>
+<li>Chinchilla "20토큰/파라미터": Stanford CME295 2강(강의 주장).</li>
+<li>게임 신경망 예: MIT Weight Space Programming 해설 영상(영상 주장).</li>
+<li>학습 메모리 16바이트/파라미터는 fp32만 쓴다는 가정이다.</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>microgpt (Andrej Karpathy)</li><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li><li>Welch Labs 영상 (Neural Networks Demystified, How Models Learn)</li><li>AI Frontier (Epoch 모델 DB 인용)</li><li>MIT Weight Space Programming 해설 영상</li></ul></section>
+<p class="turn"><a href="build-replay.html">← 재현과 역추적</a><a href="build-attention.html">Attention 해부 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention 해부 · 공부 노트</title>
+<meta name="description" content="어텐션을 뜯어 재 보기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>Attention 해부</h1>
+<p class="sub">어텐션을 뜯어 재 보기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s10">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s13">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>19장에서 센 숫자 중 어텐션(wq, wk, wv, wo) 1,024개가 무엇을 하는지 연다. 값은 모두 직접 측정했다.</p>
+<blockquote>
+<p>어텐션은 MLP와 무엇이 다른가? KV cache는 코드의 어느 줄인가? √d로 나누는 한 줄은 정말 필요한가?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>어텐션(주의)</td>
+<td>attention</td>
+<td>注意力</td>
+</tr>
+<tr>
+<td>질의·키·값</td>
+<td>query, key, value</td>
+<td>查询、键、值</td>
+</tr>
+<tr>
+<td>헤드</td>
+<td>head</td>
+<td>头</td>
+</tr>
+<tr>
+<td>인과 마스크</td>
+<td>causal mask</td>
+<td>因果掩码</td>
+</tr>
+<tr>
+<td>KV 캐시</td>
+<td>KV cache</td>
+<td>键值缓存</td>
+</tr>
+<tr>
+<td>분산</td>
+<td>variance</td>
+<td>方差</td>
+</tr>
+<tr>
+<td>온라인 softmax</td>
+<td>online softmax</td>
+<td>在线 softmax</td>
+</tr>
+<tr>
+<td>직전 토큰 헤드</td>
+<td>previous-token head</td>
+<td>前一词元头</td>
+</tr>
+<tr>
+<td>통신과 계산</td>
+<td>communication vs computation</td>
+<td>通信与计算</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>블록 하나는 두 부분이다. 어텐션은 지금 토큰이 지난 토큰들과 정보를 주고받는 '통신', MLP는 토큰 혼자 하는 '계산'이다. 이 장은 학습한 microgpt의 어텐션을 열어 보고(지도), 그 안의 한 줄씩을 바꾸거나 재 본다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 학습한 모델이 보는 곳</h3>
+<p>학습에 쓰지 않은 이름 'rohi'를 넣고 헤드 4개의 주의 가중치를 그려 보았다. 행은 지금 글자, 열은 돌아보는 글자다. 대각선 위쪽이 0인 것은 미래를 못 보게 막았기 때문이다.</p>
+<h3 id="s5">2장. 코드의 줄로 짚기</h3>
+<p><code>q, k, v = linear(...)</code> 다음 줄 <code>keys[li].append(k)</code>, <code>values[li].append(v)</code>가 KV cache다. 토큰이 하나 들어올 때마다 K와 V가 한 줄씩 쌓이고, 인과 마스크 덕분에 지난 K, V는 다시 계산하지 않는다. <code>attn_logits</code>가 지난 모든 토큰과 내적하는 통신 부분, <code>mlp_fc1 → relu → mlp_fc2</code>가 토큰 혼자의 계산 부분이다.</p>
+<h3 id="s6">3장. √d로 나누는 이유</h3>
+<p>평균 0, 분산 1인 무작위 벡터 둘의 내적은 분산이 차원 수 d와 같아진다. 직접 2만 쌍을 뽑아 쟀다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>d</th>
+<th>내적의 분산</th>
+<th>분산 ÷ d</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4</td>
+<td>3.91</td>
+<td>0.978</td>
+</tr>
+<tr>
+<td>16</td>
+<td>15.98</td>
+<td>0.999</td>
+</tr>
+<tr>
+<td>64</td>
+<td>63.76</td>
+<td>0.996</td>
+</tr>
+<tr>
+<td>256</td>
+<td>258.20</td>
+<td>1.009</td>
+</tr>
+</tbody>
+</table></div>
+<p>분산이 크면 softmax가 한 칸에 몰리고 나머지 칸의 기울기가 0에 가까워진다. √d로 나누면 분산이 1 근처로 돌아온다(Stanford CME295 1강 [1:35]).</p>
+<h3 id="s7">4장. 실제로 빼 보기</h3>
+<p>같은 조건(1,000스텝, seed 42)에서 나눗셈을 뺐다. d=16(head_dim 4)에서는 held-out 손실이 2.3579 → 2.3602(+0.0023), d=64(head_dim 16)에서는 2.3752 → 2.3737(−0.0015)였다. 두 경우 모두 차이가 거의 없었다. 초기값이 작고(표준편차 0.08) 1,000스텝으로 짧아 내적이 커지는 영역에 닿지 않았기 때문으로 본다(가설, 따로 확인하지 않음). 분산 법칙 자체는 3장 측정대로 성립한다.</p>
+<h3 id="s8">5장. −∞ 마스크와 온라인 softmax</h3>
+<p>미래 칸에는 점수에 −∞를 더한다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>−</mi><mi>∞</mi></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">e^{-\infty} = 0</annotation></semantics></math>이라 그 칸의 가중치가 0이 된다(CME295 1강 [1:41]). softmax는 행 전체의 합이 필요하지만, 지금까지 본 최댓값 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>과 분자 합·분모 합만 들고 한 칸씩 훑을 수 있다. 최댓값이 바뀌면 쌓아 둔 두 합에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><msub><mi>m</mi><mrow><mi>o</mi><mi>l</mi><mi>d</mi></mrow></msub><mo>−</mo><msub><mi>m</mi><mrow><mi>n</mi><mi>e</mi><mi>w</mi></mrow></msub></mrow></msup><annotation encoding="application/x-tex">e^{m_{old} - m_{new}}</annotation></semantics></math>를 곱해 맞춘다(CME295 5강 [0:22–0:38]).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>읽은 칸</th>
+<th>점수 s</th>
+<th>값 v</th>
+<th>최댓값 m</th>
+<th>분자 합</th>
+<th>분모 합</th>
+<th>중간 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2</td>
+<td>10</td>
+<td>2</td>
+<td>10.0000</td>
+<td>1.0000</td>
+<td>10.0000</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1</td>
+<td>20</td>
+<td>2</td>
+<td>17.3576</td>
+<td>1.3679</td>
+<td>12.6894</td>
+</tr>
+<tr>
+<td>3</td>
+<td>3</td>
+<td>30</td>
+<td>3</td>
+<td>36.3855</td>
+<td>1.5032</td>
+<td>24.2051</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0.5</td>
+<td>40</td>
+<td>3</td>
+<td>39.6689</td>
+<td>1.5853</td>
+<td>25.0230</td>
+</tr>
+</tbody>
+</table></div>
+<p>한꺼번에 계산한 값은 25.0230으로 마지막 줄과 같다. FlashAttention이 근사가 아니라 정확한 계산인 이유다.</p>
+<h3 id="s9">6장. 길어지면 비용은</h3>
+<p>block_size를 128로 늘린 모델로 한 번의 순전파+역전파 시간을 쟀다(2회 중 빠른 값).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>n</th>
+<th>시간(초)</th>
+<th>어텐션 내적 수 n(n+1)/2 × 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>0.036</td>
+<td>144</td>
+</tr>
+<tr>
+<td>16</td>
+<td>0.113</td>
+<td>544</td>
+</tr>
+<tr>
+<td>32</td>
+<td>0.340</td>
+<td>2,112</td>
+</tr>
+<tr>
+<td>64</td>
+<td>1.022</td>
+<td>8,320</td>
+</tr>
+<tr>
+<td>128</td>
+<td>2.703</td>
+<td>33,024</td>
+</tr>
+</tbody>
+</table></div>
+<p>n을 두 배 할 때마다 시간은 2.6~3.1배였다. 그냥 비례(2배)보다 크고 내적 수의 증가(약 4배)보다 작다. n에 비례하는 부분과 n²인 어텐션이 섞여 있기 때문이다.</p>
+<h2 id="s10">2부. 두 번째 읽기</h2>
+<h3 id="s11">7장. 가중치만 보고 헤드의 역할을 읽기</h3>
+<p>MIT Weight Space Programming 해설 영상은 가중치만 보고 '직전 토큰 헤드'를 찾을 수 있다고 한다. 위치 임베딩만 넣고 QK 점수를 계산해, 직전 칸 점수가 나머지보다 얼마나 큰지로 헤드를 예측했다. 그리고 실제 이름 500개에서 각 헤드가 직전 글자에 준 평균 주의를 쟀다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>헤드</th>
+<th>예측: 직전 칸 − 나머지</th>
+<th>실측: 직전 글자에 준 평균 주의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>-0.075</td>
+<td>0.285</td>
+</tr>
+<tr>
+<td>1</td>
+<td>+0.104</td>
+<td>0.332</td>
+</tr>
+<tr>
+<td>2</td>
+<td>-0.278</td>
+<td>0.353</td>
+</tr>
+<tr>
+<td>3</td>
+<td>-0.243</td>
+<td>0.349</td>
+</tr>
+</tbody>
+</table></div>
+<p>예측한 헤드 1번은 실측 3위였다. 골고루 볼 때의 기준은 0.261이고 가장 높은 헤드도 0.353라, 이 작은 모델에는 직전 글자만 보는 뚜렷한 헤드가 없었다. 위치만 넣은 예측은 글자 내용을 무시한다는 한계가 있다. 복사 헤드(OV 회로) 실험은 다음 절에서 한다.</p>
+<h4 id="s12">복사 헤드는 있었나: OV 회로를 가중치로 읽기</h4>
+<p>QK가 "어디를 볼지"를 정한다면, OV는 "본 것을 무엇으로 바꿔 내보낼지"를 정한다. 헤드 h의 OV 행렬 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mrow><mi>O</mi><mi>V</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>=</mo><msub><mi>W</mi><mrow><mi>O</mi><mo>,</mo><mi>h</mi></mrow></msub><msub><mi>W</mi><mrow><mi>V</mi><mo>,</mo><mi>h</mi></mrow></msub></mrow><annotation encoding="application/x-tex">W_{OV,h} = W_{O,h} W_{V,h}</annotation></semantics></math>는 16 × 16이지만 헤드 폭이 4라 순위가 4 이하다. 여기에 출력층과 글자 임베딩을 붙인 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>h</mi></msub><mo>=</mo><msub><mi>W</mi><mi>U</mi></msub><msub><mi>W</mi><mrow><mi>O</mi><mi>V</mi><mo>,</mo><mi>h</mi></mrow></msub><msup><mi>E</mi><mi>T</mi></msup></mrow><annotation encoding="application/x-tex">M_h = W_{U} W_{OV,h} E^T</annotation></semantics></math>는 "글자 b를 보면 글자 a의 점수가 얼마나 오르나"를 담는 26 × 26 표다(MLP와 마지막 정규화는 무시한 직접 경로). 복사 헤드라면 대각선(본 글자 자신)이 커야 한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>헤드</th>
+<th>특이값 4개</th>
+<th>자기 글자가 1위인 비율</th>
+<th>자기 글자 평균 순위 (26개 중)</th>
+<th>고유값 비율 (+1 = 복사)</th>
+<th>실측 복사 효과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>0.462 · 0.274 · 0.191 · 0.097</td>
+<td>3.8%</td>
+<td>17.5</td>
+<td>-0.807</td>
+<td>-0.0067</td>
+</tr>
+<tr>
+<td>1</td>
+<td>0.502 · 0.268 · 0.144 · 0.082</td>
+<td>0.0%</td>
+<td>20.5</td>
+<td>-1.000</td>
+<td>-0.0261</td>
+</tr>
+<tr>
+<td>2</td>
+<td>0.374 · 0.141 · 0.084 · 0.034</td>
+<td>0.0%</td>
+<td>18.6</td>
+<td>-0.991</td>
+<td>-0.0119</td>
+</tr>
+<tr>
+<td>3</td>
+<td>0.441 · 0.230 · 0.094 · 0.044</td>
+<td>3.8%</td>
+<td>17.5</td>
+<td>-0.744</td>
+<td>-0.0264</td>
+</tr>
+</tbody>
+</table></div>
+<p>실측 복사 효과는 이름 500개에서, 헤드가 본 글자들의 점수(헤드 출력만으로 낸 로짓)가 26글자 평균보다 얼마나 높은지다. 결과는 복사가 아니라 그 반대였다. 네 헤드 모두 고유값 비율이 −0.74~−1.00으로 음수이고, 실측 효과도 넷 다 음수다. 본 글자의 점수를 낮추는, 즉 같은 글자가 곧바로 반복되지 않게 하는 쪽이다. 가중치만 보고 가장 강한 반복 억제 헤드로 고른 헤드 1번과 실측으로 가장 강한 헤드 3번은 달랐지만(실측 1·2위 차이 0.0003으로 거의 같다), 방향(억제)은 가중치만으로 맞혔다.</p>
+<h2 id="s13">3부. 정리와 점검</h2>
+<h3 id="s14">8장. 그로킹: 외운 뒤에 알게 된다</h3>
+<p>어텐션 1층짜리 작은 트랜스포머에게 "a + b를 113으로 나눈 나머지"를 가르쳤다. 입력은 <code>a b =</code> 세 토큰, 임베딩 128, 헤드 4개, MLP 512(ReLU), LayerNorm 없음, 전체 12,769쌍 중 30 %(3,830쌍)만 학습에 쓰고 나머지 8,939쌍으로 시험했다. 전체 배치 AdamW(학습률 0.001, weight decay 1.0)로 25,000걸음 돌렸고 맥 MPS에서 약 6분 걸렸다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>측정</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>학습 정확도 99 % 도달</td>
+<td>200걸음</td>
+</tr>
+<tr>
+<td>시험 정확도 (8,400걸음)</td>
+<td>12.5%</td>
+</tr>
+<tr>
+<td>시험 정확도 50 % 도달</td>
+<td>10,400걸음</td>
+</tr>
+<tr>
+<td>시험 정확도 99 % 도달</td>
+<td>11,400걸음</td>
+</tr>
+<tr>
+<td>마지막 시험 정확도</td>
+<td>99.83%</td>
+</tr>
+<tr>
+<td>임베딩에서 튀어나온 주파수 k (상위 5)</td>
+<td>7, 25, 5, 54, 15</td>
+</tr>
+<tr>
+<td>그 다음(6위) · 전체 중앙값 크기</td>
+<td>1.83 · 0.538 (1위 8.39)</td>
+</tr>
+<tr>
+<td>주파수 7 평면에서 숫자 1당 회전각</td>
+<td>0.3892 라디안 (이론 2π·7/113 = 0.3892)</td>
+</tr>
+<tr>
+<td>분산이 가장 큰 MLP 뉴런 241번의 2D 성분</td>
+<td>(7, 0)·(0, 7) 다음 (7, 7)</td>
+</tr>
+<tr>
+<td>제외 손실 (2,000 → 9,000걸음)</td>
+<td>0.0001 → 1.69</td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="../img/notes/build-attention/20c_curves-196.webp" width="1280" height="720" alt="정확도 곡선 (우리 측정)" loading="lazy"></p>
+<p>학습 정확도는 200걸음 만에 99 %가 됐다. 학습 쌍을 외운 것이다. 시험 정확도는 8,400걸음까지 13% 언저리에 머물다가 10,400걸음 근처에서 한꺼번에 올랐다. 이렇게 외운 뒤 한참 지나 갑자기 일반화하는 현상을 <strong>그로킹(grokking)</strong>이라고 부른다.</p>
+<p>안을 열어 보면 모델은 숫자를 회전으로 적어 두었다. 숫자 토큰 113개의 임베딩에 cos(2πkx/113), sin(2πkx/113)을 대어 보면 56개 주파수 가운데 다섯 개만 크고 나머지는 거의 비어 있다. 가장 센 주파수 7의 cos·sin 방향 평면에 113개 숫자를 찍으면 원 위에 놓이고, 숫자가 1 커질 때마다 0.3892라디안씩 돈다. 이론값 2π·7/113과 소수점 넷째 자리까지 같다. 덧셈이 각도 더하기가 되는 것이다. MLP에서는 cos a·cos b − sin a·sin b = cos(a+b) 같은 곱이 만들어져 대각선 물결(a + b가 같은 칸)이 생기고, 마지막 층이 그 합을 답으로 읽는다.</p>
+<p><img src="../img/notes/build-attention/20c_clock-197.webp" width="1280" height="720" alt="주파수 7 평면의 시계 (우리 측정)" loading="lazy"></p>
+<p>가장 흥미로운 것은 <strong>제외 손실(excluded loss)</strong>이다. 학습 쌍의 로짓에서 핵심 주파수 다섯 개의 cos·sin(w(a+b)) 성분만 빼고 손실을 다시 재면, 그 성분에 얼마나 기대는지가 보인다. 학습 손실은 1,000걸음부터 바닥인데, 제외 손실은 2,000걸음 0.0001에서 9,000걸음 1.69까지 꾸준히 올랐다. 시험 정확도가 뛰기 전부터 모델은 이미 회전 방식에 기대고 있었다는 뜻이다. 겉의 정확도 곡선이 평평할 때도 안에서는 구조가 자라고 있었다. (학습 손실이 10,000걸음 이후 주기적으로 튀었다가 내려오는 모습도 보였는데, 원인은 재지 않았다.)</p>
+<p><img src="../img/notes/build-attention/20c_excluded-198.webp" width="1280" height="720" alt="제외 손실 (우리 측정, 로그 눈금)" loading="lazy"></p>
+<p>Welch Labs 「The most complex model we actually understand」는 같은 실험을 시계 비유와 3D 곡면으로 보여 준다. 영상의 모델은 8π/113(k = 4)·6π/113(k = 3) 같은 주파수를 골랐고 우리 모델은 7, 25, 5를 골랐다. 시드를 바꿔 다시 재지는 않았다.</p>
+<h3 id="s15">한 장 정리</h3>
+<ul>
+<li>어텐션 = 통신, MLP = 계산. <code>keys[li].append(k)</code>가 KV cache</li>
+<li>내적 분산 ≈ d → √d로 나눈다. 이번 짧은 학습에서는 빼도 차이가 거의 없었다</li>
+<li>−∞ 마스크, 온라인 softmax는 정확한 계산</li>
+<li>길이를 두 배 하면 시간은 2배와 4배 사이로 는다(n 부분 + n² 부분)</li>
+</ul>
+<h3 id="s16">통과 기준</h3>
+<p>통신(attention)과 계산(MLP)을 코드 줄로 지목한다. KV cache가 자라는 줄을 지목한다.</p>
+<h3 id="s17">확인문제</h3>
+<ol type="1">
+<li>d = 64일 때 무작위 내적의 분산은 대략 얼마이고, √d로 나누면? (답: 약 64, 약 1)</li>
+<li>온라인 softmax에서 최댓값이 바뀌면 쌓아 둔 합에 무엇을 곱하나?</li>
+<li>이 실험에서 √d 나눗셈을 빼도 결과가 거의 같았던 이유를 하나 들어 보라(초기값의 크기를 생각해 보라).</li>
+<li>n을 두 배로 늘리면 어텐션 내적 수는 몇 배가 되나? (답: 약 4배)</li>
+</ol>
+<h3 id="s18">부록 A. 직접 측정한 값 (seed 42)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>실험</th>
+<th>파라미터</th>
+<th>마지막 100스텝 평균</th>
+<th>held-out 손실</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>d=16 기준</td>
+<td>4,192</td>
+<td>2.2761</td>
+<td>2.3579</td>
+</tr>
+<tr>
+<td>d=16 √d 없음</td>
+<td>4,192</td>
+<td>2.2780</td>
+<td>2.3602</td>
+</tr>
+<tr>
+<td>d=64 기준</td>
+<td>53,632</td>
+<td>2.2970</td>
+<td>2.3752</td>
+</tr>
+<tr>
+<td>d=64 √d 없음</td>
+<td>53,632</td>
+<td>2.2997</td>
+<td>2.3737</td>
+</tr>
+</tbody>
+</table></div>
+<p>시간 측정은 다른 학습이 끝난 뒤 따로 돌렸다.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li><li>Welch Labs 「The most complex model we actually understand」 (YouTube)</li><li>MIT Weight Space Programming 해설 영상</li><li>Andrej Karpathy microgpt</li></ul></section>
+<p class="turn"><a href="build-params.html">← 파라미터 회계</a><a href="build-modern.html">현대화 개조 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

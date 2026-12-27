@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 구조의 진화 · 공부 노트</title>
+<meta name="description" content="Kimi K3로 읽는 어텐션, MoE, 메모리 대역폭">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 구조와 학습</p>
+<h1>LLM 구조의 진화</h1>
+<p class="sub">Kimi K3로 읽는 어텐션, MoE, 메모리 대역폭</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">3.0 Kimi K3 공식 사양</a></li><li class="l2"><a href="#s6">3.0.1 추가 정보</a></li><li class="l2"><a href="#s7">3.0.2 벤치마크 위치 (2026년 7월 기준)</a></li><li class="l2"><a href="#s8">3.1 Attention을 줄이는 두 갈래 길</a></li><li class="l2"><a href="#s9">3.2 Linear Attention 계보: DeltaNet → GDN → KDA</a></li><li class="l2"><a href="#s10">3.3 MLA (Multi-head Latent Attention)</a></li><li class="l2"><a href="#s11">3.4 Attention Residual</a></li><li class="l2"><a href="#s12">3.5 MoE (Mixture of Experts) 계보</a></li><li class="l2"><a href="#s13">3.6 위치 인코딩(Positional Encoding)의 진화</a></li><li class="l2"><a href="#s14">3.7 구조 축의 비판적 종합</a></li><li class="l2"><a href="#s15">3.8 왜 압축이 곧 속도인가 — 메모리 대역폭 병목</a></li><li class="l2"><a href="#s19">3.9 Prefill vs Decode — TPS만으로 부족한 이유</a></li></ul></details>
+<article class="note">
+<h2 id="s1">3.0 Kimi K3 공식 사양</h2>
+<blockquote>
+<p>출처: MoonshotAI 공식 GitHub / Hugging Face 리포지토리</p>
+</blockquote>
+<h3 id="s2">릴리스 정보</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>모델 공개</td>
+<td>2026년 7월 16일</td>
+</tr>
+<tr>
+<td>가중치(weights) 공개</td>
+<td>2026년 7월 27일</td>
+</tr>
+<tr>
+<td>라이선스</td>
+<td>Kimi K3 License (커스텀)</td>
+</tr>
+<tr>
+<td>슬로건</td>
+<td>"Open Frontier Intelligence"</td>
+</tr>
+<tr>
+<td>특징</td>
+<td><strong>세계 최초 오픈 3T급 모델</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s3">아키텍처 사양 (공식 표)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Architecture</td>
+<td>Mixture-of-Experts (MoE)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Total Parameters</td>
+<td><strong>2.8T</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Activated Parameters</td>
+<td><strong>104B</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Number of Layers</td>
+<td><strong>93</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Number of Dense Layers</td>
+<td>1</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Attention 구성</strong></td>
+<td><strong>69 KDA + 24 Gated MLA</strong></td>
+<td>약 2.875:1</td>
+</tr>
+<tr>
+<td>Attention Hidden Dim</td>
+<td>7168</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Attention Heads</td>
+<td>96</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Latent MoE Dimension</strong></td>
+<td><strong>3584</strong></td>
+<td>Latent MoE</td>
+</tr>
+<tr>
+<td>MoE Hidden Dim (전문가당)</td>
+<td>3072</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Number of Experts</strong></td>
+<td><strong>896</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Selected Experts / Token</strong></td>
+<td><strong>16</strong> (약 1.8%)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Shared Experts</strong></td>
+<td><strong>2</strong></td>
+<td>DeepSeekMoE 계보</td>
+</tr>
+<tr>
+<td>Vocabulary Size</td>
+<td>160K (config.json <code>vocab_size</code> 163,840)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Context Length</td>
+<td><strong>1,048,576 (1M)</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Activation Function</td>
+<td><strong>SiTU-GLU</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Vision Encoder</td>
+<td>MoonViT-V2 (401M)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Quantization</td>
+<td><strong>MXFP4 weights / MXFP8 activations (QAT)</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>config.json 대조 (huggingface.co/moonshotai/Kimi-K3, <code>text_config</code>)</strong>: <code>kda_layers</code> 69개 + <code>full_attn_layers</code> 24개 = 93층 ✅. 배치는 KDA 3층 + 전체 어텐션(MLA) 1층의 반복이고(4·8·…·92층), 마지막 93층도 전체 어텐션이라 끝의 두 층만 연달아 MLA다. MLA는 <code>kv_lora_rank</code> 512 + <code>qk_rope_head_dim</code> 64 = 576칸(2장 2부의 K2와 같음), <code>q_lora_rank</code> 1,536. <code>max_position_embeddings</code> 1,048,576 ✅. 어휘 163,840(사양표 160K), 출력층은 묶지 않음. DSA(top-2048)·IndexShare 관련 필드는 config에 없다. 3.1의 표대로 DSA는 DeepSeek V3.2·GLM 계열의 방식이고 K3는 KDA로 줄이는 쪽이라, config와 어긋나지 않는다.</p>
+</blockquote>
+<h3 id="s4">파라미터는 어디에 쓰였나</h3>
+<blockquote>
+<p>공식 스펙표에서 직접 계산. "2.8T"의 정체를 파악하는 것이 중요합니다.</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성 요소</th>
+<th>대략 규모</th>
+<th>비중</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MoE 전문가(experts)</strong></td>
+<td><strong>~2.7T</strong></td>
+<td><strong>~97%</strong></td>
+</tr>
+<tr>
+<td>Attention (93층)</td>
+<td>~수십 B</td>
+<td>~2%</td>
+</tr>
+<tr>
+<td>Embedding Table + 출력층(묶지 않음)</td>
+<td>1.17B + 1.17B = 2.35B</td>
+<td><strong>0.08%</strong></td>
+</tr>
+<tr>
+<td>Vision Encoder (MoonViT-V2)</td>
+<td>401M</td>
+<td>0.01%</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><p><strong>Embedding Table 계산</strong></p>
+<pre><code>Vocabulary 163,840 × Hidden 7,168 = 1,174,405,120 (1.17B)   ← config.json vocab_size
+출력층도 같은 크기로 따로 있음(tie_word_embeddings: false) → 합 2.35B
+→ 절대값은 크지만 전체의 0.08%에 불과</code></pre></li>
+<li><p><strong>MoE 전문가 추정</strong></p>
+<pre><code>전문가 1명 ≈ 3 × (3,584 × 3,072) ≈ 3,300만
+레이어당  ≈ 3,300만 × 898명 ≈ 296억
+전체      ≈ 296억 × 92 레이어 ≈ 2.72T  → 2.8T와 근접</code></pre>
+<p><em>(config.json 확인 — huggingface.co/moonshotai/Kimi-K3: <code>routed_expert_hidden_size</code> 3,584, <code>moe_intermediate_size</code> 3,072, <code>num_experts</code> 896 + <code>num_shared_experts</code> 2, 93층 중 <code>first_k_dense_replace</code> 1 → MoE 층 92개, 활성 함수 SiTU-GLU(게이트형, 행렬 3개). 라우팅 전문가만 정확히 세면 3 × 3,584 × 3,072 = 33,030,144개 × 896 × 92 = 2.7227T로 2.8T의 97.2%다. 공유 전문가 2명의 폭은 config에서 따로 읽지 않았다.)</em></p></li>
+<li><p><strong>⭐ 결정적 통찰: "모델을 키운다 = 전문가를 늘린다"</strong></p>
+<pre><code>Kimi K2 → K3 : 2.7배 증가
+ 
+Attention  → 오히려 압축 (KDA로 대체)
+Embedding  → 거의 그대로
+MoE 전문가 → 폭증  ← 여기가 전부</code></pre></li>
+<li><p><strong>3장의 전체 구도가 여기서 나온다</strong> | 부위 | 전략 | 이유 | |---|---|---| | <strong>Attention</strong> | <strong>줄인다</strong> | O(n²), 대역폭 병목 | | <strong>MoE</strong> | <strong>늘린다</strong> | 활성은 2%뿐이라 대역폭 부담 적음 | → <strong>압축해서 아낀 자원을 전문가 수에 재투자하는 구조</strong> → 3.7절 "압축의 여유를 어디에 썼나"의 답</p></li>
+</ul>
+<h3 id="s5">공식이 주장하는 핵심 기여</h3>
+<ul>
+<li><strong>New Architecture</strong>: KDA + AttnRes + Stable LatentMoE 조합으로 Kimi K2 대비 <strong>약 2.5배의 전체 스케일링 효율(scaling efficiency) 개선</strong></li>
+<li><strong>Long-Horizon Coding</strong>: 최소한의 사람 개입으로 긴 엔지니어링 세션 유지</li>
+<li><strong>Native Multimodality</strong>: 텍스트·이미지·비디오를 한 모델에서 처리</li>
+<li><strong>Open Frontier Weights</strong>: 프론티어급 가중치 전면 공개</li>
+</ul>
+<h2 id="s6">3.0.1 추가 정보</h2>
+<ul>
+<li><strong>MXFP4 Native Quantization (양자화)</strong>
+<ul>
+<li><strong>SFT 단계부터</strong> quantization-aware training(양자화 인식 학습) 적용</li>
+<li>MXFP4 가중치 + MXFP8 활성값</li>
+<li><strong>의미</strong>: 압축을 "학습 후 후처리"가 아니라 <strong>학습 과정에 내장</strong></li>
+<li>→ 3.7절 "압축이 곧 지능" 주제의 또 다른 사례</li>
+</ul></li>
+<li><strong>Preserved Thinking History Mode</strong>
+<ul>
+<li>K3는 <strong>thinking이 항상 켜져 있음</strong> (<code>reasoning_content</code> 반환)</li>
+<li>Multi-turn 대화 시 이전 turn의 <strong>추론 내용을 그대로 다시 넣어야</strong> 함</li>
+<li><strong>→ DeepSeek-R1과의 결정적 차이</strong>
+<ul>
+<li>R1: summary만 평가, CoT는 버려짐</li>
+<li>K3: CoT를 <strong>대화 히스토리에 보존</strong>하는 방식으로 학습</li>
+<li>5.3절 (ICL 압축률) 관점: context window를 훨씬 공격적으로 활용</li>
+</ul></li>
+</ul></li>
+<li><strong>reasoning_effort 파라미터</strong>
+<ul>
+<li><code>low</code> / <code>high</code> / <code>max</code> (기본값 <code>max</code>)</li>
+<li><strong>의미</strong>: test-time compute(추론 시 연산량)를 사용자가 직접 조절</li>
+<li>DeepSeek-R1은 이런 제어 장치가 없었음</li>
+<li>→ 8.3절 "응답 길이 자발적 증가"의 제품화된 형태</li>
+</ul></li>
+<li><strong>Distillation 관련 논란</strong> ⚠️
+<ul>
+<li>Kimi K3가 다른 상용 모델을 <strong>증류(distillation)해서 만들어졌다</strong>는 의혹이 제기됨</li>
+<li>Moonshot 측은 이를 부인</li>
+<li><strong>학습 관점에서 짚을 점</strong>: 10장의 distillation이 기술적 주제이자 동시에 <strong>법적·윤리적 쟁점</strong>이기도 하다는 사례</li>
+<li>판단은 유보하되, "증류가 왜 이렇게 강력한가"를 이해하는 맥락으로 활용</li>
+</ul></li>
+</ul>
+<h2 id="s7">3.0.2 벤치마크 위치 (2026년 7월 기준)</h2>
+<blockquote>
+<p>공식 리포트에 실린 수치. 자사 harness 사용분이 섞여 있어 해석 주의.</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>벤치마크</th>
+<th>Kimi K3</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPQA Diamond</td>
+<td>93.5</td>
+<td>최상위권</td>
+</tr>
+<tr>
+<td>Terminal-Bench 2.1</td>
+<td>88.3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SWE-Marathon</td>
+<td>42.0</td>
+<td>비교 모델 중 최고</td>
+</tr>
+<tr>
+<td>BrowseComp</td>
+<td>91.2</td>
+<td>에이전틱 강점</td>
+</tr>
+<tr>
+<td>MCPMark-Verified</td>
+<td>94.5</td>
+<td>도구 사용</td>
+</tr>
+<tr>
+<td>ProgramBench</td>
+<td>77.8</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>⚠️ 벤치마크 해석 시 주의</strong>
+<ul>
+<li>Kimi K3는 자사 <strong>Kimi Code harness</strong>로 평가한 항목이 많음</li>
+<li>다른 모델은 각기 다른 harness (Claude Code, Codex 등)</li>
+<li><strong>harness가 다르면 동일 조건 비교가 아님</strong></li>
+<li>→ 13.3절 "검증되지 않은 성공"과 같은 문제</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="s8">3.1 Attention을 줄이는 두 갈래 길</h2>
+<blockquote>
+<p><strong>가장 중요한 프레임.</strong> 이후 모든 attention 변형은 이 두 갈래 중 하나입니다.</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>① 압축 (Linear / Recurrent)</strong></th>
+<th><strong>② 범위 축소 (Sliding Window)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전략</td>
+<td>다 보되, <strong>힐끗</strong> 본다</td>
+<td>먼 건 <strong>아예 안 본다</strong></td>
+</tr>
+<tr>
+<td>방법</td>
+<td>중간 상태를 하나의 벡터로 압축</td>
+<td>가까운 것만 자세히</td>
+</tr>
+<tr>
+<td>계열</td>
+<td>Qwen, Kimi, Mamba</td>
+<td>Mistral, Gemma</td>
+</tr>
+<tr>
+<td>부작용</td>
+<td>정보 <strong>충돌·희석</strong></td>
+<td>문맥 <strong>경계 단절</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>왜 두 갈래로 갈렸나</strong>
+<ul>
+<li>Context가 1M까지 늘어남</li>
+<li>전부 비교: 연산 폭발 + KV cache 폭발</li>
+<li>압축하거나, 안 보거나 — 둘 중 하나</li>
+</ul></li>
+<li><strong>실무적 함의</strong>
+<ul>
+<li>Harness(하네스, 컨텍스트 관리 방식)가 계열마다 달라야 함</li>
+<li>Sliding window: 문맥이 확 꺾여도 견딤 (어차피 자름)</li>
+<li>Linear: 압축 누적이라 계속 데미지가 남을 수 있음</li>
+<li>→ Compaction 시점, tool use 기록 보존 전략이 달라짐</li>
+</ul></li>
+<li><strong>⭐ ②의 진화형: DSA (DeepSeek Sparse Attention)</strong> Sliding Window는 "가까운 것만" 보는 고정 규칙인데, DSA는 <strong>어디를 볼지 학습으로 고릅니다.</strong>
+<pre><code>Sliding Window: 최근 N개 (위치 기준, 고정)
+DSA:           인덱서(indexer)가 top-2048 선택 (내용 기준, 학습)</code></pre>
+<ul>
+<li>먼 곳에 중요한 게 있으면 그걸 고를 수 있음</li>
+<li>채택: DeepSeek-V3.1/V3.2, GLM-5 계보 전체</li>
+<li>부작용: 인덱서 자체가 비용 → <strong>IndexShare</strong>로 4레이어마다 재사용 (GLM-5.2)</li>
+</ul></li>
+<li><strong>두 계열의 실제 진영도</strong> | 계열 | 대표 | |---|---| | ① 압축 (Linear/Recurrent) | Qwen3.5(GDN), Kimi K3(KDA) | | ② 범위 축소 — 고정 | Mistral, Gemma (Sliding Window) | | ② 범위 축소 — 학습 | <strong>DeepSeek V3.2, GLM-5.3 (DSA)</strong> | | <strong>①+② 혼합</strong> | <strong>GLM-5.3-Flash</strong> (Sparse + Linear) | → 최신 흐름은 <strong>두 계열을 한 모델 안에서 섞는</strong> 방향</li>
+</ul>
+<h2 id="s9">3.2 Linear Attention 계보: DeltaNet → GDN → KDA</h2>
+<blockquote>
+<p><strong>한 문장 요약</strong>: 압축했더니 정보가 사라져서, 계속 "기우기(patching)" 중.</p>
+</blockquote>
+<ul>
+<li><strong>Linear Attention / Recurrent State</strong>
+<ul>
+<li>지금까지의 맥락을 <strong>한 벡터에 눌러 담음</strong></li>
+<li>새 query는 그 하나와만 비교</li>
+<li>구조적으로 <strong>RNN에 가까움</strong> (역사의 반복!)</li>
+</ul></li>
+<li><strong>DeltaNet</strong> (2020년대 초)
+<ul>
+<li>문제: 내용이 계속 누적만 됨</li>
+<li>해결: <strong>완화 게이트(gate)</strong> 추가 — 오차를 빼주는 구조</li>
+</ul></li>
+<li><strong>GDN (Gated DeltaNet)</strong> (2025, Qwen3-Next 적용)
+<ul>
+<li>문제: 문맥 경계(topic boundary)가 바뀔 때 앞 내용이 오염시킴</li>
+<li>해결: <strong>감쇄(decay) 레이어</strong> — 메모리를 통째로 잊게 만듦 ("통편집")</li>
+</ul></li>
+<li><strong>KDA (Kimi Delta Attention)</strong> (Kimi Linear → Kimi K3)
+<ul>
+<li>문제: 통째로 잊으면 살릴 것도 죽음</li>
+<li>해결: <strong>채널별 독립 감쇄</strong></li>
+<li>직관: <em>"이렇게 해석하면 저 단어가 필요없고, 저렇게 해석하면 이 단어가 필요없다"</em> → 관점(채널)마다 살릴 것/버릴 것을 따로 정하자</li>
+</ul></li>
+<li><strong>비판적 시각</strong>
+<ul>
+<li>혁신인가, 누더기(patching)인가?</li>
+<li>이미 순수 Transformer가 아님 — <strong>RNN + Transformer 하이브리드</strong></li>
+<li>다음 질문으로 연결 → 3.7절</li>
+</ul></li>
+</ul>
+<h2 id="s10">3.3 MLA (Multi-head Latent Attention)</h2>
+<ul>
+<li><strong>출처: DeepSeek-V2 (2024)</strong>
+<ul>
+<li>K와 V를 작은 <strong>latent(잠재) 차원</strong>으로 압축</li>
+<li>사용할 때 다시 확장</li>
+<li>KV cache 크기를 극적으로 줄임</li>
+<li><strong>MQA → GQA → MLA 한 줄로 (Welch Labs 「How DeepSeek Rewrote the Transformer」)</strong>: 헤드 128개·헤드 차원 128·61층·2바이트인 DeepSeek R1을 보통 어텐션으로 돌리면 토큰당 KV 캐시가 2 × 128 × 128 × 61 × 2 = 3,997,696 B(약 4 MB)다. 모든 헤드가 키·값 하나를 쓰는 MQA는 128분의 1(31,232 B)이지만 헤드가 전문화를 못 해 성능이 떨어진다. 헤드 8개씩 묶는 GQA는 8분의 1(499,712 B, 약 500 KB). MLA는 잠재 벡터 512칸 + 위치용 64칸 = 576칸만 저장해 576 × 61 × 2 = 70,272 B(약 70 KB), 보통 어텐션의 약 57분의 1(56.9)이다. 펼치는 가중치 W_UK·W_UV는 쿼리·출력 계산에 미리 흡수할 수 있어 추론 때 곱셈이 늘지 않는다. 70,272 B는 2장 2부에서 K2 config로 계산한 값과 바이트까지 같다(K2도 61층·576칸). 영상의 "Llama 3는 헤드 8개씩 묶는다"는 70B에서만 맞다(config.json 기준): 세 크기 모두 KV 헤드는 8개이고, KV 하나를 함께 쓰는 쿼리 헤드는 8B 32/8 = 4개, 70B 64/8 = 8개, 405B 128/8 = 16개다. 즉 고정된 것은 "묶음 크기"가 아니라 "KV 헤드 수 8"이다.</li>
+</ul></li>
+<li><strong>Gated MLA (Qwen3-Next, Kimi K3)</strong>
+<ul>
+<li>문제: <strong>Attention sink</strong> — 맨 앞/맨 뒤만 크게 보고 중간이 죽음</li>
+<li>이게 바로 <strong>lost-in-the-middle</strong> 현상</li>
+<li>해결: multi-head 출력을 다시 합치는 gate 레이어 추가</li>
+</ul></li>
+<li><strong>Kimi K3의 조합: KDA 3 : MLA 1</strong> ✅ <em>공식 확인</em>
+<ul>
+<li>실제 수치: <strong>69 KDA + 24 Gated MLA = 93 레이어</strong></li>
+<li>69 ÷ 24 = 2.875 → "3:1, 마지막에 1 더"인 배치와 일치</li>
+<li>평소엔 싼 KDA로, 주기적으로 전역(global) MLA로 섞어줌</li>
+<li><strong>현재 업계 공통 흐름</strong>: Qwen, Nemotron 등 전부 이 패턴</li>
+<li>왜 하필 3:1? → <strong>실험으로 찾은 값. 이론적 근거는 공개되지 않음.</strong></li>
+</ul></li>
+</ul>
+<h2 id="s11">3.4 Attention Residual</h2>
+<ul>
+<li><strong>문제 재확인</strong> (2장에서 이어짐)
+<ul>
+<li>Pre-norm residual은 모든 과거 레이어를 1:1로 누적</li>
+<li>깊어질수록 출력 파워가 일정하게 유지 → 후반 레이어 기여도가 희석</li>
+</ul></li>
+<li><strong>해결: 가중합(weighted sum)</strong>
+<ul>
+<li>embedding 포함 모든 단계에 <strong>α(alpha) 게이트</strong> 부착</li>
+<li>레이어별로 다른 비중 학습</li>
+<li>임베딩 정보도 위층까지 보존 가능</li>
+</ul></li>
+<li><strong>연결 고리</strong>
+<ul>
+<li>Vanishing gradient 문제와 같은 계열의 이슈</li>
+<li>블록이 많아지고 그 안에서도 가중합이 중첩되면서 필요해짐</li>
+</ul></li>
+</ul>
+<h2 id="s12">3.5 MoE (Mixture of Experts) 계보</h2>
+<blockquote>
+<p><strong>네 단계만 알면 됨</strong></p>
+</blockquote>
+<ul>
+<li><strong>① Switch Transformer</strong> (Noam Shazeer)
+<ul>
+<li>MLP를 여러 개 만들고 그중 <strong>top-1</strong>만 일하게</li>
+<li>4개 중 1개 수준의 sparsity</li>
+<li>의의: <strong>파라미터를 키워도 계산량은 유지</strong> — 스케일링의 문</li>
+<li>(여담: Shazeer는 Transformer 원저자 중 하나, Character.AI 창업 후 Google 복귀)</li>
+</ul></li>
+<li><strong>② DeepSeekMoE</strong> (2024.01)
+<ul>
+<li>전문가를 <strong>잘게 나눠 수를 크게</strong> 늘림</li>
+<li>논리: 경우의 수가 많아야 표현력이 강해짐</li>
+<li>부작용: 불안정성 증가</li>
+<li>해결: <strong>Shared expert(공유 전문가)</strong> 추가 — "상근 에이스 한 명 + 그때그때 거드는 사람들"</li>
+<li><strong>현재 사실상 표준 구조</strong></li>
+</ul></li>
+<li><strong>③ Latent MoE</strong> (Nemotron 3 계열)
+<ul>
+<li>전문가로 <strong>들어가는 신호 자체를 압축</strong></li>
+<li>차원을 줄여 계산량 절감 → 그 여유로 전문가 수와 활성화 수를 늘림</li>
+<li><strong>핵심 통찰</strong>: 리소스를 어디에 재분배할 것인가의 문제
+<ul>
+<li>"흘러다니는 정보량 ↓ + 전문가 파라미터 ↑"</li>
+<li>곧, <strong>정보 안에 쓸데없는 게 많다</strong>는 전제</li>
+</ul></li>
+</ul></li>
+<li><strong>④ Stable Latent MoE</strong>
+<ul>
+<li>압축했더니 불안정 → 또 기우기</li>
+<li>SwiGLU → SiLU 계열로 출력 스케일 축소</li>
+<li>전문가 출력 합산 후 표준화</li>
+<li><strong>Quantile(분위수) 기반 bias</strong> — 통계적 랭킹으로 개입</li>
+</ul></li>
+<li><strong>Kimi K3의 sparsity</strong> ✅ <em>공식 확인</em>
+<ul>
+<li><strong>896개 전문가 중 16개 활성 (약 1.8%) + shared expert 2개</strong></li>
+<li>파라미터 기준: 2.8T 중 104B 활성 (<strong>3.7%</strong>)</li>
+<li>Latent MoE dimension 3584 / 전문가당 hidden 3072</li>
+<li>공식 주장: KDA + AttnRes + Stable LatentMoE 조합으로 <strong>K2 대비 약 2.5배 스케일링 효율 개선</strong></li>
+<li>이유(주장): 경우의 수가 많을수록 다양한 패턴 대응력 ↑</li>
+<li>단, sparsity scaling law는 아직 정립되지 않음</li>
+</ul></li>
+</ul>
+<h2 id="s13">3.6 위치 인코딩(Positional Encoding)의 진화</h2>
+<ul>
+<li><strong>① Sinusoidal</strong> (원조 Transformer)
+<ul>
+<li>Sin/Cos 파형으로 위치 벡터 생성</li>
+<li>한계: 4K 토큰 이하</li>
+</ul></li>
+<li><strong>② RoPE (Rotary Position Embedding)</strong>
+<ul>
+<li>hidden 값을 <strong>회전</strong>시켜 상대적 차이를 표현</li>
+<li>Llama 2/3 시대를 열었음 — 4K → 8K → 32K</li>
+<li><strong>32K가 아직도 가장 흔한 사이즈</strong></li>
+<li>한계: 학습 범위를 넘어가면 급격히 붕괴</li>
+</ul></li>
+<li><strong>③ YaRN</strong> (2023)
+<ul>
+<li>RoPE 구간을 내삽/외삽해 늘림, 구간별 개별 스케일링</li>
+<li>1M context까지 도달시킨 주역</li>
+<li>한계: <strong>모델 만든 뒤 다시 늘리는 후처리</strong> — 추가 수렴 작업 필요</li>
+</ul></li>
+<li><strong>④ NoPE (No Positional Encoding)</strong>
+<ul>
+<li>기술 이름이 아니라 <strong>"안 쓴다"</strong>는 뜻 (밈에 가까움)</li>
+<li>논리: next-token prediction을 푸는 과정 자체가 <strong>이미 위치를 함축</strong>하고 있다
+<ul>
+<li>앞 내용이 쌓이는 것만으로 위치 정보가 담김</li>
+<li>Attention이 이미 거리에 따라 차등을 두고 있음</li>
+</ul></li>
+<li>하이브리드 사례: sliding window엔 RoPE(상대 위치 필요), 전역엔 NoPE</li>
+<li><strong>Kimi K3는 NoPE만 사용</strong></li>
+</ul></li>
+</ul>
+<h2 id="s14">3.7 구조 축의 비판적 종합</h2>
+<ul>
+<li><strong>"LLM 개발은 기우기(patching)다"</strong>
+<pre><code>Attention이 비싸다
+  → 압축하자 (Linear)
+    → 정보가 섞인다
+      → 게이트 붙이자 (DeltaNet)
+        → 문맥 경계가 문제다
+          → 감쇄 붙이자 (GDN)
+            → 통째로 잊으면 손해다
+              → 채널별로 나누자 (KDA)
+                → 중간이 안 보인다
+                  → 전역 레이어 섞자 (3:1)</code></pre>
+<ul>
+<li>MoE도, 위치 인코딩도 동일한 패턴</li>
+</ul></li>
+<li><strong>평가의 근본적 어려움</strong>
+<ul>
+<li>"KDA를 안 넣고 scaling만 키웠으면 어땠을까?" → <strong>아무도 모름</strong></li>
+<li>2.8T 스케일에서 통제 실험은 비용상 불가능</li>
+<li>Frontier modeling = <strong>직관을 믿고 가는 것</strong></li>
+<li>Karpathy의 RL 비판과 같은 결: <em>검증 없이 쌓인 관행</em></li>
+</ul></li>
+<li><strong>재해석: 성능 향상인가 스케일링 기여인가</strong>
+<blockquote>
+<p>이 기법들은 성능을 직접 올린 게 아니라, <strong>연산을 효율화해서 더 큰 스케일을 가능하게 만든 것</strong>일 수 있다.</p>
+</blockquote>
+<ul>
+<li>압축으로 아낀 파라미터를 → 기우기에 다시 씀</li>
+<li>Sweet spot 탐색의 연속</li>
+</ul></li>
+<li><strong>관통 주제: 압축이 곧 지능</strong>
+<ul>
+<li><em>Compression is Intelligence</em> (3Blue1Brown)</li>
+<li>정보를 잃지 않으면서 중요한 것만 남기는 능력</li>
+<li>→ <strong>5.3절 (ICL 압축률)과 직결</strong></li>
+</ul></li>
+<li><strong>압축의 4개 층위 ⭐ (K3 사례로 정리)</strong> | 층위 | 무엇을 압축 | K3의 방법 | |---|---|---| | ① Attention | 토큰 간 관계 연산 | KDA (linear + 채널별 감쇄) | | ② MoE | 전문가 입력 신호·활성화 | Stable LatentMoE (896 중 16) | | ③ 수치 표현 | 가중치·활성값의 비트 수 | MXFP4/MXFP8 QAT | | ④ 학습 | 경험 → weights | Distillation (10장) |
+<ul>
+<li><strong>①②③은 구조 축, ④는 학습 축</strong> — 전부 같은 원리</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="s15">3.8 왜 압축이 곧 속도인가 — 메모리 대역폭 병목</h2>
+<blockquote>
+<p><strong>3장 전체의 물리적 근거.</strong> 지금까지 "압축하면 좋다"고만 했는데, 왜 좋은지를 여기서 설명합니다.</p>
+</blockquote>
+<h3 id="s16">3.8.1 LLM 추론의 진짜 병목</h3>
+<ul>
+<li><strong>직관과 다른 사실</strong>
+<pre><code>흔한 오해: LLM이 느린 이유는 계산(computation)이 많아서
+실제:      메모리에서 가중치를 읽어오는 시간(memory bandwidth)이 병목</code></pre>
+<ul>
+<li>이를 <strong>memory-bandwidth-bound(메모리 대역폭 제약)</strong> 상태라고 함</li>
+<li>토큰 하나를 만들려면 → <strong>필요한 가중치를 전부 메모리에서 읽어야</strong> 함</li>
+<li>GPU의 연산 유닛은 대부분 시간을 <strong>놀면서 데이터를 기다림</strong></li>
+</ul></li>
+<li><strong>근사 공식</strong> <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">TPS</mtext><mo>≈</mo><mfrac><mtext mathvariant="normal">메모리 대역폭 (GB/s)</mtext><mtext mathvariant="normal">토큰당 읽는 가중치 크기 (GB)</mtext></mfrac></mrow><annotation encoding="application/x-tex">\text{TPS} \approx \frac{\text{메모리 대역폭 (GB/s)}}{\text{토큰당 읽는 가중치 크기 (GB)}}</annotation></semantics></math>
+<ul>
+<li>TPS = tokens per second (초당 생성 토큰 수)</li>
+<li>분모를 줄이는 모든 기법이 곧 속도 향상</li>
+</ul></li>
+</ul>
+<h3 id="s17">3.8.2 이 관점에서 3장을 다시 보기</h3>
+<p><strong>3장의 모든 기법이 같은 분모를 공격하고 있었습니다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>기법</th>
+<th>무엇을 줄이나</th>
+<th>분모에 미치는 영향</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MoE</strong> (3.5)</td>
+<td>토큰당 활성 전문가 수</td>
+<td>2.8T 중 <strong>104B만 읽음</strong></td>
+</tr>
+<tr>
+<td><strong>Linear Attention / KDA</strong> (3.2)</td>
+<td>KV cache 증가량</td>
+<td>context가 길어져도 읽을 양이 안 늘어남</td>
+</tr>
+<tr>
+<td><strong>MLA</strong> (3.3)</td>
+<td>KV cache 자체 크기</td>
+<td>latent 차원으로 압축해서 저장</td>
+</tr>
+<tr>
+<td><strong>Latent MoE</strong> (3.5)</td>
+<td>전문가 입력 신호 차원</td>
+<td>전문가당 읽는 양 감소</td>
+</tr>
+<tr>
+<td><strong>MXFP4 양자화</strong> (3.0.1)</td>
+<td>가중치 1개당 <strong>비트 수</strong></td>
+<td>같은 파라미터를 1/4 크기로</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>핵심 통찰</strong>
+<blockquote>
+<p>"압축이 곧 지능"은 은유가 아니라 <strong>엔지니어링 제약의 직접적 귀결</strong>이다. 분모를 줄여야 → 더 큰 모델을 감당할 수 있고 → 스케일링이 가능해진다.</p>
+</blockquote></li>
+<li><strong>3.7절 재해석</strong>
+<ul>
+<li>"이 기법들이 성능을 올린 게 아니라 스케일링을 가능하게 한 것 아닌가?"</li>
+<li>→ <strong>맞다.</strong> 분모를 줄여 확보한 여유를 총 파라미터에 재투자한 것</li>
+</ul></li>
+</ul>
+<h3 id="s18">3.8.3 Total vs Active 파라미터 (MoE의 두 얼굴)</h3>
+<blockquote>
+<p>3.5절의 숫자들을 운영 관점에서 다시 읽기</p>
+</blockquote>
+<ul>
+<li><p><strong>Kimi K3 사례</strong></p>
+<pre><code>Total Parameters:   2.8T   → 896명의 전문가 전원
+Active Parameters:  104B   → 토큰 1개당 실제 일하는 16명 + shared 2명</code></pre></li>
+<li><p><strong>두 숫자가 결정하는 것이 완전히 다르다</strong> | | <strong>Total (2.8T)</strong> | <strong>Active (104B)</strong> | |---|---|---| | 결정하는 것 | <strong>저장 공간</strong> (RAM/VRAM) | <strong>속도</strong> (TPS) | | 이유 | 다음 토큰이 어떤 전문가를 부를지 미리 알 수 없음 → 전원 대기 | 실제로 읽어오는 건 선택된 전문가뿐 | | 의미 | 모델이 담은 지식의 총량 | 반응 속도 |</p></li>
+<li><p><strong>⭐ 자주 하는 오해</strong></p>
+<blockquote>
+<p>❌ "MoE는 파라미터를 줄여서 빠르다" ✅ <strong>"MoE는 저장은 그대로(오히려 더 크게) 두고, 읽는 양만 줄여서 빠르다"</strong></p>
+</blockquote>
+<ul>
+<li>메모리 부담은 <strong>오히려 증가</strong>, 대역폭 부담만 감소</li>
+<li>이것이 MoE가 "공짜 점심"이 아닌 이유</li>
+</ul></li>
+<li><p><strong>라우터(router)의 역할</strong></p>
+<ul>
+<li>매 토큰마다 다시 판단 → 활성화되는 전문가 조합이 계속 바뀜</li>
+<li>그래서 전원을 메모리에 올려둬야 함</li>
+<li>3.5절의 "라우터 loss 처리 기술"이 왜 중요한지의 이유</li>
+</ul></li>
+</ul>
+<hr />
+<h2 id="s19">3.9 Prefill vs Decode — TPS만으로 부족한 이유</h2>
+<blockquote>
+<p><strong>3.8절을 반드시 보완해야 하는 내용.</strong> "대역폭이 전부"라고 하면 실제 체감과 어긋나는 경우가 생깁니다.</p>
+</blockquote>
+<h3 id="s20">3.9.1 추론은 두 단계로 나뉜다</h3>
+<pre><code>[1단계] Prefill (프롬프트 처리)
+  입력 전체를 한 번에 읽어 KV cache를 만드는 과정
+  예: 코드베이스 10만 토큰을 붙여넣음
+  → 첫 글자가 나오기까지의 대기 시간 (TTFT)
+ 
+[2단계] Decode (토큰 생성)
+  한 번에 한 토큰씩 순차 생성
+  → 글자가 흘러나오는 속도 (TPS)</code></pre>
+<h3 id="s21">3.9.2 병목이 서로 다르다</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Prefill</strong></th>
+<th><strong>Decode</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>처리 방식</td>
+<td>전체 토큰 <strong>병렬</strong> 처리</td>
+<td>한 토큰씩 <strong>순차</strong> 처리</td>
+</tr>
+<tr>
+<td>병목</td>
+<td><strong>연산(compute) 제약</strong></td>
+<td><strong>메모리 대역폭 제약</strong></td>
+</tr>
+<tr>
+<td>지표</td>
+<td>TTFT (Time To First Token)</td>
+<td>TPS (Tokens Per Second)</td>
+</tr>
+<tr>
+<td>중요해지는 상황</td>
+<td>긴 프롬프트, 코드베이스 투입</td>
+<td>긴 답변 생성</td>
+</tr>
+<tr>
+<td>개선 수단</td>
+<td>GPU 연산 성능, NPU</td>
+<td>메모리 대역폭</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>왜 Prefill은 연산 제약인가?</strong>
+<ul>
+<li>입력 토큰 전부를 동시에 처리 → 행렬 연산이 크고 밀집</li>
+<li>가중치를 한 번 읽어서 <strong>여러 토큰에 재사용</strong></li>
+<li>즉 읽는 양 대비 계산량이 큼 → GPU가 바쁘게 일함</li>
+</ul></li>
+<li><strong>왜 Decode는 대역폭 제약인가?</strong>
+<ul>
+<li>토큰 <strong>하나</strong> 만들려고 가중치 <strong>전체</strong>를 읽어야 함</li>
+<li>계산은 금방 끝나고 대부분 시간을 데이터 대기로 씀</li>
+<li>→ 3.8절의 공식이 적용되는 구간</li>
+</ul></li>
+</ul>
+<h3 id="s22">3.9.3 실전 함의: 코딩 에이전트</h3>
+<ul>
+<li><strong>에이전틱 코딩은 Prefill 비중이 압도적</strong>
+<pre><code>코드베이스 전체 투입 → 10만 토큰 prefill
+응답            →  2천 토큰 decode
+ 
+체감 시간의 대부분이 prefill에서 발생</code></pre></li>
+<li><strong>대역폭만 보고 장비를 고르면 틀림</strong>
+<ul>
+<li>"TPS가 높다" ≠ "코딩 에이전트가 빠르다"</li>
+<li><strong>TTFT를 함께 봐야 함</strong></li>
+</ul></li>
+<li><strong>⚠️ 자주 나오는 오해 정정</strong>
+<blockquote>
+<p>❌ "메모리 대역폭은 TPS에 별 영향이 없다" ✅ <strong>"대역폭은 decode를 지배하고, prefill은 연산이 지배한다"</strong> 구세대 Ultra 칩이 신세대 Max 칩보다 대역폭이 높은데도 체감이 느릴 수 있는 이유가 바로 이것 — <strong>prefill 성능 차이</strong>입니다. 대역폭이 무의미한 게 아니라 <strong>다른 병목이 먼저 걸린 것</strong>이에요.</p>
+</blockquote></li>
+</ul>
+<h3 id="s23">3.9.4 Apple Silicon 대역폭 계보 (2026.08 기준)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>칩</th>
+<th>메모리 대역폭</th>
+<th>최대 메모리</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M4 Max</td>
+<td>546 GB/s</td>
+<td>128 GB</td>
+</tr>
+<tr>
+<td>M5 Max</td>
+<td>614 GB/s</td>
+<td>128 GB</td>
+</tr>
+<tr>
+<td>M3 Ultra</td>
+<td><strong>819 GB/s</strong></td>
+<td>512 GB</td>
+</tr>
+<tr>
+<td><strong>M5 Ultra</strong></td>
+<td><strong>1.2 TB/s</strong></td>
+<td>512 GB</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>읽어야 할 점</strong>: M3 Ultra(819)가 M5 Max(614)보다 대역폭은 높음
+<ul>
+<li>decode만 보면 M3 Ultra가 유리</li>
+<li>그러나 M5 세대는 GPU에 Neural Accelerator가 탑재되어 <strong>prefill(연산) 성능이 크게 향상</strong></li>
+<li>Apple 주장: M5 Ultra는 M3 Ultra 대비 <strong>peak AI compute 4.3배</strong></li>
+<li>→ <strong>용도에 따라 답이 갈린다</strong></li>
+</ul></li>
+</ul>
+<hr />
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Moonshot AI, Kimi K3 공식 저장소와 config.json (GitHub / Hugging Face)</li><li>Welch Labs, &quot;How DeepSeek Rewrote the Transformer&quot; (https://youtu.be/0VLAoVGf_74)</li></ul></section>
+<p class="turn"><a href="transformer.html">← Transformer 기초</a><a href="training.html">LLM은 어떻게 배우나 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

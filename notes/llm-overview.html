@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 한 바퀴 · 공부 노트</title>
+<meta name="description" content="문장 하나를 GPT-2 small로 끝까지 따라가는 여덟 단계">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 기초</p>
+<h1>LLM 한 바퀴</h1>
+<p class="sub">문장 하나를 GPT-2 small로 끝까지 따라가는 여덟 단계</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">전체 흐름 미리 보기</a></li><li class="l2"><a href="#s3">1단계. 글자 → 토큰</a></li><li class="l2"><a href="#s4">2단계. 토큰 → 벡터</a></li><li class="l2"><a href="#s5">3단계. 잔차 스트림: 12개 블록이 읽고 더한다</a></li><li class="l2"><a href="#s6">4단계. 어텐션: 자리끼리 정보 옮기기</a></li><li class="l2"><a href="#s7">5단계. MLP: 각 자리에서 혼자 생각하기</a></li><li class="l2"><a href="#s8">6단계. 마지막 벡터 → 점수 50,257개 → 확률</a></li><li class="l2"><a href="#s9">7단계. 하나 고르기</a></li><li class="l2"><a href="#s10">8단계. 덧붙이고 반복하기, 그리고 KV 캐시</a></li><li class="l2"><a href="#s11">요즘 모델(Qwen3.5)에서 달라지는 것</a></li><li class="l2"><a href="#s12">한 장 지도</a></li><li class="l2"><a href="#s13">60초 설명 대본 만들기</a></li><li class="l2"><a href="#s17">더 깊이</a></li><li class="l2"><a href="#s18">부록 A. 모범 대본</a></li><li class="l2"><a href="#s19">부록 B. 측정 방법</a></li><li class="l2"><a href="#s20">부록 C. 확인 못 한 것</a></li></ul></details>
+<article class="note">
+<p>이 장은 커리큘럼 전체의 지도다. 앞으로 어텐션, KV 캐시, 학습, 추론 비용을 따로따로 깊이 파게 되는데, 그 전에 LLM이 한 번 "다음 말"을 내놓을 때 안에서 무슨 일이 어떤 순서로 일어나는지를 한 줄로 꿰어 두려고 한다. 목표는 하나다. <strong>이 장을 다 읽고 나면, 아무것도 보지 않고 내 말로 "글자가 들어가서 다음 토큰이 나오고, 그걸 반복해서 문장이 되기까지"를 순서대로 설명할 수 있어야 한다.</strong> 수식은 거의 쓰지 않는다. 대신 GPT-2 small에 문장 하나를 실제로 넣어 보고 잰 숫자를 길잡이로 삼는다. 숫자는 외울 대상이 아니라, 설명이 허공에 뜨지 않게 붙잡아 주는 말뚝이다.</p>
+<p>실험에 쓴 문장은 Welch Labs 영상과 같은 것이다.</p>
+<blockquote>
+<p>The American flag is red, white, and</p>
+</blockquote>
+<p>사람이라면 바로 "blue"를 떠올린다. GPT-2도 그렇다. 이 장은 GPT-2가 그 "blue"에 도달하는 길을 여덟 단계로 나누어 따라간다.</p>
+<p>읽기 전에 스스로 세 가지를 물어보자. 답을 몰라도 괜찮다. 다 읽고 나서 다시 물었을 때 대답할 수 있으면 된다.</p>
+<blockquote>
+<p>모델은 "red"라는 글자를 그대로 계산하나, 아니면 무언가로 바꿔서 계산하나? "and" 자리에 있는 계산이 앞에 나온 "red", "white"를 어떻게 알게 되나? 모델은 한 번에 한 문장을 쓰나, 한 토큰을 쓰나? 그렇다면 긴 답은 어떻게 나오나?</p>
+</blockquote>
+<hr />
+<h2 id="s1">용어 대조표</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>토큰</td>
+<td>token</td>
+</tr>
+<tr>
+<td>토큰화, 토크나이저</td>
+<td>tokenization, tokenizer</td>
+</tr>
+<tr>
+<td>어휘, 어휘 크기</td>
+<td>vocabulary, vocab size</td>
+</tr>
+<tr>
+<td>토큰 ID</td>
+<td>token id</td>
+</tr>
+<tr>
+<td>임베딩(단어 벡터)</td>
+<td>embedding (token embedding)</td>
+</tr>
+<tr>
+<td>위치 벡터</td>
+<td>positional embedding</td>
+</tr>
+<tr>
+<td>잔차 스트림</td>
+<td>residual stream</td>
+</tr>
+<tr>
+<td>블록(층)</td>
+<td>block (layer)</td>
+</tr>
+<tr>
+<td>어텐션</td>
+<td>attention</td>
+</tr>
+<tr>
+<td>헤드</td>
+<td>head</td>
+</tr>
+<tr>
+<td>쿼리, 키, 값</td>
+<td>query, key, value</td>
+</tr>
+<tr>
+<td>인과 마스크</td>
+<td>causal mask</td>
+</tr>
+<tr>
+<td>소프트맥스</td>
+<td>softmax</td>
+</tr>
+<tr>
+<td>MLP(다층 퍼셉트론)</td>
+<td>MLP (multilayer perceptron)</td>
+</tr>
+<tr>
+<td>층 정규화</td>
+<td>layer normalization (LayerNorm)</td>
+</tr>
+<tr>
+<td>로짓</td>
+<td>logit</td>
+</tr>
+<tr>
+<td>로짓 렌즈</td>
+<td>logit lens</td>
+</tr>
+<tr>
+<td>확률 분포</td>
+<td>probability distribution</td>
+</tr>
+<tr>
+<td>그리디 디코딩</td>
+<td>greedy decoding</td>
+</tr>
+<tr>
+<td>샘플링</td>
+<td>sampling</td>
+</tr>
+<tr>
+<td>온도</td>
+<td>temperature</td>
+</tr>
+<tr>
+<td>자기회귀 생성</td>
+<td>autoregressive generation</td>
+</tr>
+<tr>
+<td>KV 캐시</td>
+<td>KV cache</td>
+</tr>
+<tr>
+<td>파라미터</td>
+<td>parameter</td>
+</tr>
+<tr>
+<td>선형 어텐션</td>
+<td>linear attention</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">전체 흐름 미리 보기</h2>
+<p>여덟 단계를 한 줄씩 먼저 적어 둔다. 이 장의 모든 절은 이 순서와 번호를 그대로 따른다.</p>
+<ol type="1">
+<li><strong>글자 → 토큰.</strong> 문장을 모델이 아는 조각으로 자르고, 조각마다 번호를 붙인다.</li>
+<li><strong>토큰 → 벡터.</strong> 번호마다 숫자 768개짜리 벡터를 표에서 꺼내고, 자리 정보를 더한다.</li>
+<li><strong>잔차 스트림.</strong> 자리마다 벡터 하나가 흐르는 통로가 있고, 12개 블록이 차례로 그 벡터를 읽고 무언가를 더한다.</li>
+<li><strong>어텐션.</strong> 블록 안의 첫 부품. 자리끼리 정보를 옮긴다.</li>
+<li><strong>MLP.</strong> 블록 안의 두 번째 부품. 각 자리에서 혼자 계산하고 지식을 꺼낸다.</li>
+<li><strong>점수 → 확률.</strong> 마지막 자리 벡터를 어휘 50,257개 각각에 대한 점수로 바꾸고, 확률로 바꾼다.</li>
+<li><strong>하나 고르기.</strong> 확률에서 토큰 하나를 고른다.</li>
+<li><strong>덧붙이고 반복.</strong> 고른 토큰을 문장 끝에 붙이고 1번부터 다시 한다. 이때 KV 캐시로 반복 계산을 아낀다.</li>
+</ol>
+<p><img src="../img/notes/llm-overview/s_tokens-183.webp" width="1280" height="720" alt="토큰 9개" loading="lazy"></p>
+<hr />
+<h2 id="s3">1단계. 글자 → 토큰</h2>
+<p><strong>비유 한 줄.</strong> (비유) 레고 설명서가 블록 번호로만 적혀 있듯, 모델은 글자가 아니라 "조각 번호"만 본다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 모델은 글자를 직접 다루지 못한다. 먼저 토크나이저(tokenizer)가 문장을 토큰(token)이라는 조각으로 자른다. GPT-2의 토크나이저는 자주 나오는 글자 묶음을 하나의 조각으로 만들어 두었기 때문에, 흔한 영어 단어는 대개 한 토큰이 된다. 우리 문장은 정확히 9개 토큰으로 잘렸다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>자리</th>
+<th>토큰</th>
+<th>토큰 ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>The</code></td>
+<td>464</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>␣American</code></td>
+<td>1605</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>␣flag</code></td>
+<td>6056</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>␣is</code></td>
+<td>318</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>␣red</code></td>
+<td>2266</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>,</code></td>
+<td>11</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>␣white</code></td>
+<td>2330</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>,</code></td>
+<td>11</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>␣and</code></td>
+<td>290</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 가지를 눈여겨볼 만하다. 첫째, 단어 앞의 띄어쓰기(␣)가 토큰에 붙어 있다. <code>American</code>과 <code>␣American</code>은 서로 다른 토큰이다. 둘째, 두 쉼표는 같은 번호 11을 받는다. 번호만 보면 두 쉼표는 구별되지 않는다. 그래서 2단계에서 자리 정보를 따로 더해 줘야 한다.</p>
+<p>GPT-2가 아는 토큰은 모두 50,257개다. 이것을 어휘(vocabulary)라고 부른다. 모델이 내놓을 수 있는 답도 이 50,257개 중 하나뿐이다.</p>
+<p><strong>흔한 오해.</strong> "토큰 = 단어"가 아니다. 드문 단어는 여러 토큰으로 쪼개지고, 띄어쓰기와 쉼표도 토큰이 된다. 한국어는 영어보다 훨씬 잘게 쪼개지는 일이 많다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>두 쉼표가 같은 번호 11을 받는다면, 모델은 두 쉼표를 무엇으로 구별하게 될까? (2단계에서 확인)</li>
+</ul>
+<hr />
+<h2 id="s4">2단계. 토큰 → 벡터</h2>
+<p><strong>비유 한 줄.</strong> (비유) 번호표를 들고 사물함에 가면 사물함 안에 그 번호의 "신상 카드"가 들어 있다. 카드에는 숫자 768개가 적혀 있다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 번호는 크기 비교가 의미 없는 이름표일 뿐이다(464가 290보다 "더 큰" 단어는 아니다). 그래서 모델은 번호를 벡터로 바꾼다. 방법은 단순한 표 찾기(lookup)다. GPT-2에는 행이 50,257개, 열이 768개인 단어 벡터 표(token embedding, <code>wte</code>)가 있다. 토큰 번호가 290이면 290번째 행을 그대로 꺼낸다. 이 표 하나에만 숫자가 50,257 × 768 = 38,597,376개 들어 있다. GPT-2 small 전체 파라미터 124,439,808개의 약 31%다.</p>
+<p>여기에 자리 정보를 더한다. 위치 벡터 표(positional embedding, <code>wpe</code>)는 1,024행 × 768열(= 786,432개)이고, n번째 자리면 n번째 행을 꺼내 단어 벡터에 그냥 더한다. 이렇게 해서 두 쉼표는 같은 단어 벡터를 갖지만 서로 다른 위치 벡터가 더해져 구별된다.</p>
+<p>실제 숫자로 보면, 마지막 자리 <code>␣and</code>의 단어 벡터는 앞 6칸이 −0.0528, −0.0011, 0.0303, 0.0217, 0.0247, −0.0629로 시작하고, 길이(노름)는 2.603이다. 9번째 자리의 위치 벡터는 길이가 3.851이다. 두 벡터를 더한 것이 이 자리의 출발 벡터다. 이제 문장은 "768칸짜리 벡터 9개"가 되었다.</p>
+<p>이 단계의 표는 학습으로 채워진 것이다. 비슷하게 쓰이는 토큰끼리는 비슷한 벡터를 갖게 된다. 다만 이 단계의 벡터는 아직 "앞뒤 문맥"을 전혀 모른다. <code>␣and</code>의 벡터는 어느 문장에 나오든 똑같다.</p>
+<p><strong>영상에서 보기.</strong> Welch Labs, "How DeepSeek Rewrote the Transformer" 01:19–03:12의 앞부분에서 토큰이 하나씩 벡터로 들어가는 장면을 본다.</p>
+<p><strong>흔한 오해.</strong> "임베딩이 단어의 뜻을 다 담고 있다"고 생각하기 쉽다. 이 단계의 벡터는 문맥 없는 출발점일 뿐이고, "이 and 다음에는 blue가 온다"는 정보는 3~5단계를 거치며 만들어진다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>단어 벡터 표에서 행 수 50,257과 열 수 768은 각각 무엇에서 왔나?</li>
+<li>위치 벡터를 더하지 않으면 "dog bites man"과 "man bites dog"는 모델에게 어떻게 보일까?</li>
+</ul>
+<hr />
+<h2 id="s5">3단계. 잔차 스트림: 12개 블록이 읽고 더한다</h2>
+<p><strong>비유 한 줄.</strong> (비유) 자리마다 공책이 한 권씩 있고, 전문가 12명이 차례로 지나가며 공책을 읽고 메모를 덧붙인다. 아무도 앞사람의 메모를 지우지 않는다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 2단계에서 만든 벡터 9개가 각자의 통로를 따라 흐른다. 이 통로를 잔차 스트림(residual stream)이라고 부른다. GPT-2 small에는 블록(block)이 12개 있고, 각 블록은 이 스트림의 벡터를 읽어서 계산한 결과를 <strong>원래 벡터에 더한다</strong>. 바꿔치기가 아니라 더하기다. 블록 하나를 지난 벡터는 "들어온 벡터 + 어텐션이 더한 것 + MLP가 더한 것"이다. Welch Labs의 표현으로 쓰면 출력 = x + F + G + H …, 즉 원래 신호 위에 수정분이 계속 쌓인다.</p>
+<p>블록 하나에는 파라미터가 7,087,872개 있고, 12개면 85,054,464개다. 여기에 단어 벡터 표, 위치 벡터 표, 마지막 정규화 1,536개를 더하면 정확히 124,439,808개가 된다.</p>
+<p>스트림이 정말 조금씩 "다듬어지는지"는 로짓 렌즈(logit lens)라는 방법으로 엿볼 수 있다. 블록을 L개만 지난 시점에 멈추고, 그 벡터를 6단계의 출력 장치에 억지로 넣어 "지금 멈추면 무엇을 예측하겠나"를 보는 것이다. 마지막 자리(<code>␣and</code>)에서 잰 결과는 다음과 같다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>지난 블록 수 L</th>
+<th>그 시점 1등</th>
+<th>blue의 순위</th>
+<th>blue의 확률</th>
+<th>스트림 벡터 길이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>␣mathemat</td>
+<td>19,746</td>
+<td>0.0000</td>
+<td>4.74</td>
+</tr>
+<tr>
+<td>1</td>
+<td>␣then</td>
+<td>1,802</td>
+<td>0.00001</td>
+<td>54.44</td>
+</tr>
+<tr>
+<td>4</td>
+<td>␣then</td>
+<td>118</td>
+<td>0.00006</td>
+<td>65.34</td>
+</tr>
+<tr>
+<td>6</td>
+<td>␣possibly</td>
+<td>40</td>
+<td>0.00023</td>
+<td>75.56</td>
+</tr>
+<tr>
+<td>7</td>
+<td>␣possibly</td>
+<td>7</td>
+<td>0.0214</td>
+<td>92.91</td>
+</tr>
+<tr>
+<td>8</td>
+<td>␣blue</td>
+<td>1</td>
+<td>0.391</td>
+<td>110.28</td>
+</tr>
+<tr>
+<td>9</td>
+<td>␣blue</td>
+<td>1</td>
+<td>0.486</td>
+<td>122.78</td>
+</tr>
+<tr>
+<td>10</td>
+<td>␣blue</td>
+<td>1</td>
+<td>0.892</td>
+<td>146.33</td>
+</tr>
+<tr>
+<td>11</td>
+<td>␣blue</td>
+<td>1</td>
+<td>0.967</td>
+<td>210.35</td>
+</tr>
+<tr>
+<td>12 (최종 출력)</td>
+<td>␣blue</td>
+<td>1</td>
+<td>0.926</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>블록을 하나도 지나지 않았을 때 blue는 50,257개 중 19,746등이었다. 블록 4개를 지나면 118등, 7개를 지나면 7등, 8개를 지나면 드디어 1등(확률 0.391)이 되고, 그 뒤로는 확률을 0.486 → 0.892 → 0.967로 끌어올린다. 마지막 L=12는 최종 정규화까지 거친 실제 출력값 0.926이다(11번째 블록 직후보다 조금 낮다). 한편 벡터 길이는 4.74에서 210.35까지 약 44배로 커진다. 블록마다 더하기만 하니 스트림이 계속 굵어지는 셈이다.</p>
+<p>이 표가 이 장에서 가장 중요한 그림이다. <strong>답은 마지막에 한 번에 튀어나오는 것이 아니라, 블록을 지날 때마다 조금씩 blue 쪽으로 밀려간다.</strong></p>
+<p><img src="../img/notes/llm-overview/s_lens-184.webp" width="1280" height="720" alt="로짓 렌즈" loading="lazy"></p>
+<p><strong>영상에서 보기.</strong> Welch Labs, "The most cited paper of the century is a brilliant hack" 25:16–26:33에서 x + F + G + H 그림을 본다. "The F=ma of AI" 25:56–27:39(5단계 뒤에서 다시 다룬다)도 같은 이야기를 다른 그림으로 보여 준다.</p>
+<p><strong>흔한 오해.</strong> "12층을 차례로 통과하며 매번 전혀 다른 표현으로 바뀐다"고 생각하기 쉽다. 실제로는 같은 통로 위에 수정분이 덧붙는 구조라서, 중간에 멈춰도 그럭저럭 읽을 수 있는 예측이 나온다. 로짓 렌즈가 가능한 이유가 바로 이것이다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>블록이 벡터를 "바꿔치기"하지 않고 "더한다"는 것이 로짓 렌즈와 어떻게 연결되나?</li>
+<li>blue가 처음 1등이 되는 것은 블록 몇 개를 지난 뒤인가?</li>
+</ul>
+<hr />
+<h2 id="s6">4단계. 어텐션: 자리끼리 정보 옮기기</h2>
+<p><strong>비유 한 줄.</strong> (비유) 회의에서 각자 "내가 지금 궁금한 것(질문)"을 들고, 다른 사람들의 "명찰(키)"을 훑어 관련 있는 사람의 "메모(값)"를 받아 적는다. 단, 나보다 늦게 온 사람의 메모는 볼 수 없다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 2단계 직후의 <code>␣and</code> 벡터는 앞에 "red"나 "white"가 있었는지 전혀 모른다. 다른 자리의 정보를 가져오는 유일한 통로가 어텐션(attention)이다. 순서는 네 걸음이다.</p>
+<ol type="1">
+<li><strong>쿼리·키·값 만들기.</strong> 각 자리의 벡터에서 쿼리(query, 내가 찾는 것), 키(key, 내가 무엇인지), 값(value, 내가 건넬 내용) 세 벡터를 만든다.</li>
+<li><strong>비교하기.</strong> 내 쿼리와 각 자리의 키를 내적(dot product)해 "얼마나 관련 있나" 점수를 낸다. GPT-2에서는 이 점수를 헤드 차원의 제곱근 √64 = 8로 나눈다.</li>
+<li><strong>가리고 정규화하기.</strong> 나보다 뒤에 있는 자리의 점수는 지운다. 이것이 인과 마스크(causal mask)다. 다음 토큰을 맞히는 모델이 답을 미리 보면 안 되기 때문이다. 남은 점수를 소프트맥스(softmax)로 합이 1인 비율로 바꾼다.</li>
+<li><strong>섞어 오기.</strong> 그 비율대로 각 자리의 값 벡터를 섞어서, 내 스트림에 더한다.</li>
+</ol>
+<p>Welch Labs는 이것을 "데이터가 가중치를 정하는 네트워크"라고 부른다. 어느 자리에서 얼마나 가져올지가 학습된 고정값이 아니라 지금 들어온 문장에 따라 매번 정해지기 때문이다.</p>
+<p>GPT-2 small의 블록 하나에는 이런 어텐션이 12개 나란히 있다. 하나하나를 헤드(head)라고 부르고, 각 헤드는 64차원짜리 쿼리·키·값으로 일한다(12 × 64 = 768). 블록 12개 × 헤드 12개이니 이 문장에 대한 어텐션 패턴은 144장이다. 패턴 한 장은 9 × 9 표다. 행은 "읽는 자리", 열은 "읽히는 자리"이고, 각 행의 합은 1, 대각선 위쪽(미래)은 전부 0이다.</p>
+<p>실제로 잰 패턴 세 장을 보자(층·헤드 번호는 0부터 센다).</p>
+<ul>
+<li><strong>L2H0 (세 번째 층의 첫 헤드).</strong> Welch Labs가 "세 번째 층의 첫 패턴"으로 보여 준 그 헤드다. <code>␣flag</code> 행을 보면 The 0.478, American 0.465로, 주의의 대부분을 앞의 두 단어에 쓴다. "어떤 깃발인가"를 American에서 가져오는 그림이다.</li>
+<li><strong>L4H11.</strong> 거의 완벽한 "바로 앞 토큰" 헤드다. <code>␣flag</code> 행이 American에 1.0을 준다. 자리마다 자기 바로 앞 토큰을 그대로 받아 온다.</li>
+<li><strong>L10H7 (11번째 층의 8번째 헤드).</strong> <code>␣and</code> 행이 red 0.367, white 0.281, flag 0.215를 준다. 셋을 합하면 0.863이다. "and" 자리가 "색깔 나열 중이고, 깃발 이야기"라는 정보를 모으는 장면이다.</li>
+</ul>
+<p><img src="../img/notes/llm-overview/s_attn-185.webp" width="1280" height="720" alt="어텐션 패턴 9×9" loading="lazy"></p>
+<p><strong>영상에서 보기.</strong> 먼저 Welch Labs, "How DeepSeek Rewrote the Transformer" 01:19–03:12에서 144장의 패턴과 American→flag, flag/red/white→and 화살표를 본다. 이어서 같은 영상 04:10–06:20에서 쿼리·키 내적, 마스크, 소프트맥스, 값의 가중합을 본다. 이 구간에서 Welch Labs는 "임베딩 차원의 제곱근으로 나눈다"고 말하는데, 실제로는 <strong>헤드 차원</strong>의 제곱근이다(GPT-2에서는 √64 = 8).</p>
+<p><strong>흔한 오해.</strong> "어텐션이 단어의 뜻을 이해한다"고 말하곤 하지만, 어텐션이 하는 일 자체는 <strong>어디서 얼마나 가져올지 정해서 값을 섞어 오는 것</strong>, 즉 자리 사이의 정보 이동이다. 가져온 정보를 가공하는 일은 상당 부분 5단계의 MLP가 맡는다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>어텐션 패턴 표의 대각선 위쪽이 전부 0인 이유는?</li>
+<li>L10H7에서 <code>␣and</code> 자리가 red, white, flag에서 가져오는 정보는 다음 토큰 예측에 어떻게 쓰일까?</li>
+</ul>
+<hr />
+<h2 id="s7">5단계. MLP: 각 자리에서 혼자 생각하기</h2>
+<p><strong>비유 한 줄.</strong> (비유) 회의(어텐션)에서 메모를 받아 온 뒤, 각자 자기 책상으로 돌아가 혼자 참고서를 뒤져 정리한다. 이때는 옆 사람과 말하지 않는다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 블록의 두 번째 부품은 MLP(다층 퍼셉트론)다. 구조는 단순하다. 768칸 벡터를 3,072칸으로 넓혔다가, 비선형 함수를 한 번 거친 뒤, 다시 768칸으로 좁혀 스트림에 더한다. 핵심은 두 가지다.</p>
+<p>첫째, <strong>MLP는 자리마다 따로, 그리고 모든 자리에 똑같은 함수로</strong> 적용된다. <code>␣and</code> 자리의 MLP는 <code>␣red</code> 자리의 벡터를 보지 않는다. 그래서 역할이 깔끔하게 나뉜다. <strong>어텐션은 자리 사이로 정보를 옮기고, MLP는 각 자리에서 그 정보를 가공한다.</strong></p>
+<p>둘째, MLP가 블록의 대부분을 차지한다. 블록 하나의 파라미터 7,087,872개 중 MLP가 4,722,432개(약 2/3), 어텐션이 2,362,368개(약 1/3)다. 나머지 3,072개는 층 정규화 두 개 몫이다. 모델이 학습으로 익힌 "사실" 상당 부분이 MLP 가중치에 저장되어 있다고 보는 해석이 많다. 미국 국기의 세 번째 색이 파랑이라는 지식을 꺼내는 일도 이런 부품의 몫이라고 보는 것이 자연스럽다(이 장에서는 어느 MLP가 그 일을 하는지까지 추적하지는 않았다).</p>
+<p>마지막 자리에서 블록마다 어텐션과 MLP가 스트림에 더한 양(벡터 길이)도 쟀다. 어텐션은 첫 블록 30.49, 마지막 블록 156.55였고, MLP는 첫 블록 29.76, 11번째 블록 91.31이었다. 뒤쪽 블록으로 갈수록 두 부품 모두 더하는 양이 커지고, 3단계에서 본 스트림 길이의 급증(146 → 210)과 겹친다.</p>
+<p><strong>영상에서 보기.</strong> Welch Labs, "The F=ma of AI" 25:56–27:39. Llama 3.2 1B에서 마지막 자리의 잔차 벡터(숫자 2,048개)가 층을 지날 때마다 "Paris" 벡터 쪽으로 밀려가는 모습과, UMAP으로 그린 "언어 지도"를 본다. "Treaty of Paris" 무리와 "An American in Paris" 무리처럼 서로 떨어진 지역이 결국 같은 다음 토큰으로 가야 한다는 점이 3~5단계 전체의 일을 잘 요약한다. 어텐션과 MLP가 번갈아 스트림을 밀어 주는 그림으로 보면 된다.</p>
+<p><strong>흔한 오해.</strong> "MLP는 어텐션의 보조 부품"이라고 여기기 쉽지만, 파라미터로 보면 오히려 MLP가 블록의 주인이다. 그리고 MLP는 다른 자리를 볼 수 없다. 다른 자리의 정보가 필요하면 반드시 앞선 어텐션이 그 정보를 이 자리로 옮겨 놓았어야 한다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>어텐션을 모두 지우고 MLP만 남기면, <code>␣and</code> 자리는 "red, white"를 알 수 있을까?</li>
+<li>블록 파라미터에서 MLP와 어텐션의 비율은 대략 얼마인가?</li>
+</ul>
+<hr />
+<h2 id="s8">6단계. 마지막 벡터 → 점수 50,257개 → 확률</h2>
+<p><strong>비유 한 줄.</strong> (비유) 공책 마지막 장을 어휘 사전의 모든 단어 카드와 하나씩 맞대어 보고, 잘 맞는 정도를 점수로 매긴 뒤, 점수를 "몇 퍼센트" 표로 바꾼다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 12개 블록을 다 지나면, 다음 토큰을 정하는 데는 <strong>마지막 자리(<code>␣and</code>)의 벡터 하나만</strong> 쓴다. 이 벡터에 마지막 층 정규화를 한 번 적용하고, 어휘 50,257개 각각과 비교해 점수 50,257개를 만든다. 이 점수를 로짓(logit)이라고 부른다.</p>
+<p>GPT-2는 이 비교에 별도의 표를 쓰지 않는다. 2단계에서 토큰을 벡터로 바꿀 때 쓴 바로 그 단어 벡터 표를 거꾸로 쓴다. 마지막 벡터를 각 단어 벡터와 내적한 값이 그 단어의 점수다. 들어갈 때 쓴 사전으로 나올 때도 찾는 셈이다(이를 가중치 묶기, weight tying이라고 부른다).</p>
+<p>점수는 아직 확률이 아니다. 소프트맥스를 거치면 모든 값이 0과 1 사이가 되고 합이 1이 된다. 결과 상위 5개는 다음과 같다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>순위</th>
+<th>토큰</th>
+<th>확률</th>
+<th>로짓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>␣blue</td>
+<td>0.9261</td>
+<td>−76.466</td>
+</tr>
+<tr>
+<td>2</td>
+<td>␣green</td>
+<td>0.0099</td>
+<td>−81.000</td>
+</tr>
+<tr>
+<td>3</td>
+<td>␣black</td>
+<td>0.0090</td>
+<td>−81.105</td>
+</tr>
+<tr>
+<td>4</td>
+<td>␣yellow</td>
+<td>0.0089</td>
+<td>−81.108</td>
+</tr>
+<tr>
+<td>5</td>
+<td>␣gold</td>
+<td>0.0076</td>
+<td>−81.274</td>
+</tr>
+</tbody>
+</table></div>
+<p>로짓이 음수라서 어색해 보이지만, 소프트맥스에서는 점수의 <strong>차이</strong>만 의미가 있다. blue와 green의 로짓 차이는 4.534이고, e^4.534 ≈ 93이다. 실제로 확률도 0.9261 / 0.0099 ≈ 93배 차이가 난다. 점수가 1 더 높으면 확률이 약 2.7배(e배) 커지는 규칙이 그대로 보인다.</p>
+<p><img src="../img/notes/llm-overview/s_top5-186.webp" width="1280" height="720" alt="상위 5개 확률" loading="lazy"></p>
+<p><strong>영상에서 보기.</strong> Welch Labs, "The Misconception that Almost Stopped AI" 02:59–04:17. Llama 3.2 1B는 자리마다 길이 128,256짜리 확률 벡터 하나를 내놓고, "The capital of France is" 다음에 Paris(12,366번)가 0.39, "a"가 8.4%다. 우리 GPT-2에서는 같은 벡터의 길이가 50,257이다.</p>
+<p><strong>흔한 오해.</strong> "모델이 blue라는 단어를 출력한다"고 말하지만, 정확히는 <strong>모든 토큰에 대한 확률표 하나</strong>를 출력한다. 어느 토큰을 쓸지는 다음 단계에서 따로 정한다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>문장이 9토큰인데, 다음 토큰을 정할 때 왜 마지막 자리 벡터 하나만 쓸까?</li>
+<li>blue와 green의 로짓 차이가 4.534라면 확률 비는 대략 얼마인가?</li>
+</ul>
+<hr />
+<h2 id="s9">7단계. 하나 고르기</h2>
+<p><strong>비유 한 줄.</strong> (비유) 확률표는 룰렛판이다. 늘 가장 넓은 칸을 고를 수도 있고(그리디), 실제로 공을 굴릴 수도 있다(샘플링). 온도는 룰렛판 칸 크기를 더 불균등하게 혹은 더 고르게 다시 칠하는 손잡이다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 확률표에서 토큰 하나를 정하는 방법은 크게 두 가지다.</p>
+<ul>
+<li><strong>그리디 디코딩(greedy decoding).</strong> 항상 확률이 가장 높은 토큰을 고른다. 같은 입력이면 늘 같은 출력이 나온다. 우리 문장에서는 blue다.</li>
+<li><strong>샘플링(sampling).</strong> 확률대로 무작위로 뽑는다. blue가 0.9261이니 대부분 blue가 나오지만, 100번 중 한 번쯤은 green이 나올 수 있다.</li>
+</ul>
+<p>샘플링 전에 온도(temperature) T로 로짓을 나누면 분포의 모양을 바꿀 수 있다. T가 1보다 작으면 점수 차이가 커져서 1등이 더 확실해지고, 1보다 크면 차이가 줄어 분포가 평평해진다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>온도 T</th>
+<th>blue</th>
+<th>green</th>
+<th>black</th>
+<th>yellow</th>
+<th>gold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5</td>
+<td>0.9995</td>
+<td>0.0001</td>
+<td>0.0001</td>
+<td>0.0001</td>
+<td>0.0001</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>0.9261</td>
+<td>0.0099</td>
+<td>0.0090</td>
+<td>0.0089</td>
+<td>0.0076</td>
+</tr>
+<tr>
+<td>1.5</td>
+<td>0.4764</td>
+<td>0.0232</td>
+<td>0.0216</td>
+<td>0.0216</td>
+<td>0.0193</td>
+</tr>
+</tbody>
+</table></div>
+<p>백분율로 읽으면 blue는 T = 0.5에서 99.95 %, 1.0에서 92.6 %, 1.5에서 47.6 %다. T = 1.0에서 나머지 5만여 토큰이 남은 7.4 %를 나눠 갖는다.</p>
+<p>T = 1.5에서 blue는 절반 아래(0.4764)로 떨어지고, 나머지 확률은 수만 개의 다른 토큰에 얇게 퍼진다. 그래서 높은 온도는 "창의적"이 되지만 엉뚱한 말도 늘어난다.</p>
+<p><strong>흔한 오해.</strong> "온도는 모델을 더 똑똑하게 혹은 멍청하게 만든다"고 생각하기 쉽다. 온도는 모델의 계산(1~6단계)을 전혀 바꾸지 않는다. 이미 나온 점수표를 어떻게 읽을지만 바꾼다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>T = 0.5에서 blue가 0.9995가 되는 이유를 "로짓 차이"라는 말로 설명해 보라.</li>
+</ul>
+<hr />
+<h2 id="s10">8단계. 덧붙이고 반복하기, 그리고 KV 캐시</h2>
+<p><strong>비유 한 줄.</strong> (비유) 끝말잇기처럼 한 단어를 말하면 그 단어까지 포함한 전체를 보고 다음 단어를 말한다. KV 캐시는 앞사람들의 명찰과 메모를 버리지 않고 모아 두는 서랍이다.</p>
+<p><strong>무슨 일이 일어나나.</strong> 모델은 한 번에 한 토큰만 만든다. 긴 답은 반복으로 나온다. 고른 토큰을 문장 끝에 붙이고, 10토큰이 된 문장으로 1단계부터 다시 한다. 이것이 자기회귀 생성(autoregressive generation)이다. 그리디로 이어 쓰게 하면 GPT-2는 이렇게 썼다.</p>
+<blockquote>
+<p>The American flag is red, white, and <strong>blue. The American flag is blue,</strong></p>
+</blockquote>
+<p>작은 모델답게 곧 같은 말을 되풀이하기 시작하지만, 한 토큰씩 붙여 가는 구조는 그대로 보인다.</p>
+<p>그런데 순진하게 반복하면 낭비가 크다. 10번째 토큰을 계산할 때, 앞 9개 자리의 키와 값은 이미 계산한 것과 똑같다. 인과 마스크 때문에 앞 자리는 뒤에 무엇이 붙든 영향을 받지 않기 때문이다. 그래서 각 층·각 헤드의 <strong>키와 값을 저장해 두고</strong>, 새 토큰 하나에 대해서만 쿼리·키·값을 계산한다. 새 토큰의 쿼리로 저장된 키 전부와 비교하고, 저장된 값을 섞어 온다. 어텐션 표로 보면 매번 <strong>맨 아래 한 줄만</strong> 새로 계산하는 셈이다. 이것이 KV 캐시(KV cache)다. 쿼리는 저장하지 않는다. 지난 자리의 쿼리는 다시 쓸 일이 없기 때문이다.</p>
+<p>GPT-2 small에서 토큰 하나당 저장하는 숫자는 키와 값 2종 × 12층 × 12헤드 × 64 = 18,432개다. 숫자 하나를 2바이트(fp16)로 저장하면 토큰당 36,864바이트다. 길이 1,000토큰이면 약 36.9 MB가 된다. 대가는 메모리이고, 그 대신 계산을 아낀다.</p>
+<p>캐시를 써도 답은 바뀌지 않아야 한다. 실제로 캐시를 쓴 로짓과 처음부터 다시 계산한 로짓의 최대 차이는 0.000168이었다(부동소수점 반올림 수준). 속도는 크게 다르다. 이 Mac의 CPU에서 200토큰을 만드는 데 캐시를 쓰면 1.86초, 매번 다시 계산하면 7.77초가 걸렸다(약 4.2배 차이, 한 번 잰 값). 캐시가 없으면 토큰을 하나 만들 때마다 앞의 모든 자리를 다시 계산해야 해서 전체 계산량이 길이의 제곱처럼 늘고, 캐시가 있으면 토큰마다 새 줄 하나만 계산하므로 선형으로 는다.</p>
+<p><img src="../img/notes/llm-overview/s_kv-187.webp" width="1280" height="720" alt="KV 캐시" loading="lazy"></p>
+<p><strong>영상에서 보기.</strong> Welch Labs, "How DeepSeek Rewrote the Transformer" 07:31–09:52. 새 토큰은 어텐션 표의 새 맨 아래 줄만 필요하다는 것, 쿼리가 아니라 키와 값을 캐시한다는 것, 계산이 제곱이 아니라 선형으로 늘지만 메모리를 쓴다는 것을 본다.</p>
+<p><strong>흔한 오해.</strong> "KV 캐시는 결과를 근사하는 속임수"라고 오해하기 쉽다. 같은 계산을 다시 하지 않을 뿐, 결과는 같다(차이 0.000168). 또 하나, 캐시는 공짜가 아니다. 긴 대화일수록 캐시가 메모리를 차지하고, 이것이 긴 문맥 서비스의 비용을 좌우한다.</p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>왜 쿼리는 캐시하지 않고 키와 값만 캐시하나?</li>
+<li>GPT-2 small에서 토큰당 KV 캐시 숫자 18,432개는 어떤 네 수의 곱인가?</li>
+</ul>
+<hr />
+<h2 id="s11">요즘 모델(Qwen3.5)에서 달라지는 것</h2>
+<p>같은 문장을 Qwen3.5-0.8B에 넣어 보았다. 여덟 단계의 뼈대는 그대로다. 토큰으로 자르고, 벡터로 바꾸고, 블록들이 스트림에 더하고, 마지막 벡터로 확률을 내고, 하나 골라 덧붙인다. 바뀌는 것은 크기와 4단계(어텐션)의 종류다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>GPT-2 small</th>
+<th>Qwen3.5-0.8B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>블록 수</td>
+<td>12</td>
+<td>24</td>
+</tr>
+<tr>
+<td>스트림 벡터 길이</td>
+<td>768</td>
+<td>1,024</td>
+</tr>
+<tr>
+<td>어휘 크기</td>
+<td>50,257</td>
+<td>248,320</td>
+</tr>
+<tr>
+<td>불러온 파라미터 수</td>
+<td>124,439,808</td>
+<td>752,393,024</td>
+</tr>
+<tr>
+<td>p(blue)</td>
+<td>0.9261</td>
+<td>0.6953</td>
+</tr>
+<tr>
+<td>토큰당 KV 캐시 숫자</td>
+<td>18,432</td>
+<td>6,144</td>
+</tr>
+</tbody>
+</table></div>
+<p>Qwen은 blue에 0.6953을 주고, black 0.1211, green 0.1069가 뒤를 잇는다. GPT-2보다 덜 확신하지만 1등은 같다.</p>
+<p>가장 큰 차이는 어텐션이다. 24개 층 중 <strong>전체 어텐션(full attention)은 6개뿐</strong>이고(4층마다 하나), 나머지 18개는 선형 어텐션(linear attention)이다. 선형 어텐션 층은 앞 토큰들의 키와 값을 줄줄이 저장하지 않는다. 대신 크기가 고정된 상태(state) 하나를 계속 고쳐 쓴다. 층마다 16 × 128 × 128 = 262,144개짜리 상태와 6,144 × 4짜리 작은 버퍼가 있고, 이 크기는 문장이 아무리 길어져도 늘지 않는다. 길이에 따라 늘어나는 KV 캐시는 전체 어텐션 6개 층에만 있고, 토큰당 2 × 6층 × 2 KV헤드 × 256 = 6,144개다. 모델은 GPT-2보다 6배 크지만, 토큰당 늘어나는 캐시는 오히려 1/3이다.</p>
+<p>로짓 렌즈도 흥미롭다. Qwen에서는 18개 층을 지날 때까지 blue의 확률이 거의 0이다가, 19개 층을 지난 시점의 1등이 영어 blue가 아니라 중국어 '蓝色'(파란색)이었다. 20~21개 층을 지나면 ' blue'가 1등이 되고(0.2539, 0.105), 22~23개 층에서는 다른 토큰('蓝字', '/or')이 1등으로 잠깐 올라왔다가, 최종 출력에서 blue가 0.6953으로 1등을 한다. 3단계의 GPT-2처럼 매끄럽게 오르지는 않지만, "어딘가에서 '파랑'이라는 개념이 먼저 생기고, 그것이 마지막에 영어 토큰으로 정리된다"는 그림이 보인다.</p>
+<p><img src="../img/notes/llm-overview/s_qwen-188.webp" width="1280" height="720" alt="Qwen3.5" loading="lazy"></p>
+<p><strong>내 말로 한 문장:</strong></p>
+<blockquote>
+<hr />
+</blockquote>
+<p><strong>스스로 점검.</strong></p>
+<ul>
+<li>Qwen이 GPT-2보다 6배 큰데도 토큰당 KV 캐시가 더 작은 이유는?</li>
+</ul>
+<hr />
+<h2 id="s12">한 장 지도</h2>
+<pre><code>&quot;The American flag is red, white, and&quot;
+        │
+ 1 토큰화 ─────────► 9개 토큰, 번호 [464, 1605, 6056, 318, 2266, 11, 2330, 11, 290]
+        │
+ 2 표 찾기 ────────► 자리마다 768칸 벡터 (단어 벡터 + 위치 벡터)
+        │
+ 3 잔차 스트림 ┌──── 블록 1 ────┐
+        │     │ 4 어텐션: 자리 사이로 정보 이동 (+= )
+        │     │ 5 MLP: 각 자리에서 혼자 가공   (+= )
+        │     └──── … 블록 12 ──┘   blue 순위 19,746 → 1
+        │
+ 6 마지막 자리 벡터 ► 점수 50,257개 ► 소프트맥스 ► blue 0.926
+        │
+ 7 고르기 (그리디 / 샘플링, 온도 T)  ► &quot; blue&quot;
+        │
+ 8 문장 끝에 붙이고 1로 돌아감
+   (KV 캐시: 토큰당 18,432개 저장, 새 줄 하나만 계산)</code></pre>
+<p>외울 숫자는 다섯 개면 충분하다. <strong>토큰 9개, 벡터 768칸, 블록 12개, 점수 50,257개, blue 0.926.</strong></p>
+<hr />
+<h2 id="s13">60초 설명 대본 만들기</h2>
+<p>이 장의 목표 시험이다. 아래 순서대로 한다.</p>
+<h3 id="s14">① 빈칸 채우기</h3>
+<p>여덟 문장이다. 빈칸만 채운다. 답은 각 단계 절 안에 있다.</p>
+<ol type="1">
+<li>먼저 문장을 ______(으)로 자르고 각각에 번호를 붙인다. 우리 문장은 ___개가 되었다.</li>
+<li>번호마다 ______ 표에서 768칸짜리 벡터를 꺼내고, ______ 벡터를 더한다.</li>
+<li>자리마다 벡터가 흐르는 ______이(가) 있고, 블록 ___개가 차례로 읽고 결과를 ______.</li>
+<li>블록 안의 어텐션은 ______와(과) ______을(를) 비교해서, ______ 사이로 정보를 옮긴다.</li>
+<li>블록 안의 MLP는 ______마다 따로, 같은 함수로 정보를 가공하고, 블록 파라미터의 약 ___을(를) 차지한다.</li>
+<li>마지막 자리 벡터 하나로 점수 ______개를 만들고, ______(으)로 확률로 바꾼다. blue는 ______이었다.</li>
+<li>확률표에서 ______(이)나 ______(으)로 토큰 하나를 고르고, ______(으)로 분포 모양을 바꿀 수 있다.</li>
+<li>고른 토큰을 ______ 다시 처음부터 반복하며, ______을(를) 저장해 두는 ______ 덕분에 새 토큰 하나만 계산한다.</li>
+</ol>
+<h3 id="s15">② 내 대본</h3>
+<p>빈칸 문장을 보지 않고, 내 말로 60초(공백 빼고 약 350~420자 분량) 대본을 쓴다. 그다음 소리 내어 읽으며 시간을 잰다.</p>
+<blockquote>
+
+</blockquote>
+<h3 id="s16">③ 점검표</h3>
+<p>내 대본이 아래 여덟 가지를 모두 말했는지 표시한다. 여섯 개 이하면 해당 단계 절의 "내 말로 한 문장"으로 돌아간다.</p>
+<ul>
+<li><ol type="1">
+<li>문장을 <strong>토큰</strong>으로 자르고 번호를 붙인다고 했다.</li>
+</ol></li>
+<li><ol start="2" type="1">
+<li>번호를 <strong>벡터</strong>로 바꾸고 위치 정보를 더한다고 했다.</li>
+</ol></li>
+<li><ol start="3" type="1">
+<li>블록들이 <strong>잔차 스트림</strong>에 결과를 더하며 예측을 조금씩 다듬는다고 했다.</li>
+</ol></li>
+<li><ol start="4" type="1">
+<li><strong>어텐션은 자리 사이로 정보를 옮긴다</strong>고 했다(뒤쪽은 못 본다는 말이 있으면 더 좋다).</li>
+</ol></li>
+<li><ol start="5" type="1">
+<li><strong>MLP는 각 자리에서 따로</strong> 가공한다고 했다.</li>
+</ol></li>
+<li><ol start="6" type="1">
+<li>마지막 벡터로 <strong>어휘 전체의 점수 → 확률</strong>을 만든다고 했다.</li>
+</ol></li>
+<li><ol start="7" type="1">
+<li>그중 <strong>하나를 고른다</strong>(그리디·샘플링·온도)고 했다.</li>
+</ol></li>
+<li><ol start="8" type="1">
+<li><strong>덧붙이고 반복</strong>하며, <strong>KV 캐시</strong>로 앞 계산을 재사용한다고 했다.</li>
+</ol></li>
+</ul>
+<hr />
+<h2 id="s17">더 깊이</h2>
+<ul>
+<li><strong>1장 신경망 기초:</strong> 벡터에 행렬을 곱하고 비선형 함수를 거치는 것, 즉 5단계 MLP의 바탕.</li>
+<li><strong>2장 Transformer 기초:</strong> 이 장의 2~6단계를 블록 구조와 함께 다시 정리.</li>
+<li><strong>18장 재현과 역추적:</strong> 이 장의 표들(단어 벡터, 어텐션 가중치)이 역전파로 어떻게 채워지는지.</li>
+<li><strong>20장 어텐션 해부:</strong> 4단계의 쿼리·키·값과 마스크를 코드로 직접 뜯어보기.</li>
+<li><strong>3.9 Prefill vs Decode:</strong> 8단계에서 첫 문장 처리(프리필)와 한 토큰씩 만들기(디코드)가 왜 다른 비용인지.</li>
+<li><strong>26장 KV 메모리:</strong> 8단계 KV 캐시가 긴 문맥에서 메모리를 얼마나 먹는지 실측.</li>
+</ul>
+<hr />
+<h2 id="s18">부록 A. 모범 대본</h2>
+<p><strong>내 대본을 쓴 뒤에 펼쳐 볼 것.</strong></p>
+<details>
+
+<summary>모범 대본 (약 60초)</summary>
+
+<p>LLM이 하는 일은 결국 "다음 토큰 하나 맞히기"를 반복하는 것이다. 먼저 문장을 토큰이라는 조각으로 자르고 조각마다 번호를 붙인다. "The American flag is red, white, and"는 토큰 아홉 개가 된다. 번호마다 큰 표에서 768칸짜리 벡터를 꺼내고, 몇 번째 자리인지 알려 주는 위치 벡터를 더한다. 이제 자리마다 벡터가 하나씩 흐르는 통로, 잔차 스트림이 생긴다. 블록 열두 개가 차례로 이 벡터를 읽고 계산 결과를 더해 간다. 블록 안에서 어텐션은 자리끼리 정보를 옮긴다. 그래서 "and" 자리가 앞의 red와 white를 알게 된다. 이어서 MLP가 각 자리에서 혼자 그 정보를 가공한다. 블록을 지날수록 blue의 순위가 2만 등 가까이에서 1등까지 올라온다. 마지막 자리 벡터로 어휘 오만여 개 모두에 점수를 매기고, 소프트맥스로 확률로 바꾸면 blue가 92.6퍼센트다. 여기서 하나를 고르고, 고른 토큰을 문장 끝에 붙여 처음부터 다시 한다. 이때 앞 토큰들의 키와 값을 저장해 둔 KV 캐시 덕분에 새 토큰 하나만 계산하면 된다.</p>
+</details>
+
+<h2 id="s19">부록 B. 측정 방법</h2>
+<p>모든 숫자는 실험 코드로 직접 쟀다.</p>
+<ul>
+<li>GPT-2 small에 실험 문장을 넣고 토큰, 파라미터 수, 임베딩, 로짓 렌즈(L = 지난 블록 수, L=12는 최종 정규화 뒤 출력), 블록별 어텐션·MLP 출력 길이, 144개 어텐션 패턴, 최종 상위 5개, 온도별 상위 5개, 그리디 이어 쓰기, KV 캐시 크기와 일치 여부, 200토큰 생성 시간을 쟀다.</li>
+<li>Qwen3.5-0.8B에 같은 문장을 넣고 층 종류, 캐시 텐서 모양, 로짓 렌즈, 상위 5개, 토큰당 KV 숫자를 쟀다.</li>
+</ul>
+<h2 id="s20">부록 C. 확인 못 한 것</h2>
+<ul>
+<li><strong>시간 측정.</strong> 200토큰 생성 시간(캐시 1.86초, 캐시 없음 7.77초)은 이 Mac의 CPU에서 한 번 잰 값이다. 기계와 부하에 따라 달라지고, 반복 측정이나 GPU 측정은 하지 않았다.</li>
+<li><strong>Qwen 파라미터 수.</strong> 752,393,024는 이번에 모델을 불러왔을 때 라이브러리가 보고한 수다. 이름의 "0.8B"와 차이가 있는 이유(가중치 묶기나 일부 부품 포함 여부)는 확인하지 않았다.</li>
+<li><strong>Welch Labs의 √ 설명.</strong> "How DeepSeek Rewrote the Transformer" 04:10–06:20에서 내적을 임베딩 차원의 제곱근으로 나눈다고 말하지만, 표준 구현은 헤드 차원의 제곱근이다(GPT-2에서 √64 = 8). 이 노트는 헤드 차원을 따랐다.</li>
+<li><strong>MLP의 지식 저장.</strong> "사실 지식이 MLP에 많이 저장된다"는 것은 해석 연구에서 널리 쓰는 설명이지만, 이 장에서 blue를 꺼내는 특정 MLP를 추적하지는 않았다.</li>
+<li><strong>Welch Labs 수치.</strong> Llama 3.2 1B의 Paris 0.39, 128,256, 2,048 등은 영상에서 옮긴 값이고 직접 재지 않았다.</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Welch Labs, &quot;How DeepSeek Rewrote the Transformer&quot;</li><li>Welch Labs, &quot;The most cited paper of the century is a brilliant hack&quot;</li><li>Welch Labs, &quot;The F=ma of AI&quot;</li><li>Welch Labs, &quot;The Misconception that Almost Stopped AI&quot;</li></ul></section>
+<p class="turn"><span></span><a href="neural-nets.html">신경망 기초 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

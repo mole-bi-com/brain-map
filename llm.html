@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM · 공부 노트</title>
+<meta name="description" content="문장 하나가 모델을 지나는 길에서 시작해, 작은 GPT를 직접 만들고, 모델을 돌리는 전력까지 숫자로 따라갑니다. 처음이라면 0장부터 읽으세요.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="index.html">처음</a><a href="body-and-brain.html">뇌와 몸</a><a href="llm.html" aria-current=page>LLM</a><a href="robot.html">로봇</a><a href="credits.html">출처</a></nav>
+<main>
+<h1>LLM</h1>
+<p>문장 하나가 모델을 지나는 길에서 시작해, 작은 GPT를 직접 만들고, 모델을 돌리는 전력까지 숫자로 따라갑니다. 처음이라면 0장부터 읽으세요.</p>
+<h2>기초</h2>
+<ul class="notes"><li><a href="notes/llm-overview.html"><b>LLM 한 바퀴</b><i>0장</i><span>문장 하나를 GPT-2 small로 끝까지 따라가는 여덟 단계</span></a></li><li><a href="notes/neural-nets.html"><b>신경망 기초</b><i>1장</i><span>뉴런, 손실, 경사하강법, 역전파</span></a></li><li><a href="notes/transformer.html"><b>Transformer 기초</b><i>2장</i><span>어텐션의 계산과 비용, 잔차 연결, 정규화</span></a></li></ul>
+<h2>구조와 학습</h2>
+<ul class="notes"><li><a href="notes/architecture.html"><b>LLM 구조의 진화</b><i>3장</i><span>Kimi K3로 읽는 어텐션, MoE, 메모리 대역폭</span></a></li><li><a href="notes/training.html"><b>LLM은 어떻게 배우나</b><i>4~14장</i><span>강화학습, GRPO, 보상, 증류, 평가, 실패 사례를 한 쪽에</span></a></li><li><a href="notes/limits.html"><b>한계와 미래</b><i>15장</i><span>일반화, 가중치와 문맥, 쓰라린 교훈</span></a></li><li><a href="notes/inference-cost.html"><b>양자화와 추론 경제학</b><i>16장</i><span>정밀도, 속도 계산, 클라우드와 로컬 비교</span></a></li></ul>
+<h2>직접 만들며 배우기</h2>
+<ul class="notes"><li><a href="notes/build-replay.html"><b>재현과 역추적</b><i>18장</i><span>아주 작은 GPT를 돌리며 역전파를 손으로 따라가기</span></a></li><li><a href="notes/build-params.html"><b>파라미터 회계</b><i>19장</i><span>4,192개의 숫자가 어디에 쓰이나</span></a></li><li><a href="notes/build-attention.html"><b>Attention 해부</b><i>20장</i><span>어텐션을 뜯어 재 보기</span></a></li><li><a href="notes/build-modern.html"><b>현대화 개조</b><i>21장</i><span>SwiGLU, RoPE, GQA를 하나씩 바꿔 끼우기</span></a></li><li><a href="notes/build-moe.html"><b>MoE 이식</b><i>22장</i><span>전문가 여럿으로 나눈 모델 만들기</span></a></li><li><a href="notes/build-tensor-bpe.html"><b>텐서 포팅과 BPE</b><i>23장</i><span>계산을 묶어 빠르게, 글자를 묶어 짧게</span></a></li><li><a href="notes/build-sft.html"><b>SFT</b><i>24장</i><span>정답을 보여 주며 가르치기</span></a></li><li><a href="notes/build-rl.html"><b>강화학습과 GRPO</b><i>25장</i><span>보상으로 가르치기</span></a></li><li><a href="notes/build-compress.html"><b>압축과 추론</b><i>26장</i><span>숫자를 줄이면 무엇이 빨라지고 무엇을 잃나</span></a></li><li><a href="notes/build-eval.html"><b>데이터와 평가</b><i>27장</i><span>점수를 믿어도 되는지 따져 보기</span></a></li><li><a href="notes/browser-normalizer.html"><b>브라우저 정규화기</b><i>41장</i><span>브라우저에 올릴 작은 모델의 크기와 속도 계산하기</span></a></li><li><a href="notes/agent-from-scratch.html"><b>에이전트 처음부터 만들기</b><i>42장</i><span>도구 호출, 기억, 검색을 하나씩 붙이고 재 보기</span></a></li><li><a href="notes/local-agents.html"><b>로컬 멀티 에이전트 팀</b><i>44장</i><span>llama.cpp 서버 하나로 여러 에이전트를 돌리며 재 보기</span></a></li></ul>
+<h2>전력과 AI</h2>
+<ul class="notes"><li><a href="notes/power.html"><b>전력 산업 한눈에</b><i>28~38장</i><span>전력망, 발전, 저장, 송전, AI 데이터센터</span></a></li><li><a href="notes/terafab.html"><b>테라팹의 숫자로 읽는 전력과 반도체</b><i>35장 읽을거리</i><span>1 TW라는 목표를 장비, 웨이퍼, 땅과 돈으로 되짚기</span></a></li></ul>
+<h2>생명과학 AI</h2>
+<ul class="notes"><li><a href="notes/alphagenome.html"><b>AlphaGenome</b><i>39장</i><span>DNA 서열에서 유전자 조절을 읽는 모델</span></a></li><li><a href="notes/cellgemma.html"><b>CellGemma 구조</b><i>39장 심화</i><span>세포를 문장으로 바꿔 읽는 모델</span></a></li><li><a href="notes/bio-models.html"><b>세 모델 비교</b><i>39장 심화</i><span>AlphaGenome, CellGemma, AFKinome 견주기</span></a></li><li><a href="notes/alphafold.html"><b>AlphaFold: 예측과 이해</b><i>39장 심화</i><span>구조를 맞히는 것과 이해하는 것은 같은가</span></a></li></ul>
+<h2>더 읽기</h2>
+<ul class="notes"><li><a href="notes/cme295.html"><b>Stanford CME 295 강의 요약</b><span>여섯 강의의 핵심을 한국어로 짧게</span></a></li><li><a href="notes/quantum-agents.html"><b>양자 알고리즘과 AI 에이전트</b><span>에이전트 팀이 양자 회로의 비용을 줄인 이야기</span></a></li></ul>
+
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

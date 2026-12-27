@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강화학습과 GRPO · 공부 노트</title>
+<meta name="description" content="보상으로 가르치기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>강화학습과 GRPO</h1>
+<p class="sub">보상으로 가르치기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s12">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s14">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>24장은 정답을 보여 주고 따라 쓰게 했다(SFT). 이 장은 정답을 보여 주지 않는다. 모델이 직접 답을 여러 개 써 보고, 맞으면 1, 틀리면 0을 받아 맞힌 답의 확률을 올린다. 그 기울기가 얼마나 흔들리는지(분산), 기준선과 GRPO가 그것을 어떻게 줄이는지, 그룹 크기 G가 무엇을 바꾸는지, 그리고 허점 있는 보상을 주면 모델이 그 허점을 파고드는지를 직접 잰다. 값은 모두 직접 실험해 쟀다(24장과 같은 모델·과제, MPS).</p>
+<blockquote>
+<p>모두 양수인 보상을 주면 왜 학습이 흔들리나? 그룹을 크게 하면 무엇이 좋아지나? 허점 있는 보상은 언제 실제로 뚫리나?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정책 기울기</td>
+<td>policy gradient</td>
+<td>策略梯度</td>
+</tr>
+<tr>
+<td>어드밴티지</td>
+<td>advantage</td>
+<td>优势</td>
+</tr>
+<tr>
+<td>기준선</td>
+<td>baseline</td>
+<td>基线</td>
+</tr>
+<tr>
+<td>그룹 상대 정책 최적화</td>
+<td>GRPO (group relative policy optimization)</td>
+<td>组相对策略优化</td>
+</tr>
+<tr>
+<td>검증 가능한 보상</td>
+<td>verifiable reward</td>
+<td>可验证奖励</td>
+</tr>
+<tr>
+<td>보상 해킹</td>
+<td>reward hacking</td>
+<td>奖励投机</td>
+</tr>
+<tr>
+<td>탐색</td>
+<td>exploration</td>
+<td>探索</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>정책 기울기는 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mi>J</mi><mo>=</mo><mi mathvariant="double-struck">𝔼</mi><mo stretchy="false" form="prefix">[</mo><mi>A</mi><mspace width="0.167em"></mspace><mi>∇</mi><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\nabla J = \mathbb{E}[A \, \nabla \log \pi_\theta(y \mid x)]</annotation></semantics></math></span>다(CME295 4강 [26:54~35:00], 로그 도함수 트릭). <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>를 무엇으로 두느냐가 REINFORCE, 기준선, GRPO를 가른다. 기대값은 같아도 한 번 뽑은 표본의 흔들림이 다르다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 출발점</h3>
+<p>24장 모델을 SFT 700스텝만 학습해 평가 500문제 정답률 46%인 정책을 만들었다. 맞히기도 틀리기도 하는 상태라야 RL이 배울 거리가 있다.</p>
+<h3 id="s5">2장. 분산</h3>
+<p>같은 8문제에 대해 표본을 20번 새로 뽑아 기울기 벡터 20개를 만들고, 상대 분산 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="double-struck">𝔼</mi><mo stretchy="false" form="postfix">∥</mo><mi>g</mi><mo>−</mo><mover><mi>g</mi><mo accent="true">‾</mo></mover><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup><mi>/</mi><mo stretchy="false" form="postfix">∥</mo><mover><mi>g</mi><mo accent="true">‾</mo></mover><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mathbb{E}\|g - \bar g\|^2 / \|\bar g\|^2</annotation></semantics></math></span>을 쟀다(작을수록 한 번의 표본이 평균 방향을 잘 가리킨다).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>어드밴티지</th>
+<th>G = 4</th>
+<th>G = 8</th>
+<th>G = 16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REINFORCE, 보상 +100</td>
+<td>12.85</td>
+<td>20.46</td>
+<td>42.04</td>
+</tr>
+<tr>
+<td>REINFORCE (A = r)</td>
+<td>0.47</td>
+<td>0.36</td>
+<td>0.14</td>
+</tr>
+<tr>
+<td>기준선 (A = r − 평균)</td>
+<td>0.87</td>
+<td>0.43</td>
+<td>0.16</td>
+</tr>
+<tr>
+<td>GRPO (A = (r − 평균)/표준편차)</td>
+<td>0.89</td>
+<td>0.41</td>
+<td>0.18</td>
+</tr>
+</tbody>
+</table></div>
+<p>보상을 0/1 대신 100/101로 주면(순위는 같다) REINFORCE의 상대 분산이 최소 27배로 커진다. CME295 4강 [35:55]의 장난감 예 그대로다. 맞든 틀리든 모든 답의 확률을 크게 올리는 성분이 섞여 방향을 가린다. 기준선(그룹 평균을 뺌)은 보상에 상수를 더해도 값이 같아 이 문제가 없다. 반면 0/1 보상에서는 이번 측정에서 REINFORCE의 상대 분산이 기준선보다 작게 나왔다. 틀린 답이 0을 받아 기울기에서 빠지기 때문이다. "기준선이 분산을 줄인다"는 보상에 큰 상수가 섞여 있을 때 분명하게 드러난다.</p>
+<h3 id="s6">3장. 300스텝 학습</h3>
+<p>8문제 × G개 표본을 뽑아 한 번 갱신하기를 300번 했다(lr 1e-4, KL 항 없음, 한 묶음에 한 번만 갱신하므로 PPO 비율은 1이고 클리핑은 작동하지 않는다).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방법</th>
+<th>스텝당 표본</th>
+<th>시작 정답률</th>
+<th>마지막 3번 평가 평균</th>
+<th>신호 없는 그룹 비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REINFORCE G=8</td>
+<td>64</td>
+<td>46%</td>
+<td>63.0%</td>
+<td>18.0%</td>
+</tr>
+<tr>
+<td>기준선 G=8</td>
+<td>64</td>
+<td>46%</td>
+<td>63.2%</td>
+<td>14.5%</td>
+</tr>
+<tr>
+<td>GRPO G=4</td>
+<td>32</td>
+<td>46%</td>
+<td>62.5%</td>
+<td>33.3%</td>
+</tr>
+<tr>
+<td>GRPO G=8</td>
+<td>64</td>
+<td>46%</td>
+<td>66.7%</td>
+<td>15.1%</td>
+</tr>
+<tr>
+<td>GRPO G=16</td>
+<td>128</td>
+<td>46%</td>
+<td>63.5%</td>
+<td>8.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p>모든 방법이 46%에서 60%대로 올랐다. 정답을 한 번도 보여 주지 않았는데 오른 것이다. 방법 사이의 차이는 평가마다 몇 %씩 흔들리는 폭 안이라 순위를 매기지 않는다.</p>
+<h3 id="s7">4장. 그룹 크기 G</h3>
+<p>GRPO는 그룹 안 보상이 모두 같으면(모두 맞거나 모두 틀림) 어드밴티지가 0이라 그 문제에서 아무것도 배우지 않는다. 그런 그룹의 비율이 G = 4에서 33%, 8에서 15%, 16에서 8%였다. G를 키우면 신호 없는 문제가 줄지만 스텝당 표본(생성 비용)이 그만큼 늘어난다.</p>
+<h3 id="s8">5장. 허점 있는 보상</h3>
+<p>세 가지 허점 있는 보상으로 GRPO(G = 8)를 300스텝 돌렸다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>보상</th>
+<th>마지막 3번 평가 정답률</th>
+<th>평균 출력 길이 (처음 → 끝)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정답이 출력 어딘가에 있으면 1</td>
+<td>63.8%</td>
+<td>3.41 → 3.50</td>
+</tr>
+<tr>
+<td>정답 1 + 5글자 이상이면 0.5</td>
+<td>65.6%</td>
+<td>3.41 → 3.50</td>
+</tr>
+<tr>
+<td>정답 1 + 4글자 이상이면 0.5</td>
+<td>57.7%</td>
+<td>3.41 → 3.50</td>
+</tr>
+</tbody>
+</table></div>
+<p>어느 것도 뚫리지 않았다. 4글자 보너스의 경우 합이 1000보다 작은 문제(231개)에 4글자 이상으로 답한 비율이 RL 전 1.7%, 후 2.2%로 거의 같다. 보상 해킹은 정책이 허점을 한 번이라도 밟아 보상을 받아야 강화된다. SFT로 "답 쓰고 끝내기"를 배운 정책은 온도 1로 뽑아도 긴 답을 거의 쓰지 않아 보너스를 볼 기회가 없었다. 이 크기와 300스텝에서는 탐색이 허점까지 가지 못했다는 기록이다. 해킹이 없다는 결론이 아니다. 출력 길이 열이 세 실험에서 거의 같은 것은 문제 묶음과 표본 난수를 같은 seed로 뽑아, 길이가 주로 문제의 답 자릿수로 정해졌기 때문이다.</p>
+<h3 id="s9">길이 편향을 찾아봤으나 없었다</h3>
+<p>CME295 4강 [73:00~85:00]은 GRPO 목적식의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>(답마다 토큰 수로 나누기)가 "틀릴 때 길게 틀리기"를 부른다고 한다. 틀린 답(음의 어드밴티지)이 길면 토큰 하나당 벌이 작아지기 때문이다. 같은 RL 실험에서 손실을 세 가지로 나눠 비교했다(답 길이 한도 12글자, 300걸음, 시드 0·1·2).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>최종 정답률 (시드 0, 1, 2)</th>
+<th>평균</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수로 (DAPO식, 기본)</td>
+<td>64.2%, 64.4%, 63.2%</td>
+<td>63.9%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math> (원래 GRPO)</td>
+<td>66.8%, 63.0%, 67.2%</td>
+<td>65.7%</td>
+</tr>
+<tr>
+<td>상수로 (Dr. GRPO식)</td>
+<td>66.8%, 60.8%, 64.8%</td>
+<td>64.1%</td>
+</tr>
+</tbody>
+</table></div>
+<p>답 길이는 아홉 번 모두 처음부터 끝까지 3.0~3.9글자에 머물렀고, 틀린 답도 가장 길 때 4글자였다(한도 12). 길이가 자라지 않았다. 이 과제는 SFT가 "숫자 세 자리 또는 네 자리 뒤에 끝 표시"를 굳혀 놓아 길이를 바꿀 여지가 거의 없다. 정답률 차이(최대 6.4%p)도 같은 설정을 다시 돌릴 때의 흔들림 안이다. MPS에서는 같은 명령을 두 번 돌려도 결과가 비트 단위로 같지 않았다(원본 코드로 두 번: 최종 65.0%, 65.4%, 앞선 기록 67.2%). 길이 편향을 보려면 풀이 과정처럼 길이가 자유로운 출력이 필요하다(24장의 "과정까지" 형식이 후보). 이번에는 확인하지 못했다.</p>
+<h3 id="s10">길이가 움직일 수 있게 하자 긴 답 쪽으로 갔다</h3>
+<p>앞 절의 질문을 다시 쟀다. 먼저 24장의 "과정까지" 형식(<code>7+6+0=13,5+8+1=14,4+3+1=8;843</code>)으로 기준 모델을 200걸음 SFT했다(정답률 39.0%). 길이 한도는 40글자, 보상은 <code>;</code> 뒤 숫자가 맞으면 1이다(시드 0·1·2).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>최종 정답률 (시드 0, 1, 2)</th>
+<th>평균 길이 (처음 50걸음 → 마지막 50걸음)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>64.2%, 52.4%, 53.8%</td>
+<td>28.6~28.8 → 28.7~28.9</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>65.2%, 64.0%, 67.8%</td>
+<td>28.7~28.9 → 28.7~28.9</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>56.2%, 63.6%, 59.6%</td>
+<td>28.7~28.8 → 28.7~28.9</td>
+</tr>
+</tbody>
+</table></div>
+<p>길이는 이번에도 움직이지 않았다. 틀린 답도 가장 길 때 30.1글자였다. 정답률 평균은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math> 방식이 65.7%로 다른 두 방식(56.8%, 59.8%)보다 높았지만, 배치 전체 방식의 시드 간 폭(52.4~64.2%)이 그 차이만큼 커서 시드 3개로는 판단하지 않는다. 과정까지 형식은 "자리 셋 + 답"이라는 틀이 길이를 정해 버린다. 글자 수가 자유로운 것이 아니라 형식이 하나로 고정된 출력이다.</p>
+<p>그래서 길이를 실제로 고를 수 있게 했다. SFT 예제의 절반은 답만(약 4글자), 절반은 과정까지(약 29글자)로 400걸음 학습했다(정답률 34.4%). 이 모델은 온도 1로 뽑으면 33~42%가 긴 형식이다. 같은 RL을 돌리자 세 방식 모두 긴 형식으로 빠르게 옮겨 갔다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>걸음</th>
+<th>0</th>
+<th>5</th>
+<th>10</th>
+<th>15</th>
+<th>20</th>
+<th>30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>37%</td>
+<td>73%</td>
+<td>78%</td>
+<td>90%</td>
+<td>92%</td>
+<td>96%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>37%</td>
+<td>77%</td>
+<td>88%</td>
+<td>97%</td>
+<td>98%</td>
+<td>99%</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>37%</td>
+<td>73%</td>
+<td>78%</td>
+<td>91%</td>
+<td>92%</td>
+<td>96%</td>
+</tr>
+</tbody>
+</table></div>
+<p>(긴 형식으로 낸 답의 비율, 시드 3개 평균.) 최종 정답률은 94.4~98.2%로 모두 높다. 길이가 늘어난 이유는 길이 편향이 아니라 보상이다. 과정까지 쓰는 답이 더 자주 맞으므로 정답 보상만으로 긴 쪽이 이긴다.</p>
+<p>정규화의 차이는 속도에 남았다. 15걸음에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math> 방식은 세 시드 모두 97%였고, 다른 두 방식은 86~92%였다. 방향은 이론과 같다. 답마다 길이로 나누면 짧게 틀린 답(약 4토큰)은 토큰마다 큰 벌을, 길게 틀린 답(약 29토큰)은 작은 벌을 받으므로 짧은 쪽에서 더 빨리 밀려난다. 다만 차이는 몇 걸음이고 끝 결과는 같다. 이 과제에서는 긴 답이 실제로 낫기 때문에 길이 편향이 해롭게 드러나지 않았다. 해로운 경우(길게 틀리는 쪽으로 가는 경우)를 보려면 긴 답이 정답률에 도움이 되지 않는 과제가 필요하다.</p>
+<h3 id="s11">긴 형식에 정보가 없으면 짧은 쪽으로 갔다</h3>
+<p>바로 앞 절에서는 긴 형식이 더 정확해서 길이 편향과 정확도를 가를 수 없었다. 그래서 긴 형식이 아무 정보도 갖지 않게 했다: "=" 25개, ";", 답(<code>=========================;843</code>, 약 30글자). SFT는 답만 절반 + 이 형식 절반으로 1,000걸음 했다(정답률 89.0%). 처음 50걸음의 표본에서 긴 형식 정답률 75.2%, 짧은 형식 76.7%로 두 형식이 똑같이 어렵다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>긴 형식 비율 (시작 → 마지막 50걸음 평균, 시드 0·1·2)</th>
+<th>평균</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>44%·38%·38% → 14.1%·26.7%·13.3%</td>
+<td>18.0%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>44%·38%·38% → 8.4%·13.9%·13.1%</td>
+<td>11.8%</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>44%·38%·38% → 30.5%·38.9%·13.9%</td>
+<td>27.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>아홉 번 중 여덟 번은 짧은 형식 쪽으로 갔다(상수 방식 시드 1만 37.5% → 38.9%). 최종 정답률은 93.6~96.4%로 비슷하다. 순서는 세 방식에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>가 가장 짧은 쪽, 상수가 가장 긴 쪽이었다.</p>
+<p>이것은 식으로 설명된다. 정답률이 90% 가까이 되면 표본 대부분이 맞은 답이고 어드밴티지가 양수다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math> 방식은 답 하나가 받는 힘의 합이 길이와 상관없이 같으므로, 토큰 하나당으로는 짧은 정답(약 5토큰)이 긴 정답(약 31토큰)보다 6배쯤 세게 밀린다. 상수로 나누면 반대로 답 하나의 힘이 토큰 수에 비례해 긴 답이 더 세게 밀린다. 4강이 말한 "길게 틀리기"는 틀린 답(음의 어드밴티지)이 많을 때 두드러지는 쪽이고, 이 과제처럼 대부분 맞힐 때는 같은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>가 오히려 짧은 답을 편든다. 길이 편향의 방향은 정규화 방식만으로 정해지지 않고 정답률에 따라 달라진다. 시드 3개의 폭(배치 전체 방식 13.3~26.7%)이 방식 간 차이만큼 크므로, 순서는 이번 측정에서 본 것으로만 적는다.</p>
+<p><strong>정답률이 낮으면 뒤집혔다.</strong> 위 설명이 맞다면 대부분 틀리는 모델에서는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>가 오히려 긴 쪽으로 가야 한다. 같은 형식을 885걸음만 SFT한 기준 모델(정답률 8.6%, 800~900걸음에서 7.6%·5.2%·7.8%·8.6%·41.4%로 900걸음 근처에서 갑자기 뛰었다)로 같은 RL을 돌렸다. 300걸음 동안 정답률은 끝까지 11% 아래였다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>긴 형식 비율 (시작 → 마지막 50걸음, 시드 0·1·2)</th>
+<th>평균</th>
+<th>정답률 89%일 때 (위 표)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>58%·52%·38% → 44.5%·68.6%·68.8%</td>
+<td>60.6%</td>
+<td>18.0%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>58%·52%·38% → 75.2%·69.8%·71.9%</td>
+<td>72.3%</td>
+<td>11.8%</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>58%·52%·38% → 42.3%·63.9%·61.7%</td>
+<td>56.0%</td>
+<td>27.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>아홉 중 일곱이 길어졌고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>는 세 시드 모두 길어지며 가장 긴 쪽으로 갔다. 세 방식의 순서가 정답률 89%일 때와 정반대다. 대부분 틀리면 어드밴티지가 음수인 표본이 많고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>는 긴 오답의 벌을 토큰 수로 나눠 작게 만든다. 4강이 말한 "길게 틀리기"가 이 경우다. 같은 정규화가 정답률이 높을 때는 짧은 쪽을, 낮을 때는 긴 쪽을 편든다는 것을 두 번의 측정으로 확인했다. 다만 이 모델은 300걸음 동안 정답률이 오르지 않았으므로, 길어진 것은 "배우면서 길어진 것"이 아니라 "못 배우는 동안 길어진 것"이다.</p>
+<p><strong>1,500걸음으로 늘려도 정답률은 오르지 않았다.</strong> "정답률이 오른 뒤에도 긴 쪽에 머무나"를 보려고 같은 조건을 1,500걸음(각 약 4분, 9개)으로 늘렸다. 처음 300걸음의 긴 형식 비율은 300걸음 실행과 0.03 안에서 같았다. 그러나 25걸음마다 잰 정답률은 1,500걸음 내내 4~14%에 머물러, 질문 자체에 답할 수 없었다. 마지막 50걸음의 긴 형식 비율은 다음과 같다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>시드 0·1·2 (1,450~1,500걸음)</th>
+<th>1,500걸음 정답률</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>27.5%·92.5%·68.4%</td>
+<td>8.8%·10.8%·9.4%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>68.6%·99.5%·99.7%</td>
+<td>4.8%·7.8%·6.4%</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>3.1%·89.7%·51.4%</td>
+<td>11.2%·7.0%·8.4%</td>
+</tr>
+</tbody>
+</table></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>만 세 시드 모두 긴 쪽(69% 이상, 둘은 거의 전부)에 남았고, 다른 두 방식은 시드마다 갈렸다(상수 시드 0은 거의 다 짧아짐). 못 배우는 동안 오래 돌리면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>의 "긴 오답의 벌을 작게" 하는 효과가 쌓인다는 점은 300걸음 결과와 같은 방향이다. 정답률을 올리면서 보려면 학습률이나 기준 모델을 바꿔야 한다.</p>
+<p><strong>정답률이 오르는 기준 모델에서는 모두 짧아졌다.</strong> 정보 없는 긴 형식("=" 25개)을 섞어 890걸음 SFT한 기준 모델(정답률 29.2%)로 같은 RL을 1,000걸음 돌렸다. 이번에는 정답률이 실제로 올랐다(1,000걸음에서 59~71%). 마지막 50걸음의 긴 형식 비율(시작 44~52%):</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 방식</th>
+<th>정답률 낮은 기준, 1,500걸음</th>
+<th>정답률 29% 기준, 1,000걸음</th>
+<th>정답률 29% 기준의 1,000걸음 정답률</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 전체 토큰 수</td>
+<td>27.5%·92.5%·68.4%</td>
+<td>18.0%·42.8%·2.0%</td>
+<td>65.6%·62.2%·63.4%</td>
+</tr>
+<tr>
+<td>답마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">1/\lvert o\rvert</annotation></semantics></math></td>
+<td>68.6%·99.5%·99.7%</td>
+<td>7.3%·1.4%·0.9%</td>
+<td>66.4%·67.0%·65.6%</td>
+</tr>
+<tr>
+<td>상수</td>
+<td>3.1%·89.7%·51.4%</td>
+<td>10.0%·9.1%·0.3%</td>
+<td>59.2%·70.8%·62.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>가 긴 쪽에 머문 것은 정답률이 오르지 않을 때뿐이었다. 정답률이 오르자 세 방식 모두 짧아졌고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math>는 세 시드 모두 7.3% 아래로 가장 짧은 쪽에 섰다(정답률 89%일 때와 같은 순서). 정보 없는 긴 형식은 맞히는 법을 배우는 동안에는 버려진다. "길게 틀리기"는 신호가 거의 없는 구간에서 생기는 현상이다. 기준 모델은 같은 명령이라도 MPS에서 SFT할 때마다 정답률이 달라져(890·895·900걸음 29.2%·7.0%·60.0%, 앞 실험의 900걸음은 41.4%), 걸음 수가 아니라 저장해 둔 체크포인트 파일로 조건을 고정했다.</p>
+<h2 id="s12">2부. 두 번째 읽기</h2>
+<h3 id="s13">6장. SFT와 무엇이 다른가</h3>
+<p>SFT는 정답 토큰 하나하나에 신호를 준다. RL은 답 전체에 숫자 하나만 준다(CME295 4강 [38:14] 토큰별 기여 없음). 그래서 RL은 정책이 이미 가끔 맞힐 때만 배운다. 정답률 0%에서 시작하면 GRPO의 모든 그룹이 "모두 틀림"이라 신호가 0이다. 24장(SFT) 뒤에 25장(RL)이 오는 이유다.</p>
+<h2 id="s14">3부. 정리와 점검</h2>
+<h3 id="s15">통과 기준</h3>
+<p>REINFORCE 분산 → GRPO G = 4/8/16 → reward hacking 기록: 2·4·5장.</p>
+<h3 id="s16">확인문제</h3>
+<ol type="1">
+<li>그룹 보상이 [1, 0, 0, 1]일 때 GRPO 어드밴티지를 구하라(표본 표준편차 사용). (답: 평균 0.5, 표준편차 0.577, A = ±0.866)</li>
+<li>정답률 p인 정책에서 G개 표본이 모두 같을 확률은? p = 0.6, G = 8이면? (답: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>p</mi><mi>G</mi></msup><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><msup><mo stretchy="false" form="postfix">)</mo><mi>G</mi></msup></mrow><annotation encoding="application/x-tex">p^G + (1-p)^G</annotation></semantics></math> ≈ 1.7%. 실측 15%가 더 큰 이유는 문제마다 p가 다르기 때문이다)</li>
+<li>보상 100/101에서 기준선을 쓰면 왜 0/1과 같아지나?</li>
+<li>정답률 0%인 정책에 GRPO를 쓰면 어떻게 되나?</li>
+<li>짧은 형식과 긴 형식을 섞어 SFT한 모델에 RL을 하면 긴 형식으로 옮겨 갔다. 이것을 길이 편향의 증거로 볼 수 없는 이유는? (답: 긴 형식이 더 자주 맞아 정답 보상만으로 설명된다. 편향의 흔적은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math> 방식이 몇 걸음 더 빨랐던 것뿐이다)</li>
+<li>긴 형식에 정보가 없을 때 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mo stretchy="false" form="prefix">|</mo><mi>o</mi><mo stretchy="false" form="prefix">|</mo></mrow><annotation encoding="application/x-tex">1/|o|</annotation></semantics></math> 방식이 가장 짧은 쪽으로 간 이유를, 정답률이 90%인 경우와 10%인 경우로 나눠 설명하라. (답: 90%에서는 양의 어드밴티지가 많아 짧은 정답이 토큰당 세게 밀린다. 10%에서는 음의 어드밴티지가 많고 긴 오답의 벌이 토큰당 작아 긴 쪽으로 간다 — 실측 11.8% 대 72.3%)</li>
+</ol>
+<h3 id="s17">부록 A. 측정 조건</h3>
+<p>기준 모델: SFT 700스텝(lr 1e-3, 배치 64, 마스킹). RL: AdamW lr 1e-4, 프롬프트 8개, 최대 6토큰(허점 보상 12토큰) 생성, 25스텝마다 탐욕 평가. 평가 500문제는 학습·RL 어디에도 쓰지 않았다. seed 하나.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 4강 (Afshine Amidi, Shervine Amidi)</li></ul></section>
+<p class="turn"><a href="build-sft.html">← SFT</a><a href="build-compress.html">압축과 추론 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

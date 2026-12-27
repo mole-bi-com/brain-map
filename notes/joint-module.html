@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관절 모듈 속에는 무엇이 있나 · 공부 노트</title>
+<meta name="description" content="모터, 감속기, 엔코더, 브레이크">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 몸: 손과 센서</p>
+<h1>관절 모듈 속에는 무엇이 있나</h1>
+<p class="sub">모터, 감속기, 엔코더, 브레이크</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 지도: 힘이 지나가는 길</a></li><li class="l2"><a href="#s4">3. 감속기: 하모닉과 유성</a></li><li class="l2"><a href="#s10">4. 토크 네 가지: 사양표에서 가장 많이 속는 곳</a></li><li class="l2"><a href="#s13">5. 모터와 전류 제어</a></li><li class="l2"><a href="#s17">6. 엔코더가 왜 두 개인가 (dual encoder, 双编码器 shuāng biānmǎqì)</a></li><li class="l2"><a href="#s22">7. 브레이크 (holding brake, 抱闸 bàozhá)</a></li><li class="l2"><a href="#s23">8. 열: 계속 쓰는 힘과 잠깐 쓰는 힘</a></li><li class="l2"><a href="#s27">9. eRob 90T 사양표를 처음부터 끝까지 읽기</a></li><li class="l2"><a href="#s28">10. 공개된 실제 값으로 보기: LimX Oli</a></li><li class="l2"><a href="#s29">11. 같은 것과 다른 것</a></li><li class="l2"><a href="#s30">12. 확인문제 (직접 쓰고 계산하기)</a></li><li class="l2"><a href="#s31">13. 확인하지 못한 것 ❓</a></li><li class="l2"><a href="#s32">부록 A. 계산 전제</a></li><li class="l2"><a href="#s33">부록 B. 출처 (모두 2026-12-23에 읽음. 괄호는 자료의 날짜, 없으면 적혀 있지 않음)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>앞에서 배운 것: 46-1·46-1a(감속비, 반사 관성 N², 역구동), 46-2·46-2a(식 ④), 46-3(통신), 46장 2.1("직구동"이라는 말). <strong>여기서는 되풀이하지 않고 쓰기만 한다.</strong> EtherCAT, CiA 402, STO와 인증은 이름만 나온다. 표시: ✅ 회사 문서·논문 원문 / 🟡 언론, 판매처, 해설 글 / 💭 우리 계산이나 해석 / ❓ 확인 못 함 ✅는 "회사가 그렇게 적었다"는 뜻이지 제3자가 쟀다는 뜻이 아니다.</p>
+</blockquote>
+<p><strong>읽는 순서:</strong> 1절 문제를 먼저 풀고 → 2절 지도 → 3~8절을 하나씩 → 9절에서 eRob 사양표를 끝까지 읽는다. 10절은 공개된 로봇의 실제 값이다. 처음에는 3, 5, 6절만 읽어도 뼈대가 선다.</p>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>관절 모듈(joint module, 关节模组 guānjié mózǔ)은 <strong>빠르고 약한 모터를 느리고 센 관절로 바꾸는 통</strong>이고, 그 능력은 셋 중 가장 약한 것이 정한다. <strong>감속기 이가 버티는 힘, 모터가 식는 속도, 충격을 받았을 때 되돌아오는 관성</strong>이다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>eRob 90T의 최대 토크는 107 N·m이므로 107 N·m까지 계속 써도 된다.</li>
+<li>감속기의 백래시가 0이면 관절은 비틀리지 않는다.</li>
+<li>모터에 전류를 많이 넣을수록 토크도 그만큼 는다. 어느 상(phase)에 넣는지는 상관없다.</li>
+<li>출력축에 19비트 엔코더를 달면 모터 쪽 엔코더는 없어도 된다.</li>
+<li>브레이크는 움직이는 팔을 세우는 장치다.</li>
+<li>순간 토크를 두 배로 쓰면 모터의 열도 두 배가 된다.</li>
+<li>LimX Oli의 무릎 감속비는 공개되지 않았다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 107은 시동·정지 때 잠깐 쓰는 값이다. 계속 쓰는 정격은 52다. → 4절</li>
+<li><strong>X.</strong> 이 사이의 틈(백래시)과 쇠가 휘는 것(비틀림)은 다르다. 정격에서 약 7분각 비틀린다. → 3-4</li>
+<li><strong>X.</strong> 자석과 직각인 성분만 토크가 된다. → 5-2</li>
+<li><strong>X.</strong> 비틀림 때문에 모터의 전기 각도를 120°나 틀리게 읽을 수 있다. → 6-3</li>
+<li><strong>X.</strong> 주로 멈춘 자세를 <strong>붙잡아 두는</strong> 장치다. 세우는 일은 모터가 한다. → 7절</li>
+<li><strong>X.</strong> 네 배다. → 8절</li>
+<li><strong>X.</strong> LimX가 공개 저장소에 25라고 적어 두었다. 공개되지 않은 것은 감속기의 <strong>종류</strong>다. → 10절</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 지도: 힘이 지나가는 길</h2>
+<p>나누는 기준은 하나다. <strong>"이 부품은 힘에게 무엇을 하는가."</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대분류</th>
+<th>중분류</th>
+<th>소분류</th>
+<th>절</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>가. 힘을 만든다</strong></td>
+<td>모터</td>
+<td><strong>무프레임 토크 모터</strong> / 하우징 있는 서보 / 코어리스</td>
+<td>5-1</td>
+</tr>
+<tr>
+<td></td>
+<td>전류 제어</td>
+<td><strong>FOC</strong> / 6스텝(six-step)</td>
+<td>5-2</td>
+</tr>
+<tr>
+<td><strong>나. 힘을 바꾼다</strong></td>
+<td>큰 비를 한 단에</td>
+<td><strong>하모닉</strong> / 사이클로이드</td>
+<td>3</td>
+</tr>
+<tr>
+<td></td>
+<td>작은 비를 여러 단에</td>
+<td><strong>유성</strong></td>
+<td>3</td>
+</tr>
+<tr>
+<td><strong>다. 각도와 힘을 잰다</strong></td>
+<td>모터 쪽</td>
+<td>전기 각도, 속도</td>
+<td>6</td>
+</tr>
+<tr>
+<td></td>
+<td>출력 쪽</td>
+<td>진짜 관절 각도</td>
+<td>6</td>
+</tr>
+<tr>
+<td></td>
+<td>토크</td>
+<td>전류 / 엔코더 두 개의 차 / 변형률 센서</td>
+<td>6-4</td>
+</tr>
+<tr>
+<td><strong>라. 멈춘 자세를 지킨다</strong></td>
+<td>브레이크</td>
+<td>마찰식 / 영구자석식 / 핀·걸쇠식</td>
+<td>7</td>
+</tr>
+<tr>
+<td><strong>마. 견디는 한계</strong></td>
+<td>이와 베어링 / 권선의 열 / 충격</td>
+<td></td>
+<td>4, 8</td>
+</tr>
+</tbody>
+</table></div>
+<ol type="1">
+<li><strong>명령</strong>: 식 ④의 τ</li>
+<li><strong>드라이버</strong>: FOC 전류 제어</li>
+<li><strong>무프레임 모터</strong>: 빠르고 약함. 브레이크가 여기에 붙어, 전원이 없으면 잠긴다</li>
+<li><strong>감속기</strong>: 속도는 ÷N, 토크는 ×N</li>
+<li><strong>출력축</strong>: 느리고 셈</li>
+</ol>
+<p>모터 엔코더(17비트)와 출력 엔코더(19비트)의 값은 드라이버로 되돌아간다.</p>
+<p>(브레이크가 모터 쪽에 있는 것은 흔한 배치이고 🟡[12], eRob의 실제 자리는 확인하지 못했다 ❓)</p>
+<p><strong>이 절의 뼈대가 되는 식 네 개</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>식</th>
+<th>뜻</th>
+<th>어느 절</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A.</strong> τ_out = N · η · τ_m</td>
+<td>감속비가 토크를 키우고 효율 η가 깎는다</td>
+<td>3</td>
+</tr>
+<tr>
+<td><strong>B.</strong> τ_m = k_T · i_q</td>
+<td>자석과 직각인 전류만 토크가 된다</td>
+<td>5</td>
+</tr>
+<tr>
+<td><strong>C.</strong> P_열 = (τ_m ÷ k_M)²</td>
+<td>열은 토크의 제곱으로 는다</td>
+<td>8</td>
+</tr>
+<tr>
+<td><strong>D.</strong> J_반사 = N² · J_m</td>
+<td>충격이 만나는 관성 (46-1에서 배움)</td>
+<td>3-5</td>
+</tr>
+</tbody>
+</table></div>
+<p>N은 감속비, k_T는 토크 상수(torque constant) [N·m/A], k_M은 모터 상수(motor constant) [N·m/√W]다.</p>
+<hr />
+<h2 id="s4">3. 감속기: 하모닉과 유성</h2>
+<h3 id="s5">3-1. 하모닉 감속기 (harmonic drive, strain wave gear, 谐波减速器 xiébō jiǎnsùqì)</h3>
+<blockquote>
+<p><strong>한 문장:</strong> 얇은 쇠 컵을 타원으로 눌러, 이가 두 개 더 많은 고리 안에서 한 바퀴에 두 칸씩 밀리게 하는 감속기다.</p>
+</blockquote>
+<p><strong>직관.</strong> 허리가 조금 큰 훌라후프를 몸에 붙여 돌린다고 하자. 몸은 한 바퀴 빙 돌았는데, 훌라후프는 둘레 차이만큼만 밀려난다. 차이가 작을수록 천천히 밀린다.</p>
+<p><strong>정확히.</strong> 부품은 셋이다 ✅[5].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>부품</th>
+<th>영어 / 중국어</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>파동 발생기</td>
+<td>wave generator / 波发生器 bō fāshēngqì</td>
+<td>타원 판에 얇은 베어링을 끼운 것. <strong>모터가 돌린다 (입력)</strong></td>
+</tr>
+<tr>
+<td>유연 스플라인</td>
+<td>flexspline / 柔轮 róulún</td>
+<td>벽이 얇은 쇠 컵. 바깥에 이가 있다. <strong>관절에 붙는다 (출력)</strong></td>
+</tr>
+<tr>
+<td>원형 스플라인</td>
+<td>circular spline / 刚轮 gānglún</td>
+<td>단단한 고리. 안쪽에 이가 두 개 더 많다. <strong>몸통에 고정</strong></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>N = Z_f ÷ (Z_c − Z_f)</p>
+</blockquote>
+<ul>
+<li>유연 스플라인 200개, 원형 스플라인 202개라면 N = 200 ÷ 2 = <strong>100</strong>. 출력은 거꾸로 돈다 🟡[6].</li>
+<li>타원의 긴 쪽 양 끝에서 이가 물리고, 전체 이의 최대 30 %가 동시에 물린다 ✅[5]. 작은데 센 까닭이다.</li>
+<li>맞물리는 자리에 <strong>백래시(backlash)가 없다</strong> ✅[4].</li>
+</ul>
+<p><strong>약점도 같은 데서 나온다.</strong> 얇아야 휘는데, 얇으면 큰 충격에 이가 튄다(ratcheting, 跳齿 tiàochǐ). ZeroErr 창업자도 유연 스플라인의 벽이 매우 얇아 좁은 공간에서 순간적인 큰 충격을 받으면 이가 건너뛴다고 말했다 🟡[3].</p>
+<h3 id="s6">3-2. 유성 감속기 (planetary gear, 行星减速器 xíngxīng jiǎnsùqì)</h3>
+<blockquote>
+<p><strong>한 문장:</strong> 가운데 해 기어가 돌면 행성 기어들이 고리 안을 굴러다니고, 그 공전만 뽑아 쓰는 감속기다.</p>
+</blockquote>
+<p><strong>직관.</strong> 연필 여러 자루를 책상과 책 사이에 깔고 책을 밀면, 책보다 연필이 천천히 따라온다. 그 연필이 행성 기어다.</p>
+<p><strong>정확히.</strong> 고리를 고정하고 해로 넣고 캐리어로 빼면</p>
+<blockquote>
+<p>N = 1 + Z_고리 ÷ Z_해</p>
+</blockquote>
+<ul>
+<li>MIT 미니 치타: 해 20개, 고리 100개 → 1 + 100 ÷ 20 = <strong>6</strong> 🟡[13]</li>
+<li>한 단으로는 10 안팎이 한계라, 더 필요하면 <strong>두 단을 곱한다.</strong> Unitree G1의 무릎은 분해 자료 기준 두 단 22.5다 🟡[13].</li>
+</ul>
+<h3 id="s7">3-3. 나란히 놓으면</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>하모닉</th>
+<th>유성</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>흔한 감속비</td>
+<td>한 단에 30~160 ✅[4]</td>
+<td>한 단 3~10, 두 단이면 수십 🟡[13]</td>
+</tr>
+<tr>
+<td>백래시</td>
+<td>맞물림에서 0 ✅[4]</td>
+<td>미니 치타 약 0.28° ✅[7], 捷昌 모듈 10분각 🟡[14]</td>
+</tr>
+<tr>
+<td>충격</td>
+<td>얇은 컵이 약점</td>
+<td>이가 두껍고, 감속비가 낮아 충격 자체도 작다 (3-5)</td>
+</tr>
+<tr>
+<td>효율</td>
+<td>비와 온도에 따라 크게 달라진다</td>
+<td>한 단 90~95 % ✅[7]</td>
+</tr>
+<tr>
+<td>값</td>
+<td>유성 관절의 약 5배라는 보도 (2025-06) 🟡[2]</td>
+<td>싸다</td>
+</tr>
+<tr>
+<td>어울리는 자리 💭</td>
+<td>팔, 손목: 정밀하고 천천히</td>
+<td>다리: 빠르고 자주 부딪힘</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>효율은 숫자 하나로 말하면 안 된다.</strong> 비슷한 감속비의 두 구동기를 만들어 비교한 논문은 최고 효율을 유성 96 %, 하모닉 54 %로 쟀다 ✅[8]. 다만 이 값은 체인과 모터까지 포함한 구동기 전체이고 하모닉 한 종류의 결과다. 하모닉드라이브 카탈로그는 효율을 속도, 온도, 부하에 따른 <strong>그래프로만</strong> 준다 ✅[4]. 아래 계산에서 쓰는 <strong>η = 0.75는 우리가 둔 가정</strong>이다 💭.</p>
+<h3 id="s8">3-4. 백래시가 0이어도 비틀린다</h3>
+<p><strong>직관.</strong> 백래시는 헐거운 문손잡이다. 처음 조금은 헛돈다. 비틀림(torsion)은 긴 고무 드라이버다. 헛돌지는 않지만 세게 돌리면 손잡이만 먼저 돌아간다.</p>
+<p><strong>숫자로</strong> 💭 (하모닉드라이브 CSG-20, 감속비 50 초과의 공식 강성 ✅[4]. 왜 이 모델인지는 4절에서)</p>
+<ul>
+<li>강성이 세 구간이다: 7 N·m까지 1.6 × 10⁴, 25 N·m까지 2.5 × 10⁴, 그 위는 2.9 × 10⁴ [N·m/rad]</li>
+<li>정격 52 N·m에서: 7 ÷ 16,000 + 18 ÷ 25,000 + 27 ÷ 29,000 = 0.00209 [rad] = <strong>약 7.2분각 = 431각초(″)</strong></li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>오차의 원인</th>
+<th>각도</th>
+<th>0.7 m 팔 끝에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>출력 엔코더의 절대 정확도 ±15″ ✅[1]</td>
+<td>15″</td>
+<td>0.05 mm</td>
+</tr>
+<tr>
+<td>하모닉이 52 N·m에 비틀림</td>
+<td>431″</td>
+<td><strong>1.5 mm</strong></td>
+</tr>
+<tr>
+<td>유성의 백래시 10분각</td>
+<td>600″</td>
+<td>2.0 mm</td>
+</tr>
+<tr>
+<td>미니 치타의 백래시 0.005 rad</td>
+<td>1,031″</td>
+<td>3.5 mm</td>
+</tr>
+</tbody>
+</table></div>
+<p>비틀림은 <strong>힘에 따라 예측할 수 있고</strong>, 백래시는 방향이 바뀔 때 <strong>갑자기 튄다.</strong> 크기가 비슷해도 제어하기에는 앞의 것이 쉽다 💭.</p>
+<h3 id="s9">3-5. 충격은 N²로 돌아온다</h3>
+<p>46-1에서 배운 J_반사 = N²J_m을 실제 제품 숫자로 처음 넣어 본다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절</th>
+<th>입력 쪽 관성 [kg·m²]</th>
+<th>N</th>
+<th>출력에서 본 관성 💭</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>eRob 90T, 비 100</td>
+<td>1.47 × 10⁻⁴</td>
+<td>100</td>
+<td><strong>1.47</strong></td>
+<td>✅[1]</td>
+</tr>
+<tr>
+<td>eRob 90T, 비 50</td>
+<td>같은 값</td>
+<td>50</td>
+<td>0.37</td>
+<td>✅[1]</td>
+</tr>
+<tr>
+<td>LimX Oli 무릎</td>
+<td>2.55 × 10⁻⁴</td>
+<td>25</td>
+<td><strong>0.16</strong></td>
+<td>✅[9]</td>
+</tr>
+<tr>
+<td>MIT 미니 치타</td>
+<td>0.72 × 10⁻⁴</td>
+<td>6</td>
+<td>0.0026</td>
+<td>✅[7]</td>
+</tr>
+</tbody>
+</table></div>
+<p>(eRob의 입력 관성에 모터 회전자가 들어 있는지는 확인하지 못했다. 9절 끝에 적었다. 안 들어 있다면 실제는 더 크다)</p>
+<p>Oli 무릎은 eRob 90T(비 100)보다 토크 한계가 큰데도(140 대 107 N·m) 관성은 <strong>9분의 1</strong>이다. 회전자는 더 무겁지만 감속비가 4분의 1이라서 그렇다.</p>
+<p><strong>땅을 디뎌 관절이 갑자기 멈추면</strong> 💭 (3 rad/s로 돌던 관절이 0.01초 만에 선다고 가정)</p>
+<blockquote>
+<p>되돌아오는 토크 ≈ J_반사 × (속도 ÷ 멈추는 시간)</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절</th>
+<th>충격 토크</th>
+<th>견디는 한계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>eRob 90T, 비 100</td>
+<td>1.47 × 300 = <strong>441 N·m</strong></td>
+<td>순간 최대 191 → <strong>넘는다</strong></td>
+</tr>
+<tr>
+<td>eRob 90T, 비 50</td>
+<td>0.37 × 300 = 110 N·m</td>
+<td>순간 최대 127 → 아슬아슬하다</td>
+</tr>
+<tr>
+<td>Oli 무릎</td>
+<td>0.16 × 300 = 48 N·m</td>
+<td>모델 파일의 토크 한계 140 → 여유</td>
+</tr>
+</tbody>
+</table></div>
+<p>멈추는 시간은 가정이다. 감속기를 스프링으로 보고 다시 계산하면 비 100은 약 600, 비 50은 약 280 N·m로 더 커진다(부록). <strong>정확한 값이 아니라 자릿수로 읽는다.</strong> 이 표가 "다리에 하모닉을 쓰기 어렵다"는 말의 속뜻이다. <strong>이가 약해서만이 아니라, 높은 감속비가 충격을 스스로 키운다.</strong></p>
+<blockquote>
+<p><strong>반대편 의견도 알아 둔다.</strong> ZeroErr 창업자는 사람들이 <strong>같은 바깥지름</strong>끼리 비교해서 하모닉이 약해 보인다고 했다. <strong>같은 무게</strong>로 비교하면 유성과의 차이가 크게 줄고, 어떤 조건에서는 비슷하다는 주장이다 🟡[3]. 재 본 자료는 찾지 못했다 ❓.</p>
+</blockquote>
+<p><strong>흔한 오해</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>하모닉은 백래시가 0이니 오차도 0이다</td>
+<td>비틀림이 남는다. 그래서 출력 쪽 엔코더가 필요하다</td>
+</tr>
+<tr>
+<td>감속비가 크면 센 관절이다</td>
+<td>이가 버티는 한계가 먼저 온다. 90T는 비 100과 120의 정격이 52로 같다</td>
+</tr>
+<tr>
+<td>유성은 싸구려, 하모닉은 고급이다</td>
+<td>쓰는 자리가 다르다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 감속비를 100에서 50으로 바꾸면 반사 관성, 모터가 낼 토크, 권선의 열은 각각 몇 배가 되나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>관성은 (50 ÷ 100)² = 4분의 1. 모터 토크는 2배(효율이 같다면). 열은 토크의 제곱이라 4배. <b>충격에 강해지는 만큼 열로 값을 치른다.</b></p>
+</details>
+
+<hr />
+<h2 id="s10">4. 토크 네 가지: 사양표에서 가장 많이 속는 곳</h2>
+<blockquote>
+<p><strong>한 문장:</strong> "최대 토크"라는 한 낱말 속에 계속 써도 되는 값, 평균 한계, 출발·정지용 값, 사고 때나 받는 값이 섞여 있다.</p>
+</blockquote>
+<p><strong>직관.</strong> 사람도 같다. 하루 종일 들고 다닐 무게, 이사하는 날의 평균 무게, 한 번 번쩍 들어 올리는 무게, 넘어질 때 손목이 받는 힘은 모두 다르다.</p>
+<p><strong>정확히</strong> ✅[4] (하모닉드라이브의 정의) 그리고 <strong>eRob 90T의 값</strong> ✅[1]</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이름</th>
+<th>중국어</th>
+<th>뜻</th>
+<th>비 50</th>
+<th>80</th>
+<th>100</th>
+<th>120</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정격 토크 (rated)</td>
+<td>额定扭矩 édìng niǔjǔ</td>
+<td>정격 속도로 계속 전달해도 되는 값. 수명 계산의 기준</td>
+<td>33</td>
+<td>44</td>
+<td><strong>52</strong></td>
+<td>52</td>
+</tr>
+<tr>
+<td>평균 부하 한계 (average)</td>
+<td>平均负载转矩 píngjūn fùzài zhuǎnjǔ</td>
+<td>오르내리는 부하를 평균 낸 값의 상한</td>
+<td>44</td>
+<td>61</td>
+<td><strong>64</strong></td>
+<td>64</td>
+</tr>
+<tr>
+<td>시동·정지 최대 (start &amp; stop peak)</td>
+<td>启停峰值扭矩 qǐtíng fēngzhí niǔjǔ</td>
+<td>매번의 가속과 감속에 쓰는 상한</td>
+<td>73</td>
+<td>96</td>
+<td><strong>107</strong></td>
+<td>113</td>
+</tr>
+<tr>
+<td>순간 최대 (momentary)</td>
+<td>瞬时最大扭矩 shùnshí zuìdà niǔjǔ</td>
+<td>충돌이나 비상 정지 때만. <strong>평소 동작에서 나오면 안 된다</strong></td>
+<td>127*</td>
+<td>165*</td>
+<td><strong>191</strong>*</td>
+<td>191*</td>
+</tr>
+</tbody>
+</table></div>
+<p>* 90T 제품 페이지에는 순간 최대가 없어, 아래에서 찾은 감속기의 값을 넣었다. 2026년 브로슈어에는 191이 90 계열로 보이는 자리에 있다 ✅[1b].</p>
+<h3 id="s11">알게 된 것: 관절의 토크는 감속기의 토크다 💭</h3>
+<p>eRob 90T의 숫자를 하모닉드라이브 카탈로그와 나란히 놓으면 이렇다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>감속비 100</th>
+<th>정격</th>
+<th>평균</th>
+<th>시동·정지</th>
+<th>입력축 최고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>eRob 90T ✅[1]</td>
+<td>52</td>
+<td>64</td>
+<td>107</td>
+<td>3,000 rpm</td>
+</tr>
+<tr>
+<td>Harmonic Drive <strong>CSG-20</strong> ✅[4]</td>
+<td>52</td>
+<td>64</td>
+<td>107</td>
+<td>6,500 rpm (그리스)</td>
+</tr>
+</tbody>
+</table></div>
+<p>네 감속비의 세 값이 <strong>열두 칸 모두 같다.</strong> eRob 80I(비 50)의 21 / 34 / 44 / 91 🟡[11]도 <strong>CSG-17</strong>의 값과 똑같다 ✅[4]. 그래서 다음과 같이 읽는다.</p>
+<ul>
+<li>사양표의 토크는 모터가 낼 수 있는 힘이 아니라 <strong>20번 크기 하모닉의 이가 버티는 힘</strong>이다.</li>
+<li>90T의 최고 속도는 비마다 다르지만(60, 37.5, 30, 25 rpm) 감속비를 곱하면 <strong>모두 3,000 rpm</strong>이다. 속도는 모터와 드라이버가 정한다.</li>
+<li><strong>감속기가 하모닉드라이브 제품이라는 증거는 아니다.</strong> 같은 규격 번호를 따르는 회사가 여럿이고, 공급처는 기사마다 다르다. 하모닉드라이브(哈默纳科)의 감속기를 쓴 고급형을 냈다는 기사와 🟡[3], 하모닉 제조사 세 곳에서 받는다는 기사가 있다 🟡[3b].</li>
+</ul>
+<h3 id="s12">숫자로 💭</h3>
+<ol type="1">
+<li><strong>정격 출력:</strong> 52 [N·m] × 30 [rpm] × 2π ÷ 60 = <strong>163 W</strong>. 모터 300 W보다 작다. 여유가 있다.</li>
+<li><strong>107 N·m를 30 rpm으로?</strong> 336 W다. 모터 300 W를 넘는다. <strong>최대 토크와 최고 속도는 함께 나오지 않는다.</strong></li>
+<li><strong>수명:</strong> 하모닉의 수명은 파동 발생기 베어링이 정한다. L50 = 50,000 h × (2,000 rpm ÷ 평균 입력 속도) × (정격 ÷ 평균 토크)³ ✅[4]</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>평균 토크</th>
+<th>평균 입력 속도</th>
+<th>L50 (절반이 버티는 시간)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>52 N·m</td>
+<td>2,000 rpm</td>
+<td>50,000시간</td>
+</tr>
+<tr>
+<td>64 N·m</td>
+<td>2,000 rpm</td>
+<td>26,800시간</td>
+</tr>
+<tr>
+<td>64 N·m</td>
+<td>3,000 rpm</td>
+<td>17,900시간</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>토크를 26 %만 올려도 수명이 절반이 된다</strong>(1.26³ = 2). 열 개 가운데 아홉 개가 버티는 L10은 CSG 계열이 10,000시간이다 ✅[4b]. 사양서에 "수명 5만 시간"이라고 적혀 있으면 <strong>L10인지 L50인지</strong>부터 확인해야 한다.</p>
+<p><strong>확인 질문:</strong> "최대 191 N·m라니 150 N·m짜리 작업에 90T를 쓰면 되겠다"는 생각은 어디가 틀렸나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>191은 충돌 때 받는 값이라 명령으로 쓰면 안 된다. 150이 매번 나오는 가속 토크라면 시동·정지 최대 107을 이미 넘는다. 평균 64와 시동·정지 최대를 함께 만족하는 더 큰 크기를 골라야 한다.</p>
+</details>
+
+<hr />
+<h2 id="s13">5. 모터와 전류 제어</h2>
+<h3 id="s14">5-1. 무프레임 토크 모터 (frameless torque motor, 无框力矩电机 wúkuàng lìjǔ diànjī)</h3>
+<blockquote>
+<p><strong>한 문장:</strong> 껍데기, 축, 베어링을 빼고 <strong>고정자(stator)와 회전자(rotor)만</strong> 파는 모터다. 관절의 몸통이 모터의 껍데기가 된다.</p>
+</blockquote>
+<p><strong>직관.</strong> 완성된 선풍기를 벽장에 욱여넣는 대신, 선풍기의 모터만 꺼내 벽장 벽에 바로 붙인다. 자리가 남고 가운데로 전선을 뺄 수 있다. eRob 90T는 가운데에 지름 18 mm 구멍이 있다 ✅[1].</p>
+<p><strong>정확히.</strong> 토크는 상수 하나로 전류에 비례한다: τ_m = k_T · i_q (식 B). 바깥지름이 크고 납작할수록 토크에 유리하다. 토크는 힘 × 반지름이고, 힘을 내는 면적도 반지름을 따라 커지기 때문이다.</p>
+<p><strong>실제 모터 하나</strong> ✅[10]: TQ RoboDrive ILM70x10. <strong>eRob에 든 모터가 아니라 공개 자료가 충실한 교재다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>우리가 다시 맞춰 본 것 💭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정격 토크 / 최대 토크</td>
+<td>0.66 / 2.13 N·m</td>
+<td></td>
+</tr>
+<tr>
+<td>정격 전류 (상 전류의 꼭댓값)</td>
+<td>6.1 A</td>
+<td>0.109 × 6.1 = 0.665 N·m ✓</td>
+</tr>
+<tr>
+<td>토크 상수 k_T</td>
+<td>0.109 N·m/A</td>
+<td></td>
+</tr>
+<tr>
+<td>단자 저항 (선과 선 사이)</td>
+<td>0.47 Ω</td>
+<td>¾ × 0.47 × 6.1² = 13.1 W ✓</td>
+</tr>
+<tr>
+<td>구리 손실 (정격, 20 °C)</td>
+<td>13.1 W</td>
+<td>위와 같다</td>
+</tr>
+<tr>
+<td>모터 상수 k_M</td>
+<td>0.184 N·m/√W</td>
+<td>0.66 ÷ √13.1 = 0.182 ✓</td>
+</tr>
+<tr>
+<td>극쌍(pole pairs) / 무게</td>
+<td>10 / 220 g</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>공식 숫자끼리 식으로 이어진다는 것을 손으로 확인했다. <strong>사양서를 읽을 때는 이 세 줄을 먼저 맞춰 본다.</strong> 안 맞으면 전류가 꼭댓값인지 실효값(RMS)인지부터 확인한다.</p>
+<h3 id="s15">5-2. 자속 기준 제어 (FOC, field-oriented control, 磁场定向控制 cíchǎng dìngxiàng kòngzhì)</h3>
+<blockquote>
+<p><strong>한 문장:</strong> 돌아가는 자석을 따라 좌표를 함께 돌려서, 세 가닥의 출렁이는 전류를 <strong>토크가 되는 전류 하나(i_q)와 안 되는 전류 하나(i_d)</strong> 로 바꿔 다루는 방법이다.</p>
+</blockquote>
+<p><strong>직관.</strong> 회전목마를 밀어 준다고 하자. 땅에 서서 보면 말이 이리저리 움직여 언제 어느 쪽으로 밀지 헷갈린다. <strong>회전목마에 올라타면</strong> 말은 늘 같은 자리에 있고, "옆으로 민다"만 기억하면 된다. 안쪽이나 바깥쪽으로 미는 힘은 아무리 세도 돌리는 데 쓸모가 없다.</p>
+<p><strong>정확히.</strong> 토크는 고정자 자기장이 회전자 자석과 <strong>90°</strong> 일 때 가장 크다. 그래서 제어기 두 개가 i_d는 0으로, i_q는 원하는 값으로 붙든다 ✅[15].</p>
+<pre><code>식 ④의 토크 명령 → ÷(N·η) → ÷k_T → i_q 목표 (i_d 목표 = 0)
+                                          ↓
+ 상 전류 측정 → 클라크·파크 변환 → i_d, i_q → PI 제어기 두 개 → 역변환 → PWM → 모터
+                    ↑ 회전자의 전기 각도 (모터 쪽 엔코더)</code></pre>
+<ul>
+<li><strong>클라크 변환(Clarke transform):</strong> 세 상을 두 축으로 줄인다.</li>
+<li><strong>파크 변환(Park transform):</strong> 그 두 축을 회전자와 함께 돌린다. "회전목마에 올라타는" 단계다.</li>
+<li><strong>전기 각도(electrical angle) = 기계 각도 × 극쌍 수.</strong> 극쌍이 10이면 모터가 한 바퀴 돌 때 전기는 열 바퀴 돈다.</li>
+</ul>
+<p><strong>숫자로</strong> 💭 (ILM70x10과 20번 하모닉을 묶은 <strong>가상의 관절</strong>. N = 100, η = 0.75 가정)</p>
+<ol type="1">
+<li>관절에서 52 N·m가 필요하다 → 모터 토크 52 ÷ (100 × 0.75) = 0.693 N·m</li>
+<li>i_q = 0.693 ÷ 0.109 = <strong>6.36 A</strong>. 모터 정격 6.1 A를 살짝 넘는다. 감속기의 정격과 모터의 정격이 거의 만난다.</li>
+<li>전기 각도 30°일 때 세 상의 전류: −3.18, +6.36, −3.18 [A]. 90°일 때: −6.36, +3.18, +3.18 [A].</li>
+<li>각 상은 출렁이지만 <strong>더하면 늘 0이고 i_q는 계속 6.36 A다.</strong> 토크도 일정하다.</li>
+</ol>
+<p><strong>각도를 틀리면?</strong> 토크는 cos(전기 각도 오차)배로 준다. 모터 각도를 3°만 틀려도 전기로는 30°라 86.6 %만 나온다. 9° 틀리면 전기로 90°, <strong>전류는 다 흐르는데 토크는 0이다.</strong> 그래서 관절 모듈을 조립한 뒤 자석과 엔코더의 각도를 맞추는 정렬(commutation offset calibration)을 한다.</p>
+<h3 id="s16">5-3. 고리는 세 겹이고, 안쪽일수록 빠르다</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>고리</th>
+<th>하는 일</th>
+<th>실제 예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전류 (current loop)</td>
+<td>i_q를 목표에 맞춘다 = 토크를 만든다</td>
+<td>미니 치타: 40 kHz로 계산, 대역폭 1.5~4.5 kHz ✅[7]</td>
+</tr>
+<tr>
+<td>속도, 위치 / 식 ④</td>
+<td>목표 각도를 토크 명령으로 바꾼다</td>
+<td>Revo 3는 500 Hz로 통신 ✅[16]</td>
+</tr>
+<tr>
+<td>정책 (policy)</td>
+<td>목표 각도를 정한다</td>
+<td>Oli 걷기 학습은 100 Hz</td>
+</tr>
+</tbody>
+</table></div>
+<p>46-2의 식 ④는 <strong>바로 아래에 전류 고리가 있다고 믿고</strong> 쓴 식이다. 전류 고리가 느리면 식 ④에 어떤 K_p를 넣어도 그 토크가 제때 나오지 않는다. eRob의 전류 고리 주파수는 찾지 못했다 ❓.</p>
+<p><strong>확인 질문:</strong> 임피던스 제어에서 K_p = 200 N·m/rad인데 관절이 0.1 rad 덜 갔다. 위의 가상 관절에서 i_q는?</p>
+<details>
+
+<summary>답</summary>
+
+<p>토크 200 × 0.1 = 20 N·m → 모터 20 ÷ 75 = 0.267 N·m → 0.267 ÷ 0.109 = <b>2.4 A</b>. 걸리기 쉬운 곳: 효율을 빼먹으면 1.8 A가 나온다.</p>
+</details>
+
+<hr />
+<h2 id="s17">6. 엔코더가 왜 두 개인가 (dual encoder, 双编码器 shuāng biānmǎqì)</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 모터 쪽 엔코더는 <strong>전류를 어디에 넣을지</strong> 알려 주고, 출력 쪽 엔코더는 <strong>팔이 정말 어디 있는지</strong> 알려 준다.</p>
+</blockquote>
+<p><strong>직관.</strong> 긴 고무 드라이버로 나사를 돌린다. 손목이 돈 각도(모터 쪽)와 나사가 돈 각도(출력 쪽)는 다르다. 두 각도를 다 알면 덤으로 <strong>고무가 얼마나 꼬였나, 즉 얼마나 세게 돌리나</strong>까지 안다.</p>
+<h3 id="s18">6-1. 정확히</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>모터 쪽</th>
+<th>출력 쪽</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>eRob의 분해능 ✅[1c]</td>
+<td>131,072칸 (17비트)</td>
+<td>524,288칸 (19비트)</td>
+</tr>
+<tr>
+<td>한 칸 💭</td>
+<td>9.9″, 관절에서 보면 0.1″ (÷100)</td>
+<td>2.5″</td>
+</tr>
+<tr>
+<td>맡은 일</td>
+<td>FOC의 전기 각도, 속도</td>
+<td>관절의 절대 각도, 비틀림 보정</td>
+</tr>
+<tr>
+<td>못하는 일</td>
+<td>감속기가 비틀린 것을 모른다</td>
+<td>모터 자석의 각도를 정확히 모른다</td>
+</tr>
+</tbody>
+</table></div>
+<p>ZeroErr는 절대값 엔코더 두 개로 닫는 완전 폐루프(full closed loop)이며, 감속기의 전달 오차와 백래시를 실시간으로 메운다고 적었다 ✅[1c].</p>
+<h3 id="s19">6-2. 분해능, 반복 정밀도, 정확도</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이름</th>
+<th>묻는 것</th>
+<th>eRob 90T ✅[1]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>분해능 (resolution, 分辨率 fēnbiànlǜ)</td>
+<td>얼마나 잘게 읽나</td>
+<td>2.5″ (19비트)</td>
+</tr>
+<tr>
+<td>반복 정밀도 (repeatability, 重复定位精度 chóngfù dìngwèi jīngdù)</td>
+<td>같은 곳으로 다시 오나</td>
+<td>±7″ 또는 ±10″</td>
+</tr>
+<tr>
+<td>절대 정확도 (accuracy, 绝对定位精度 juéduì dìngwèi jīngdù)</td>
+<td>진짜 그 각도인가</td>
+<td>±15″ 또는 ±25″</td>
+</tr>
+</tbody>
+</table></div>
+<p>페이지는 두 벌의 값을 함께 적고 <strong>어느 구성이 어느 값인지 밝히지 않았다</strong> ❓. 홍보 문구에는 좋은 쪽(±7, ±15)만 나온다. 실제 값은 엔코더 옵션과 함께 확인해야 한다.</p>
+<p>감속기만의 전달 정확도는 20번 크기에서 1분각, 즉 60″ 아래다 ✅[4]. 출력 쪽 엔코더로 고리를 닫아 이것을 ±15″까지 줄인 셈이다 💭.</p>
+<h3 id="s20">6-3. 출력 엔코더 하나로는 왜 안 되나 💭</h3>
+<p>3-4절의 비틀림을 다시 쓴다. 정격 토크에서 감속기가 431″, 곧 0.12° 꼬인다. 출력 각도만 보고 모터 자석의 위치를 짐작하면</p>
+<blockquote>
+<p>0.12° × 감속비 100 × 극쌍 10 = <strong>전기 각도로 약 120° 오차</strong></p>
+</blockquote>
+<p>5-2절에서 90°만 틀려도 토크가 0이었다. 120°면 cos 값이 −0.5라 <strong>반대로 돈다.</strong> 분해능이 아무리 좋아도 해결되지 않는다. (극쌍 10은 ILM70x10의 값이다)</p>
+<h3 id="s21">6-4. 덤: 두 각도의 차이가 토크다</h3>
+<blockquote>
+<p>τ ≈ K × (θ_모터 ÷ N − θ_출력)</p>
+</blockquote>
+<p>판매처 설명에 따르면 eRob의 고정밀형(HS, HM)은 <strong>두 엔코더의 차이로 출력 토크를 추정한다.</strong> 별도 힘 센서로 잰 값이 아니고 표준형(S, M)에는 없는 기능이다 🟡[11].</p>
+<p><strong>얼마나 믿을 수 있나</strong> 💭 (CSG-20의 값으로 어림)</p>
+<ul>
+<li>가장 작은 눈금: 2.5″ × 강성 2.9 × 10⁴ ≈ <strong>0.35 N·m</strong></li>
+<li>그런데 감속기에는 오갈 때 다르게 꼬이는 이력(hysteresis)이 1분각까지 있을 수 있다 ✅[4]. 토크로 바꾸면 <strong>최대 약 8 N·m, 정격의 16 %</strong> 다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>토크를 아는 방법</th>
+<th>좋은 점</th>
+<th>걸리는 점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전류 (τ = Nηk_T i_q)</td>
+<td>부품이 필요 없다</td>
+<td>감속비가 높으면 마찰에 묻힌다. 10:1 아래에서 쓸 만하다 🟡[17]</td>
+</tr>
+<tr>
+<td>엔코더 두 개의 차</td>
+<td>이미 있는 부품을 쓴다</td>
+<td>이력과 온도가 섞인다</td>
+</tr>
+<tr>
+<td>변형률·홀 방식 토크 센서</td>
+<td>가장 정확하다. PaXini PX3Q는 전체 범위의 0.5 % 🟡[18]</td>
+<td>자리와 값</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> "19비트니까 ±2.5″로 정확합니다"라는 문장을 바르게 고쳐라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>"2.5″까지 <b>나눠 읽고</b>, 같은 곳에 ±7″ 안으로 <b>돌아오며</b>, 실제 각도와는 ±15″ 안에서 <b>맞습니다</b>. 엔코더 구성에 따라 ±10″, ±25″인 것도 있습니다."</p>
+</details>
+
+<hr />
+<h2 id="s22">7. 브레이크 (holding brake, 抱闸 bàozhá)</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 전기가 <strong>끊기면 잠기는</strong> 장치다. 움직이는 것을 세우는 것이 아니라, 멈춘 자세를 전기 없이 지킨다.</p>
+</blockquote>
+<p><strong>직관.</strong> 자동차의 발 브레이크가 아니라 주차 브레이크다. 게다가 손을 떼면 저절로 걸리는 주차 브레이크다.</p>
+<p><strong>정확히</strong> 🟡[12]</p>
+<ul>
+<li><strong>스프링식(spring-applied):</strong> 스프링이 마찰판을 누르고 있다. 코일에 전기를 넣어야 풀린다.</li>
+<li><strong>영구자석식(permanent magnet):</strong> 스프링 대신 자석이 붙잡는다. 틈이 거의 없지만 전압과 온도에 예민하다.</li>
+<li>보통 <strong>감속기 앞, 모터 축</strong>에 단다. 작은 브레이크로 큰 관절을 붙잡을 수 있기 때문이다.</li>
+</ul>
+<p>eRob의 브레이크는 선택 사양인 <strong>마찰식</strong>이고, 틈과 백래시가 없으며 비상 정지에도 쓸 수 있다고 적혀 있다 ✅[1b]. 유지 토크(holding torque)와 푸는 데 드는 전력은 찾지 못했다 ❓.</p>
+<p><strong>숫자로</strong> 💭</p>
+<ol type="1">
+<li><strong>관절에서 52 N·m를 붙잡으려면</strong> 모터 축에서는 52 ÷ 100 = <strong>0.52 N·m</strong>면 된다. 감속기 마찰은 붙잡는 쪽을 도우므로 뺐다.</li>
+<li><strong>푸는 데 드는 전기:</strong> KEB는 관절 브레이크 12개를 열어 두는 데 40~50 W가 든다고 적었다 🟡[12]. Oli 크기의 배터리(약 492 Wh)로 1.5시간이면 60~75 Wh, <strong>배터리의 12~15 %</strong> 다. 휴머노이드가 모든 관절에 브레이크를 달지 않는 까닭 하나가 여기 있다. (Oli에 브레이크가 있는지는 모른다 ❓)</li>
+</ol>
+<p><strong>브레이크가 없으면 무슨 일이 생기나.</strong> LimX TRON 2 설명서는 비상 정지를 누르면 <strong>로봇 전체가 떨어진다</strong>고 적었고, 전원 단추를 바로 누르면 관절이 곧장 떨어져 로봇이 상할 수 있으니 먼저 대기 상태로 보내라고 한다 ✅[19].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>감속비 100이면 전원이 꺼져도 안 움직인다</td>
+<td>하모닉은 거꾸로 돌아간다. CSG-20 비 100의 역구동 토크는 약 4.5 N·m뿐이다. 카탈로그도 붙잡아야 하면 브레이크를 달라고 적었다 ✅[4c]</td>
+</tr>
+<tr>
+<td>STO가 있으면 브레이크는 필요 없다</td>
+<td>STO는 토크를 <strong>끊는다.</strong> 팔은 자기 무게로 떨어진다</td>
+</tr>
+<tr>
+<td>브레이크로 자주 세워도 된다</td>
+<td>유지용이다. 판매처도 사람의 안전을 여기에 맡기지 말라고 적었다 🟡[11]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 5 kg을 0.7 m 앞에 든 팔(팔 무게 3 kg, 무게중심 0.35 m)이 정전됐다. 역구동 토크 4.5 N·m만으로 버티나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>(5 × 0.7 + 3 × 0.35) × 9.81 = <b>44.6 N·m</b>. 4.5 N·m의 열 배라 떨어진다. 비 100이면 모터 축에 0.45 N·m 이상의 브레이크가 필요하다.</p>
+</details>
+
+<hr />
+<h2 id="s23">8. 열: 계속 쓰는 힘과 잠깐 쓰는 힘</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 순간 토크는 <strong>자석과 이</strong>가 정하고, 연속 토크는 <strong>얼마나 잘 식나</strong>가 정한다.</p>
+</blockquote>
+<p><strong>직관.</strong> 욕조에 물을 받으며 마개를 빼 둔다. 들어오는 물이 열, 빠지는 물이 냉각, 물 높이가 온도다. 잠깐은 수도를 세게 틀어도 넘치지 않는다. 오래 틀려면 빠지는 만큼만 틀어야 한다.</p>
+<p><strong>정확히.</strong></p>
+<ul>
+<li>구리 손실: P = (τ_m ÷ k_M)² (식 C). <strong>토크가 2배면 열은 4배다.</strong></li>
+<li>온도: T(t) = T_주변 + P · R_th · (1 − e^(−t/τ_th)), τ_th = R_th · C_th</li>
+</ul>
+<p><strong>미니 치타로 계산하기.</strong> 논문이 열저항과 열용량을 모두 공개해 끝까지 풀 수 있다 ✅[7].</p>
+<ul>
+<li>열저항 R_th = 1.23 [K/W], 열용량 C_th = 32 [J/K] → 시정수 1.23 × 32 = <strong>39초</strong> 💭</li>
+<li>연속 6.9 N·m에서 60 W. 온도는 25 + 60 × 1.23 = <strong>98.8 °C</strong>. 권선 한계 100 °C에 딱 맞춘 값이다. <strong>"연속 6.9 N·m"는 이 한 줄에서 나온다.</strong></li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>토크</th>
+<th>열 💭</th>
+<th>그대로 두면</th>
+<th>25 °C에서 100 °C까지</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6.9 N·m (연속)</td>
+<td>60 W</td>
+<td>98.8 °C</td>
+<td>넘지 않는다</td>
+</tr>
+<tr>
+<td>12 N·m</td>
+<td>181 W</td>
+<td>248 °C</td>
+<td><strong>약 16초</strong></td>
+</tr>
+<tr>
+<td>17 N·m (순간 최대)</td>
+<td>364 W</td>
+<td>473 °C</td>
+<td><strong>약 7초</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>실제로는 더 짧다. 뜨거워지면 저항이 커지고, 큰 전류에서는 토크 상수가 약 12 % 떨어지기 때문이다 ✅[7]. 바람을 불어 열저항이 0.34로 내려가면 연속 토크는 약 두 배가 된다 ✅[7]. √(1.23 ÷ 0.34) = 1.9와 맞는다 💭.</p>
+<h3 id="s24">높은 감속비의 값: 가만히 들고 있을 때 💭</h3>
+<p>같은 모터(ILM70x10)로 관절에서 20 N·m를 <strong>가만히 버틸 때</strong> 권선의 열이다. 효율은 가정이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>감속비 (효율)</th>
+<th>모터 토크</th>
+<th>열</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100 (0.75)</td>
+<td>0.27 N·m</td>
+<td><strong>2 W</strong></td>
+</tr>
+<tr>
+<td>25 (0.90)</td>
+<td>0.89 N·m</td>
+<td>23 W</td>
+</tr>
+<tr>
+<td>10 (0.95)</td>
+<td>2.11 N·m</td>
+<td><strong>131 W</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>3-5절의 충격 표와 <strong>방향이 정반대다.</strong> 감속비를 낮추면 충격에 강해지고 열에 약해진다. 관절 설계는 이 둘 사이에서 자리를 고르는 일이다.</p>
+<h3 id="s25">감속기와 모터는 평균을 다르게 낸다 💭</h3>
+<p>같은 동작: 0.5초 107 N·m, 2초 20 N·m, 0.5초 60 N·m, 2초 0 N·m (속도는 같다고 둠)</p>
+<ul>
+<li><strong>감속기는 세제곱 평균</strong>(피로): 52.8 N·m → 평균 한계 64 아래. 통과</li>
+<li><strong>모터는 제곱 평균(RMS)</strong>(열): 40.8 N·m</li>
+<li>산술 평균은 24.7 N·m이다. <strong>그냥 평균 내면 실제보다 훨씬 쉬운 일로 보인다.</strong></li>
+</ul>
+<h3 id="s26">사양표에서 열을 읽을 때</h3>
+<ul>
+<li>짧은 관절일수록 이와 열에서 불리하다. eRob <strong>80F V4</strong>는 짧은 통형 감속기를 써서 길이 57.5 mm, 0.89 kg까지 줄였다 ✅[20]. 공개된 "무게당 정격 토크 17.98 N·m/kg"에 0.89 kg을 곱하면 정격은 <strong>16 N·m</strong>로 딱 떨어진다 💭. 긴 컵을 쓰는 17번 크기(비 100)의 31 N·m에 견주면 절반쯤이다(80F 쪽 감속비는 페이지에서 확인하지 못해 비 100으로 짐작했다). <strong>짧아진 만큼 토크를 내준 것이다.</strong></li>
+<li>같은 페이지는 24시간 연속 운전에서 온도 상승이 약 1 °C라고 적었지만 <strong>부하, 속도, 주변 온도가 없다</strong> ✅[20]. 이런 숫자는 측정 조건을 알기 전에는 그대로 믿기 어렵다 💭.</li>
+</ul>
+<p><strong>확인 질문:</strong> 어떤 관절의 연속 토크가 20, 순간 최대가 60 N·m다. 최대로 쓸 때 열은 연속의 몇 배인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>(60 ÷ 20)² = <b>9배</b>. "세 배 세다"가 아니라 "아홉 배 뜨겁다"로 읽는다.</p>
+</details>
+
+<hr />
+<h2 id="s27">9. eRob 90T 사양표를 처음부터 끝까지 읽기</h2>
+<p>값은 모두 제품 페이지다 ✅[1]. <strong>오른쪽 칸을 가리고 말해 본다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>사양표의 줄</th>
+<th>값 (비 100)</th>
+<th>읽는 법</th>
+<th>절</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>감속비</td>
+<td>100</td>
+<td>모델 이름의 "20-100"은 20번 크기, 비 100</td>
+<td>3, 4</td>
+</tr>
+<tr>
+<td>정격 토크</td>
+<td>52 N·m</td>
+<td>계속 쓸 때와 수명의 기준. 하모닉의 이가 정한다</td>
+<td>4</td>
+</tr>
+<tr>
+<td>평균 부하 허용 최대</td>
+<td>64 N·m</td>
+<td>세제곱 평균이 넘으면 안 되는 선</td>
+<td>4, 8</td>
+</tr>
+<tr>
+<td>시동·정지 최대</td>
+<td>107 N·m</td>
+<td>매번의 가속과 감속 상한</td>
+<td>4</td>
+</tr>
+<tr>
+<td>최고 출력 속도</td>
+<td>30 rpm</td>
+<td>× 100 = 모터 3,000 rpm</td>
+<td>4</td>
+</tr>
+<tr>
+<td>모터 출력</td>
+<td>300 W</td>
+<td>107 N·m와 30 rpm(336 W)은 함께 못 낸다</td>
+<td>4</td>
+</tr>
+<tr>
+<td>입력 관성</td>
+<td>147,025 g·mm²</td>
+<td>= 1.47 × 10⁻⁴ kg·m². × 100² = 1.47 kg·m²</td>
+<td>3-5</td>
+</tr>
+<tr>
+<td>출력 엔코더</td>
+<td>19비트 다회전 절대값</td>
+<td>한 칸 2.5″. 전원을 꺼도 바퀴 수를 기억한다</td>
+<td>6</td>
+</tr>
+<tr>
+<td>반복 / 정확도</td>
+<td>±7/±15″ 또는 ±10/±25″</td>
+<td>구성을 확인해야 한다</td>
+<td>6-2</td>
+</tr>
+<tr>
+<td>브레이크</td>
+<td>마찰식</td>
+<td>전기가 없으면 잠긴다. 선택 사양</td>
+<td>7</td>
+</tr>
+<tr>
+<td>전압</td>
+<td>48 V ± 10 %</td>
+<td>43.2~52.8 V</td>
+<td>46-3</td>
+</tr>
+<tr>
+<td>무게 / 크기</td>
+<td>2.6 kg / 지름 96 × 길이 120.8 mm</td>
+<td>정격 20 N·m/kg</td>
+<td></td>
+</tr>
+<tr>
+<td>속 빈 구멍</td>
+<td>지름 18 mm</td>
+<td>전선이 지나간다</td>
+<td>5-1</td>
+</tr>
+<tr>
+<td>보호 등급</td>
+<td>IP65*</td>
+<td>별표의 설명은 페이지에 없다 ❓</td>
+<td></td>
+</tr>
+<tr>
+<td>STO</td>
+<td>선택 사양</td>
+<td>토크를 끊는 입력</td>
+<td>7</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>입력 관성에서 이상한 점 하나.</strong> 페이지는 이 값을 "하모닉의 입력 관성"이라고 적었다. 그런데 카탈로그의 CSG-20은 0.193 × 10⁻⁴ kg·m²로 <strong>7.6분의 1</strong>이다 ✅[4]. 모터의 회전자까지 더한 값일 가능성이 크지만 확인하지 못했다 ❓.</p>
+<hr />
+<h2 id="s28">10. 공개된 실제 값으로 보기: LimX Oli</h2>
+<p><strong>감속기의 종류는 공개되지 않았지만, 감속비는 LimX가 공개 저장소에 직접 적어 두었다</strong> ✅[9].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Oli의 관절</th>
+<th>토크 [N·m]</th>
+<th>속도 [rad/s]</th>
+<th>감속비</th>
+<th>반사 관성 💭 [kg·m²]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고관절 셋, 무릎</td>
+<td>140</td>
+<td>5</td>
+<td><strong>25</strong></td>
+<td>0.159</td>
+</tr>
+<tr>
+<td>발목, 허리</td>
+<td>42</td>
+<td>13.6</td>
+<td><strong>36</strong></td>
+<td>0.083</td>
+</tr>
+<tr>
+<td>어깨, 팔꿈치</td>
+<td>42</td>
+<td>19.6</td>
+<td><strong>25</strong></td>
+<td>0.041</td>
+</tr>
+<tr>
+<td>손목, 머리</td>
+<td>19</td>
+<td>13</td>
+<td><strong>28.17</strong></td>
+<td>0.017</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>하모닉일까?</strong> 25와 28.17은 하모닉드라이브 카탈로그의 가장 작은 비 30보다 낮다. 감속기를 비교한 논문도 유성은 3~50, 하모닉과 사이클로이드는 30~180으로 나눈다 ✅[23]. <strong>두 단 유성일 가능성이 가장 크지만 회사가 밝힌 것은 아니다</strong> 💭❓.</li>
+<li>Luna의 무릎은 21.18, TRON 2의 고관절·무릎은 반사 관성이 0.069 kg·m²(토크 한계 150 N·m)로 적혀 있다 ✅[9]. 모두 eRob 90T(비 100)의 1.47보다 훨씬 작다.</li>
+<li><strong>숫자를 옮길 때 조심할 것:</strong> 사양 페이지의 최대는 150 N·m, 모델 파일은 140이다. 걷기 학습 코드의 다리 관성은 0.141로 위의 0.159와 조금 다르다 ✅[9]. 시뮬레이션용 값이지 보증값이 아니다.</li>
+<li>이 관성 값이 46-1a에서 MuJoCo에 넣었던 <strong>armature</strong>다. 49장의 시뮬-실제 이전에서 틀리면 안 되는 숫자 가운데 하나다.</li>
+</ul>
+<hr />
+<h2 id="s29">11. 같은 것과 다른 것</h2>
+<p><strong>이름만 다른 같은 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이것이</th>
+<th>이런 얼굴로도 나온다</th>
+<th>알아보는 단서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>반사 관성 N²J</td>
+<td>MuJoCo의 armature, 역구동의 뻑뻑함, 사양표의 "입력 관성"</td>
+<td>감속비의 제곱을 곱하나</td>
+</tr>
+<tr>
+<td>하모닉 드라이브</td>
+<td>strain wave gear, 谐波减速器, 파동 기어. Harmonic Drive는 회사 이름이기도 하다</td>
+<td>휘는 컵이 있나</td>
+</tr>
+<tr>
+<td>i_q</td>
+<td>"토크 전류", CiA 402의 실제 토크(정격의 천분율)</td>
+<td>자석과 직각인 성분인가</td>
+</tr>
+<tr>
+<td>구리 손실 (τ/k_M)²</td>
+<td>노트북의 발열 제한(thermal throttling), 스프린터와 마라토너</td>
+<td>제곱으로 늘고 천천히 식나</td>
+</tr>
+<tr>
+<td>파크 변환</td>
+<td>회전 좌표계, 라디오의 동기 검파</td>
+<td>함께 돌면 멈춰 보이나</td>
+</tr>
+<tr>
+<td>두 엔코더의 차</td>
+<td>직렬 탄성 구동기(SEA), 용수철저울</td>
+<td>꼬인 정도 × 강성 = 힘</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>닮았지만 다른 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>A</th>
+<th>B</th>
+<th>가르는 질문</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>백래시</td>
+<td>비틀림</td>
+<td>힘이 0일 때도 헛도나</td>
+</tr>
+<tr>
+<td>분해능</td>
+<td>정확도</td>
+<td>잘게 읽나, 맞게 읽나</td>
+</tr>
+<tr>
+<td>정격 토크</td>
+<td>시동·정지 최대</td>
+<td>계속인가, 잠깐인가</td>
+</tr>
+<tr>
+<td>시동·정지 최대</td>
+<td>순간 최대</td>
+<td>매번 써도 되나, 사고 때뿐인가</td>
+</tr>
+<tr>
+<td>브레이크</td>
+<td>STO</td>
+<td>붙잡나, 힘을 끊나</td>
+</tr>
+<tr>
+<td>브레이크</td>
+<td>역구동이 뻑뻑한 감속기</td>
+<td>멈춤을 보장하나</td>
+</tr>
+<tr>
+<td>무프레임 모터</td>
+<td>코어리스 모터</td>
+<td>껍데기가 없나, 철심이 없나</td>
+</tr>
+<tr>
+<td>토크 상수 k_T</td>
+<td>모터 상수 k_M</td>
+<td>전류당 토크인가, 열(√W)당 토크인가</td>
+</tr>
+<tr>
+<td>직구동</td>
+<td>준직구동 (QDD, 准直驱 zhǔnzhíqū)</td>
+<td>감속비가 1인가, 작은가</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s30">12. 확인문제 (직접 쓰고 계산하기)</h2>
+<ol type="1">
+<li>분해도를 백지에 그리고, 부품 여섯 개(모터, 감속기, 엔코더 둘, 브레이크, 드라이버)가 하는 일을 한 문장씩 적어라.</li>
+<li>유연 스플라인 160개, 원형 스플라인 162개인 하모닉의 감속비는?</li>
+<li>해 기어 18개, 고리 72개인 유성 두 단을 이으면 감속비는? 어느 로봇의 어떤 관절과 같은가?</li>
+<li>eRob 90T(비 50)가 최고 속도 60 rpm으로 정격 33 N·m를 낸다. 출력은 몇 W인가?</li>
+<li>Oli의 무릎 140 N·m를 내려면 모터는 이상적으로 몇 N·m를 내야 하나? eRob 90T(비 100)의 107 N·m와 비교하면? 이 차이가 모터의 모양에 주는 뜻은?</li>
+<li>TRON 2 무릎의 반사 관성 0.069 kg·m²은 eRob 90T(비 100)의 몇 분의 1인가?</li>
+<li>어떤 관절 모듈의 연속 토크가 "케이스를 큰 알루미늄 판에 붙였을 때 30 N·m"라고 적혀 있다. 플라스틱 팔 안에 넣으면 무엇이 달라지나? 식의 어느 기호인가?</li>
+<li>(알아보기) MuJoCo 파일에 <code>armature="0.0754"</code>가 있다. 이 노트의 무엇인가? 감속비가 25라면 회전자 관성은?</li>
+<li>(알아보기) 전류는 정상인데 새로 조립한 관절이 힘을 못 쓴다. 가장 먼저 의심할 것은?</li>
+<li>(새 개념을 서랍에) <strong>사이클로이드 감속기</strong>(cycloidal, 摆线减速器 bǎixiàn jiǎnsùqì)를 2절 지도의 어디에 넣겠나? 하모닉과 유성 가운데 무엇을 닮았나?</li>
+<li>(설명) "하모닉은 백래시가 0인데 왜 팔 끝이 1.5 mm 처지나요?"라는 질문에 세 문장으로 답하라.</li>
+<li>(판단) 두 발 로봇의 무릎과 양팔 로봇의 손목에 각각 하모닉과 유성 중 무엇이 어울리나? 3-5절과 8절의 숫자를 하나씩 들어라.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li>2절 그림. 빠뜨리기 쉬운 것은 드라이버(FOC를 돌리는 곳)다.</li>
+<li>160 ÷ 2 = 80.</li>
+<li>(1 + 72 ÷ 18)² = 5² = 25. LimX Oli의 무릎과 <strong>숫자가</strong> 같다. 이 잇수는 예로 만든 것이고 Oli가 이렇게 생겼다는 뜻은 아니다.</li>
+<li>33 × 60 × 2π ÷ 60 = 207 W. 300 W 모터 안에 든다.</li>
+<li>140 ÷ 25 = 5.6 N·m. 90T는 107 ÷ 100 = 1.07 N·m(둘 다 효율 무시). 다섯 배 넘게 센 모터가 필요하다. 그래서 낮은 감속비의 관절은 지름이 크고 납작한 모터를 쓴다.</li>
+<li>0.069 ÷ 1.47 ≈ 21분의 1.</li>
+<li>열저항 R_th가 커져 같은 온도에서 버릴 수 있는 열 P가 줄고, 연속 토크는 √P로 준다. 순간 최대는 거의 그대로다.</li>
+<li>반사 관성. 0.0754 ÷ 25² = 1.21 × 10⁻⁴ kg·m². (TRON 2B의 값이고, 25는 문제를 위한 가정이다)</li>
+<li>엔코더와 자석의 정렬 각도. 전기 각도가 90° 틀리면 전류가 흘러도 토크가 0이다.</li>
+<li>"나. 힘을 바꾼다 → 큰 비를 한 단에". 비의 범위는 하모닉을 닮았고(30~180), 얇게 휘는 부품이 없다는 점은 유성을 닮았다.</li>
+<li>예: "이 사이의 틈은 없지만 얇은 컵이 힘을 받으면 꼬입니다. 정격에서 약 7분각이고 0.7 m 끝에서 1.5 mm입니다. 출력 쪽 엔코더로 고리를 닫으면 모듈이 이 각도를 보고 메웁니다."</li>
+<li>무릎은 낮은 감속비의 유성: 같은 충격 가정에서 비 100 하모닉은 441 N·m로 순간 최대 191을 넘고, 비 25인 Oli는 48이다. 손목은 하모닉: 가만히 20 N·m를 버틸 때 열이 2 W 대 131 W이고, 백래시가 없다.</li>
+</ol>
+</details>
+
+<p><strong>마지막 점검:</strong> 1절의 O/X를 다시 풀고, 처음 틀린 것을 <strong>이유까지</strong> 말해 본다.</p>
+<h2 id="s31">13. 확인하지 못한 것 ❓</h2>
+<ul>
+<li><strong>eRob의</strong> 비틀림 강성, 효율, 브레이크 유지 토크, 권선 온도 한계, 모터의 토크 상수, 전류 고리 주파수.</li>
+<li><strong>3-4, 6-3, 6-4절의 강성과 이력은 CSG-20의 카탈로그 값이다.</strong> 90T의 토크 값이 이것과 같아 골랐지만, eRob을 직접 잰 값이 아니다.</li>
+<li><strong>효율 0.75, 0.90, 0.95와 충격의 3 rad/s, 0.01초는 가정이다.</strong> 방향과 자릿수를 보려고 넣었다.</li>
+<li>하모닉과 유성을 <strong>같은 무게로</strong> 충격 시험한 자료. 창업자의 주장을 확인하거나 반박할 근거를 찾지 못했다.</li>
+<li>LimX의 감속기 종류, Revo 3와 DexH13의 감속비.</li>
+<li>2026년 브로슈어의 <strong>90 계열 191 N·m는 표의 줄 순서로 짐작한 것</strong>이다.</li>
+</ul>
+<p><strong>더 볼 것</strong></p>
+<ul>
+<li><em>Modern Robotics</em> 8.9 「Actuation, Gearing, and Friction」 <a href="https://www.youtube.com/watch?v=w1kYLT3pETc">영상</a>: 3-5절의 G²I를 케빈 린치가 설명한다.</li>
+<li>MathWorks 「Motor Control, Part 4: Understanding Field-Oriented Control」 <a href="https://www.mathworks.com/videos/motor-control-part-4-understanding-field-oriented-control-1587967749983.html">영상 10:29</a>: 5-2절의 회전 좌표.</li>
+<li>Harmonic Drive <a href="https://www.harmonicdrive.net/technology/harmonicdrive">작동 원리</a>: 세 부품의 움직임.</li>
+</ul>
+<hr />
+<h2 id="s32">부록 A. 계산 전제</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>계산</th>
+<th>전제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>비틀림</td>
+<td>T₁ = 7, T₂ = 25 N·m, K₁·K₂·K₃ = 1.6·2.5·2.9 × 10⁴ N·m/rad</td>
+</tr>
+<tr>
+<td>충격 (표)</td>
+<td>τ = J · ω ÷ Δt, ω = 3 rad/s, Δt = 10 ms, 팔다리의 관성과 땅의 탄성은 뺌</td>
+</tr>
+<tr>
+<td>충격 (스프링)</td>
+<td>τ = ω · √(J · K). 비 100: K = 2.7 × 10⁴ → 598 N·m. 비 50: K = 2.3 × 10⁴ → 276 N·m</td>
+</tr>
+<tr>
+<td>구리 손실</td>
+<td>P = ¾ · R_단자 · I²(꼭댓값, 별 결선), 20 °C</td>
+</tr>
+<tr>
+<td>온도</td>
+<td>열저항 하나, 열용량 하나. 저항 증가와 자기 포화는 뺌</td>
+</tr>
+<tr>
+<td>세 상 전류</td>
+<td>i_a = −i_q sin θ, 나머지는 ±120°</td>
+</tr>
+</tbody>
+</table></div>
+<p>모든 계산은 파이썬으로 돌려 확인했다.</p>
+<h2 id="s33">부록 B. 출처 (모두 2026-12-23에 읽음. 괄호는 자료의 날짜, 없으면 적혀 있지 않음)</h2>
+<p><strong>ZeroErr</strong></p>
+<ul>
+<li>[1] eRob 90T: <a href="https://www.zeroerr.com/rotary_actuators/erob90t">https://www.zeroerr.com/rotary_actuators/erob90t</a></li>
+<li>[1b] eRob 브로슈어, 하노버 메세 2026: <a href="https://www.hannovermesse.de/apollo/hannover_messe_2026/obs/Binary/A1507089/1507089_05418092.pdf">https://www.hannovermesse.de/apollo/hannover_messe_2026/obs/Binary/A1507089/1507089_05418092.pdf</a></li>
+<li>[1c] eRob CANopen·EtherCAT 설명서 v1.10, 5.2.1절: <a href="https://www.zeroerr.cn/d/file/download/eRob%20CANopen%20and%20EtherCAT用户手册v1.10.pdf">https://www.zeroerr.cn/d/file/download/eRob%20CANopen%20and%20EtherCAT用户手册v1.10.pdf</a></li>
+<li>[2] KrASIA (2025-06-13): <a href="https://kr-asia.com/behind-the-robotics-boom-zeroerr-raises-funds-to-build-the-parts-that-power-it">https://kr-asia.com/behind-the-robotics-boom-zeroerr-raises-funds-to-build-the-parts-that-power-it</a></li>
+<li>[3] 36氪, 소후 전재 (2026-12-07): <a href="https://www.sohu.com/a/1111415142_114778">https://www.sohu.com/a/1111415142_114778</a></li>
+<li>[3b] 소후 기고, 홍보성 (2026-12-07): <a href="https://www.sohu.com/a/1111348114_122066679">https://www.sohu.com/a/1111348114_122066679</a></li>
+<li>[11] OpenELAB의 eRob 80I 판매 페이지: <a href="https://openelab.io/products/zeroerr-erob80i-harmonic-ethercat-actuator">https://openelab.io/products/zeroerr-erob80i-harmonic-ethercat-actuator</a></li>
+<li>[20] eRob 80F V4 (2026-03-04): <a href="https://jp.zeroerr.com/news/erob80fv4">https://jp.zeroerr.com/news/erob80fv4</a></li>
+</ul>
+<p><strong>감속기</strong></p>
+<ul>
+<li>[4] Harmonic Drive AG, CSG-2UH 자료 (2014-12): <a href="https://harmonicdrive.de/fileadmin/user_upload/2014_12_ED_1019642_CSG_2UH.pdf">https://harmonicdrive.de/fileadmin/user_upload/2014_12_ED_1019642_CSG_2UH.pdf</a></li>
+<li>[4b] Harmonic Drive LLC, CSG unit: <a href="https://legacy.harmonicdrive.net/products/gearheads/csg-unit/">https://legacy.harmonicdrive.net/products/gearheads/csg-unit/</a></li>
+<li>[4c] Harmonic Drive AG, CSG-2A (2014-11), 역구동 토크: <a href="https://harmonicdrive.de/fileadmin/user_upload/2014_11_ED_1019654_CSG-2A.pdf">https://harmonicdrive.de/fileadmin/user_upload/2014_11_ED_1019654_CSG-2A.pdf</a></li>
+<li>[5] Harmonic Drive LLC, 작동 원리: <a href="https://www.harmonicdrive.net/technology/harmonicdrive">https://www.harmonicdrive.net/technology/harmonicdrive</a></li>
+<li>[6] 위키백과, Strain wave gearing: <a href="https://en.wikipedia.org/wiki/Strain_wave_gearing">https://en.wikipedia.org/wiki/Strain_wave_gearing</a></li>
+<li>[8] Nandor 외, <em>Actuators</em> 10(9), 203 (2021-08-25): <a href="https://www.mdpi.com/2076-0825/10/9/203">https://www.mdpi.com/2076-0825/10/9/203</a></li>
+<li>[13] humanoid.guide, 유성 감속기 (2026-10-26 고침): <a href="https://humanoid.guide/planetary-gearbox-humanoid-joints/">https://humanoid.guide/planetary-gearbox-humanoid-joints/</a></li>
+<li>[14] 신화망, 捷昌驱动 모듈 (2026-11-20): <a href="https://www.news.cn/digital/20261120/760507a01aef4e95b46e913ff080c1a4/c.html">https://www.news.cn/digital/20261120/760507a01aef4e95b46e913ff080c1a4/c.html</a></li>
+<li>[21] Leadshine 보도 (2026-07-23): <a href="https://stock.10jqka.com.cn/20260723/c678395454.shtml">https://stock.10jqka.com.cn/20260723/c678395454.shtml</a></li>
+<li>[23] Oberneder 외, <em>Frontiers in Robotics and AI</em> 11 (2024): <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11368676">https://pmc.ncbi.nlm.nih.gov/articles/PMC11368676</a></li>
+</ul>
+<p><strong>모터, 제어, 엔코더, 브레이크</strong></p>
+<ul>
+<li>[7] Katz, MIT 석사 논문 (미니 치타 구동기): <a href="https://dspace.mit.edu/bitstream/handle/1721.1/118671/1057343368-MIT.pdf">https://dspace.mit.edu/bitstream/handle/1721.1/118671/1057343368-MIT.pdf</a></li>
+<li>[10] TQ RoboDrive ILM70x10: <a href="https://www.tq-group.com/filedownloads/files/products/robodrive/extended_data-sheets/DRVA_DB-ILM-Kits_ILM70x10_Rev201.pdf">https://www.tq-group.com/filedownloads/files/products/robodrive/extended_data-sheets/DRVA_DB-ILM-Kits_ILM70x10_Rev201.pdf</a></li>
+<li>[12] humanoid.guide, 관절 브레이크 (2026-10-12 고침): <a href="https://humanoid.guide/?p=18791">https://humanoid.guide/?p=18791</a> · KEB: <a href="https://www.kebamerica.com/blog/thin-is-the-new-strong-flat-profile-brakes-for-humanoid-collaborative-and-exoskeleton-robots/">https://www.kebamerica.com/blog/thin-is-the-new-strong-flat-profile-brakes-for-humanoid-collaborative-and-exoskeleton-robots/</a></li>
+<li>[15] MathWorks, FOC 영상의 대본: <a href="https://www.mathworks.com/videos/motor-control-part-4-understanding-field-oriented-control-1587967749983.html">https://www.mathworks.com/videos/motor-control-part-4-understanding-field-oriented-control-1587967749983.html</a></li>
+<li>[17] humanoid.guide, 관절 엔코더와 토크 (2026-10-12 고침): <a href="https://humanoid.guide/joint-encoders-torque-sensing-humanoid-robots/">https://humanoid.guide/joint-encoders-torque-sensing-humanoid-robots/</a></li>
+</ul>
+<p><strong>LimX, BrainCo, PaXini</strong></p>
+<ul>
+<li>[9] LimX 공개 저장소: Oli 관절 표 <a href="https://github.com/limxdynamics/humanoid-description">https://github.com/limxdynamics/humanoid-description</a> (회전자 관성은 <code>HU_D04_01.srdf</code>) · 학습 코드 <a href="https://github.com/limxdynamics/humanoid-rl-isaaclab">https://github.com/limxdynamics/humanoid-rl-isaaclab</a> · Luna <a href="https://github.com/limxdynamics/luna-description">https://github.com/limxdynamics/luna-description</a> · TRON 2 <a href="https://github.com/limxdynamics/tron2-robot-description">https://github.com/limxdynamics/tron2-robot-description</a></li>
+<li>[19] TRON 2 사용 설명서 (2026-12-22): <a href="https://www.limxdynamics.com/en/documents/852949782845591552">https://www.limxdynamics.com/en/documents/852949782845591552</a></li>
+<li>[16] Revo 3 사양: <a href="https://www.brainco-hz.com/docs/revolimb-hand/en/revo3/parameters.html">https://www.brainco-hz.com/docs/revolimb-hand/en/revo3/parameters.html</a></li>
+<li>[22] 36Kr Europe, Revo 3 (2026-04-13): <a href="https://eu.36kr.com/en/p/3763199717704456">https://eu.36kr.com/en/p/3763199717704456</a></li>
+<li>[24] DexH13: <a href="https://www.paxini.com/cn/dex/gen2">https://www.paxini.com/cn/dex/gen2</a></li>
+<li>[18] PX3Q 판매 페이지: <a href="https://aifitlab.com/products/paxini-tech-px3q-joint-torque-sensor">https://aifitlab.com/products/paxini-tech-px3q-joint-torque-sensor</a></li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>ZeroErr eRob 제품 페이지·설명서·브로슈어</li><li>Harmonic Drive 카탈로그와 작동 원리 자료</li><li>Benjamin Katz, MIT 석사 논문 (미니 치타 구동기)</li><li>TQ RoboDrive ILM70x10 사양서</li><li>LimX Dynamics 공개 저장소와 TRON 2 사용 설명서</li><li>humanoid.guide 관절 구동기 해설</li><li>MathWorks 「Motor Control, Part 4: Understanding Field-Oriented Control」</li><li>Nandor 외, Actuators 10(9), 203 (2021)</li><li>Oberneder 외, Frontiers in Robotics and AI 11 (2024)</li></ul></section>
+<p class="turn"><a href="actuation.html">← 구동, 제어, 통신</a><a href="tactile.html">촉각과 데이터 수집 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

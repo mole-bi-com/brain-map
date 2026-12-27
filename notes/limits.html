@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한계와 미래 · 공부 노트</title>
+<meta name="description" content="일반화, 가중치와 문맥, 쓰라린 교훈">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 구조와 학습</p>
+<h1>한계와 미래</h1>
+<p class="sub">일반화, 가중치와 문맥, 쓰라린 교훈</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">15.1 DeepSeek-R1의 한계</a></li><li class="l2"><a href="#s2">15.2 구조 축의 미래</a></li><li class="l2"><a href="#s3">15.3 Continual Learning 구현</a></li><li class="l2"><a href="#s4">15.4 Sutton이 남긴 미해결 질문</a></li></ul></details>
+<article class="note">
+<h2 id="s1">15.1 DeepSeek-R1의 한계</h2>
+<ul>
+<li>General capability: function calling, multi-turn, role-playing, JSON</li>
+<li>Language mixing: 영어·중국어만 최적화 → 한국어 질문에 영어 CoT</li>
+<li>Prompt sensitivity: few-shot이 오히려 성능 저하 → zero-shot 권장</li>
+<li>Software engineering: 평가 시간 문제로 large-scale RL 미적용</li>
+</ul>
+<h2 id="s2">15.2 구조 축의 미래</h2>
+<ul>
+<li>Linear vs Sliding window — 어느 쪽이 스케일에서 이길까?</li>
+<li>Harness 설계의 계열별 분화</li>
+<li>NoPE가 표준이 될까?</li>
+<li>Sparsity scaling law의 정립</li>
+</ul>
+<h2 id="s3">15.3 Continual Learning 구현</h2>
+<pre><code>사용 → 경험 버퍼 저장 (RL, 깨어있음)
+     ↓
+  주기적 분석 (rejection sampling, 꿈)
+     ↓
+  LoRA 업데이트 (SFT, 수면)
+     ↓
+  다음 사용에 반영 → 반복</code></pre>
+<ul>
+<li>언제 통합할까? / 무엇을 잊을까? / 새것과 기존것의 균형은?</li>
+</ul>
+<h2 id="s4">15.4 Sutton이 남긴 미해결 질문</h2>
+<h3 id="s5">15.4.1 Context냐 Weights냐 — 미해결 논쟁</h3>
+<pre><code>ICL 진영 (5.3절):
+  경험은 context window로 (320 KB/token)
+  → Kimi K3의 preserved thinking history가 이 방향
+ 
+Sutton 진영 (5.6.8절):
+  경험은 weights로 직접 (continual learning)
+  → &quot;context라는 말 자체가 LLM의 한계에서 나온 것&quot;</code></pre>
+<ul>
+<li><strong>어느 쪽이 이길까?</strong> 아직 답이 없는 질문</li>
+<li>절충안: LoRA가 그 중간 지대인가?</li>
+</ul>
+<h3 id="s6">15.4.1.1 GEN-1.5가 보탠 정량 데이터 4종</h3>
+<p><strong>(a) 적응 비용의 궤적</strong></p>
+<blockquote>
+<p>사전학습이 계속되며 새 태스크 적응 비용이 <strong>수백 → 수십 → 1 gradient step</strong>으로 감소. 최종적으로 <strong>0(순수 in-context)</strong> 까지.</p>
+</blockquote>
+<p><strong>(b) 순서 역전</strong> ⭐</p>
+<blockquote>
+<p>일부 경우 in-context가 같은 데이터로 <strong>1~5 gradient step 학습한 것보다 성능이 높다.</strong></p>
+</blockquote>
+<ul>
+<li>단순히 "context가 싸다"가 아니라 <strong>"같은 정보를 weights에 밀어넣는 게 손해일 수 있다"</strong></li>
+<li>Sutton의 "제대로 된 continual learning이면 그냥 weights로 간다"에 대한 <strong>반대 방향 증거</strong> <strong>(c) 변화의 크기와 방향</strong></li>
+</ul>
+<blockquote>
+<p>10 step 학습 시 가중치 변화량 <strong>0.15% 미만</strong>, 그리고 <strong>태스크별로 방향이 다름</strong>(원문 Figure 4).</p>
+</blockquote>
+<ul>
+<li>5.7절 (LoRA / sparse adaptation) 관점으로 연결 가능 <strong>(d) 프레이밍 이동</strong></li>
+</ul>
+<blockquote>
+<p>원문은 이를 파인튜닝이 아니라 <strong>test-time training</strong>(Akyürek et al. 2024)으로 부르자고 제안. 통상 TTT는 수십 step, GEN-1.5는 1~10 step.</p>
+</blockquote>
+<p><strong>결론 명제</strong></p>
+<blockquote>
+<p>Context와 Weights는 이산적 선택지가 아니라 <strong>연속체(continuum)</strong> 이며, <strong>사전학습 규모가 그 위의 최적점을 context 쪽으로 밀어낸다.</strong></p>
+</blockquote>
+<p>원문 결론부:</p>
+<blockquote>
+<p>아주 적은 연산으로 <strong>모델이 거의 아는 것을 상기시켜주는 것</strong>에 가깝다.</p>
+</blockquote>
+<p>⚠️ <strong>출처 등급</strong>: 1차 출처는 generalistai.com/blog/gen-1.5 (2026.08.19) — <strong>회사 자체 블로그, 미검증</strong>.</p>
+<hr />
+<h3 id="s7">15.4.2 좋은 일반화를 유도하는 알고리즘</h3>
+<ul>
+<li>Sutton: 그런 알고리즘은 <strong>현대 딥러닝에 없다</strong></li>
+<li>Catastrophic forgetting = 나쁜 일반화의 증거</li>
+<li><strong>연구 공백</strong>: gradient descent는 문제를 풀 뿐, 잘 일반화하게 만들지 않음</li>
+<li>Transfer를 task 간이 아니라 <strong>state 간</strong>으로 재정의하면 달라질까?</li>
+<li><strong>같은 학습 절차가 외우기도, 일반화도 한다 (Welch Labs 「What the Books Get Wrong about AI」)</strong>: 2016년 구글 브레인 논문(Zhang 외, 「Understanding Deep Learning Requires Rethinking Generalization」)은 CIFAR와 ImageNet의 정답 라벨을 완전히 무작위로 섞어 학습시켰다. 배울 패턴이 없으니 외우는 수밖에 없는데, 깊은 모델은 정규화를 켠 채로도 CIFAR 학습 이미지 5만 장을 완벽히, ImageNet 약 130만 장도 거의 다 외웠다(영상이 전하는 논문 결과). 시험 성적은 찍기 수준이었다. 그런데 정답 라벨로 돌리면 같은 모델·같은 절차가 일반화되는 패턴을 배운다. "정규화가 과적합을 막는다"는 교과서 설명으로는 이 둘을 함께 설명할 수 없다는 것이 영상의 요지이고, Sutton의 "경사하강법은 잘 일반화하게 만드는 장치가 아니다"와 같은 자리를 가리킨다. 20장 8절의 그로킹(외운 뒤 10,400걸음에야 일반화)도 같은 질문의 작은 예다.</li>
+</ul>
+<h3 id="s8">15.4.3 분산 학습과 오염(Corruption) 문제</h3>
+<ul>
+<li><strong>Sutton이 제기한 새 문제</strong>
+<pre><code>AI가 연산 자원을 더 얻으면:
+  (a) 자기를 더 똑똑하게 만들까?
+  (b) 복사본을 떠나보내 뭔가 배워오게 할까?</code></pre></li>
+<li><strong>재통합의 위험</strong>
+<blockquote>
+<p>밖에서 가져온 것을 내 사고에 편입시키면, 그것이 나를 <strong>장악하거나 변질시킬</strong> 수 있다. 지식의 증분이 아니라 파괴가 될 수 있다.</p>
+</blockquote></li>
+<li>이건 <strong>디지털 지능 시대의 사이버보안</strong> 문제</li>
+<li>실무적 함의: multi-agent, model merging, distillation에서 "무엇을 받아들일 것인가"의 검증 문제</li>
+</ul>
+<h3 id="s9">15.4.4 Bitter Lesson의 유효기간</h3>
+<ul>
+<li>Sutton 본인의 말:
+<blockquote>
+<p>Bitter Lesson은 <strong>특정 시기 70년에 대한 경험적 관찰</strong>일 뿐이다. 다음 70년에도 적용되리란 보장은 없다.</p>
+</blockquote></li>
+<li>AI 연구자가 연산과 함께 선형 증가하는 시대에는 "장인적 튜닝"이 다시 합리적일 수 있는가?</li>
+<li><strong>에세이 자체 (Welch Labs 「Can humans make AI any better?」)</strong>: 2019년 3월 Sutton의 「The Bitter Lesson」은 음성 인식 Harpy가 은닉 마르코프 모델로 밀려난 일을 "70년 AI 연구의 가장 큰 교훈"의 한 예로 든다. 계산을 활용하는 일반적인 방법이 결국 큰 차이로 이기고, 사람의 지식을 넣으면 처음엔 돕다가 나중엔 방해가 된다는 것이다. 몇 주 앞서 나온 GPT-2(트랜스포머 + 다음 토큰 예측 + 막대한 계산)가 그 교훈의 실현처럼 보였다는 것이 영상 제작자의 회고다. 위 Sutton 본인의 단서("특정 70년의 관찰")와 함께 읽는다.</li>
+<li><strong>연산이 어디로 가나: 사전학습에서 RL로 (AI Frontier 2030 스케일링 아티클 5장, SemiAnalysis 추정 보도)</strong>
+<ul>
+<li>연산 구성(사전학습 / RL / 추론)은 2024년 1분기 67% / 5% / 29%였고, 2026년 4분기(추정)에는 7% / 54% / 38%다.</li>
+<li>학습 토큰은 연 1.6배 느는데 연산은 연 5배 는다. 그 차이를 RL이 가져간다.</li>
+<li>대신 정보 효율은 낮다. 사전학습은 토큰당 3비트를 주지만, RL은 1만 토큰당 1비트도 안 된다(Toby Ord).</li>
+<li>이것이 Sutton의 "경험의 시대"가 숫자로 나타난 모습인지가 열린 질문이다. 전력·칩 쪽 제약은 35장 7.5에 있다.</li>
+</ul></li>
+</ul>
+<hr />
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Generalist AI, GEN-1.5 블로그 (generalistai.com/blog/gen-1.5, 2026-08-19)</li><li>Richard Sutton, &quot;The Bitter Lesson&quot; (2019)과 인터뷰 발언</li><li>Welch Labs, &quot;What the Books Get Wrong about AI [Double Descent]&quot; (https://youtu.be/z64a7USuGX0)</li><li>Welch Labs, &quot;Can humans make AI any better?&quot; (https://youtu.be/2hcsmtkSzIw)</li><li>AI Frontier 2030 스케일링 아티클 (SemiAnalysis 추정, Toby Ord 인용)</li></ul></section>
+<p class="turn"><a href="training.html">← LLM은 어떻게 배우나</a><a href="inference-cost.html">양자화와 추론 경제학 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>현대화 개조 · 공부 노트</title>
+<meta name="description" content="SwiGLU, RoPE, GQA를 하나씩 바꿔 끼우기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>현대화 개조</h1>
+<p class="sub">SwiGLU, RoPE, GQA를 하나씩 바꿔 끼우기</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s12">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s14">3부. 정리와 점검</a></li></ul></details>
+<article class="note">
+<p>18장 microgpt는 GPT-2 방식(ReLU MLP, 학습형 위치표, 헤드마다 따로인 K·V)이다. 3장에서 본 요즘 모델의 부품 넷(SwiGLU, RoPE, NoPE, GQA)을 하나씩 넣어 같은 조건으로 학습하고, 각 개조가 성능을 올렸는지 비용을 줄였는지 판정한다. 값은 모두 직접 쟀다.</p>
+<blockquote>
+<p>새 부품은 모델을 더 똑똑하게 하나, 더 싸게 하나? 처음 보는 길이에서 무너지지 않는 위치 표현은?</p>
+</blockquote>
+<h3 id="s1">용어 대조표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>한국어</th>
+<th>English</th>
+<th>中文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>게이트 선형 단위</td>
+<td>SwiGLU (gated linear unit)</td>
+<td>门控线性单元</td>
+</tr>
+<tr>
+<td>회전 위치 임베딩</td>
+<td>RoPE (rotary position embedding)</td>
+<td>旋转位置编码</td>
+</tr>
+<tr>
+<td>위치 인코딩 없음</td>
+<td>NoPE</td>
+<td>无位置编码</td>
+</tr>
+<tr>
+<td>그룹 질의 어텐션</td>
+<td>GQA (grouped-query attention)</td>
+<td>分组查询注意力</td>
+</tr>
+<tr>
+<td>다중 질의 어텐션</td>
+<td>MQA (multi-query attention)</td>
+<td>多查询注意力</td>
+</tr>
+<tr>
+<td>외삽</td>
+<td>extrapolation</td>
+<td>外推</td>
+</tr>
+<tr>
+<td>기록표</td>
+<td>ablation table</td>
+<td>消融记录表</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s2">0부. 큰 그림</h2>
+<p>3장 3.7절의 질문, "이 기법들은 성능을 올렸나, 연산을 줄여 스케일을 가능하게 했나"를 작은 모델에서 직접 잰다. 규칙은 하나다. 한 번에 하나만 바꾸고 나머지(데이터, seed 42, 1,000스텝, Adam 설정)는 그대로 둔다.</p>
+<h2 id="s3">1부. 이야기</h2>
+<h3 id="s4">1장. 기록표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>개조</th>
+<th>파라미터</th>
+<th>토큰당 KV 숫자</th>
+<th>마지막 100스텝 평균</th>
+<th>held-out</th>
+<th>기준 대비</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기준 (ReLU·학습형 위치·MHA)</td>
+<td>4,192</td>
+<td>32</td>
+<td>2.2761</td>
+<td>2.3579</td>
+<td>+0.0000</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SwiGLU</td>
+<td>4,160</td>
+<td>32</td>
+<td>2.2834</td>
+<td>2.3622</td>
+<td>+0.0043</td>
+<td>성능 차이 없음 · 효율 개선</td>
+</tr>
+<tr>
+<td>RoPE</td>
+<td>3,936</td>
+<td>32</td>
+<td>2.2701</td>
+<td>2.3501</td>
+<td>-0.0078</td>
+<td>성능 차이 없음 · 효율 개선</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>3,936</td>
+<td>32</td>
+<td>2.2890</td>
+<td>2.3781</td>
+<td>+0.0202</td>
+<td>성능 하락 · 효율 개선</td>
+</tr>
+<tr>
+<td>GQA (KV 헤드 2)</td>
+<td>3,936</td>
+<td>16</td>
+<td>2.2829</td>
+<td>2.3655</td>
+<td>+0.0076</td>
+<td>성능 차이 없음 · 효율 개선</td>
+</tr>
+<tr>
+<td>MQA (KV 헤드 1)</td>
+<td>3,808</td>
+<td>8</td>
+<td>2.2848</td>
+<td>2.3618</td>
+<td>+0.0039</td>
+<td>성능 차이 없음 · 효율 개선</td>
+</tr>
+</tbody>
+</table></div>
+<p>판정 규칙: held-out 차이가 ±0.01보다 작으면 '성능 차이 없음'이다(seed 하나만 돌려 그보다 작은 차이는 우연과 구분할 수 없다). 파라미터나 토큰당 KV 숫자가 줄면 '효율 개선'을 붙인다.</p>
+<h3 id="s5">2장. SwiGLU</h3>
+<p>ReLU MLP <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">u</mi></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>W</mi><mn>1</mn></msub><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">W_2\,\mathrm{relu}(W_1x)</annotation></semantics></math> 대신 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">u</mi></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>W</mi><mi>g</mi></msub><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>⊙</mo><msub><mi>W</mi><mn>1</mn></msub><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">W_2(\mathrm{silu}(W_g x) \odot W_1 x)</annotation></semantics></math></span>를 쓴다. 행렬이 셋이라 숨은 크기를 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>8</mn><mi>d</mi><mi>/</mi><mn>3</mn><mo>=</mo><mn>42</mn></mrow><annotation encoding="application/x-tex">8d/3 = 42</annotation></semantics></math>로 줄여 MLP 숫자를 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>42</mn><mo>×</mo><mn>16</mn><mo>=</mo><mn>2</mn><mo>,</mo><mn>016</mn></mrow><annotation encoding="application/x-tex">3 \times 42 \times 16 = 2,016</annotation></semantics></math></span>개로 기존 2,048개와 비슷하게 맞췄다.</p>
+<p>ReLU든 SiLU든 활성화 함수 자리는 비울 수 없다. 비우면 두 행렬 곱이 행렬 하나로 합쳐져 MLP가 층 하나짜리 선형 변환이 된다. 아래 그림은 이 붕괴를 식으로 전개한 것이다(1장 노트의 6장에도 있다). SwiGLU는 활성화 자리에 "문(gate)" 하나를 더 둔 것이다.</p>
+<p><img src="../img/notes/build-modern/wl_port_linear_collapse-199.webp" width="1280" height="720" alt="두 선형층의 붕괴 (Welch Labs의 식 장면을 옮겨 그림)" loading="lazy"></p>
+<h3 id="s6">3장. RoPE와 NoPE</h3>
+<p>RoPE는 q와 k를 위치만큼 돌려 내적이 상대 거리에만 달리게 한다(3장 3.6절, CME295 2강 [1:02–1:08]). NoPE는 위치 정보를 아예 넣지 않고 인과 마스크가 위치를 품는다는 데 건다. 둘 다 위치표 wpe 256개가 필요 없다. 둘의 held-out 차이는 0.03이다(RoPE 2.3501, NoPE 2.3781).</p>
+<h4 id="s7">RoPE 헤드는 실제로 거리를 골라 보나</h4>
+<p>헤드 폭이 4라 RoPE의 회전 짝은 둘이다. 각도 속도는 1과 0.01 라디안/칸이다. 빠른 짝은 6.28칸마다 한 바퀴 돌고, 느린 짝은 16칸 창 전체에서 0.15 라디안만 돈다. 같은 시드로 RoPE와 NoPE를 다시 학습해 가중치를 저장했다(held-out이 처음 실행과 소수점 끝자리까지 같다). 그 뒤 이름 500개에서 거리 d만큼 앞 글자에 준 평균 주의를, 골고루 볼 때의 값으로 나눴다. 1보다 크면 그 거리를 더 본다는 뜻이다. BOS(시작 표시)로 가는 주의는 따로 셌다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>헤드</th>
+<th>거리 1 · 2 · 3 · 4 · 5 의 배율</th>
+<th>가장 선호한 거리</th>
+<th>BOS로 간 주의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RoPE</td>
+<td>0</td>
+<td>1.45 · 0.42 · 1.03 · 1.06 · 1.11</td>
+<td>1 (1.45배)</td>
+<td>40%</td>
+</tr>
+<tr>
+<td>RoPE</td>
+<td>1</td>
+<td>0.15 · 0.50 · 2.40 · 3.29 · 1.34</td>
+<td>4 (3.29배)</td>
+<td>44%</td>
+</tr>
+<tr>
+<td>RoPE</td>
+<td>2</td>
+<td>0.39 · 0.60 · 1.09 · 1.47 · 0.92</td>
+<td>4 (1.47배)</td>
+<td>55%</td>
+</tr>
+<tr>
+<td>RoPE</td>
+<td>3</td>
+<td>0.92 · 0.75 · 0.81 · 1.26 · 1.18</td>
+<td>4 (1.26배)</td>
+<td>38%</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>0</td>
+<td>0.67 · 0.71 · 0.73 · 0.78 · 0.73</td>
+<td>4 (0.78배)</td>
+<td>53%</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>1</td>
+<td>1.07 · 1.00 · 0.89 · 0.85 · 0.73</td>
+<td>1 (1.07배)</td>
+<td>42%</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>2</td>
+<td>0.85 · 0.92 · 0.91 · 0.89 · 0.96</td>
+<td>5 (0.96배)</td>
+<td>45%</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>3</td>
+<td>0.89 · 0.77 · 0.74 · 0.83 · 0.77</td>
+<td>1 (0.89배)</td>
+<td>50%</td>
+</tr>
+</tbody>
+</table></div>
+<p>RoPE 헤드 1번은 4칸 앞 글자를 골고루 볼 때보다 3.29배 더 봤다. NoPE 헤드는 가장 높은 배율도 1.07배라 거리를 거의 구분하지 않았다. 위치 정보가 없으면 거리를 고를 수단이 없다는 예상과 맞는다. 두 방식 모두 주의의 38%~55%가 BOS로 갔다. 배율이 대부분 1보다 작은 것은 이 몫이 빠졌기 때문이다.</p>
+<h4 id="s8">층간 KV 공유</h4>
+<p>층을 2개로 늘리고, 둘째 층이 자기 K·V를 만들지 않고 첫째 층이 캐시에 넣은 K·V를 그대로 읽게 했다. 파라미터는 7,264개에서 6,752개로(둘째 층의 wk·wv 512개가 사라진다), 토큰당 KV 캐시는 64개에서 32개로 줄었다. 시드를 바꾸면 held-out 이름 묶음도 바뀌므로 같은 시드끼리만 비교한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>시드</th>
+<th>2층 기본 held-out</th>
+<th>2층 KV 공유 held-out</th>
+<th>차이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>42</td>
+<td>2.3553</td>
+<td>2.3597</td>
+<td>+0.0043</td>
+</tr>
+<tr>
+<td>43</td>
+<td>2.3639</td>
+<td>2.3646</td>
+<td>+0.0007</td>
+</tr>
+</tbody>
+</table></div>
+<p>캐시를 절반으로 줄인 대가는 held-out 손실 증가로, 시드 42에서 +0.0043, 시드 43에서 +0.0007로 둘 다 0.01보다 작았다. 한 스텝 시간은 88%~89%로 줄었다(스칼라 구현 기준). 판정은 GQA와 같은 효율 개선이다. 참고로 1층 기준선(시드 42)의 held-out은 2.3579라, 이 데이터에서는 층을 하나 더 쌓아도 이득이 작다.</p>
+<h3 id="s9">4장. 외삽 16 → 32</h3>
+<p>학습은 이름 하나씩(위치 0~15)만 했다. 이름을 BOS로 이어 32칸을 만든 100줄로 위치별 손실을 쟀다. 학습형 위치표는 16번째 칸부터 표가 없어 잴 수 없다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>위치 0~15 손실</th>
+<th>위치 16~31 손실</th>
+<th>토큰 수 (앞/뒤)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RoPE</td>
+<td>2.6526</td>
+<td>2.8533</td>
+<td>1,600 / 1,600</td>
+</tr>
+<tr>
+<td>NoPE</td>
+<td>2.6367</td>
+<td>2.8492</td>
+<td>1,600 / 1,600</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 방식 모두 뒤쪽 칸에서 손실이 올랐다(RoPE +0.2007, NoPE +0.2124). 오른 폭은 비슷하다. 이 데이터는 이름 단위라 멀리 볼 필요가 없는 과제다. 그래서 위치 16~31에서도 크게 무너지지 않을 수 있다. 3장의 "학습 범위를 넘으면 무너진다"는 긴 문서를 다루는 모델의 이야기이고, 여기서는 확인하지 못했다.</p>
+<h3 id="s10">5장. GQA와 MQA</h3>
+<p>질의 헤드 4개가 KV 헤드 2개(GQA) 또는 1개(MQA)를 나눠 쓴다. 토큰마다 쌓는 숫자가 32 → 16 → 8개로 줄고, 절감률은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>g</mi><mi>/</mi><mi>h</mi><mo>=</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>/</mi><mn>4</mn><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">1 - g/h = 1 - 2/4 = 50%</annotation></semantics></math>다(CME295 2강 [1:13–1:17]).</p>
+<h3 id="s11">슬라이딩 윈도우: 층을 쌓으면 넓어지는 눈</h3>
+<p>CME295 2강에 나오는, 슬라이딩 윈도우가 층을 쌓으면 넓어지는 수용영역을 확인한 실험이다. 각 토큰이 자기와 앞의 w − 1개만 보게 가리면(창 폭 w), 한 층에서는 w칸만 본다. 그런데 다음 층의 토큰은 이미 앞 w칸을 섞은 토큰들을 보므로, L층 뒤 마지막 출력은 입력의 L(w − 1) + 1칸까지 닿는다. 길이 64, 폭 16의 무작위 어텐션 층(잔차 연결 있음)을 쌓고, 마지막 출력의 기울기가 0이 아닌 입력 위치를 autograd로 셌다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>창 폭 w</th>
+<th>1층</th>
+<th>2층</th>
+<th>4층</th>
+<th>8층</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>2</td>
+<td>3</td>
+<td>5</td>
+<td>9</td>
+</tr>
+<tr>
+<td>4</td>
+<td>4</td>
+<td>7</td>
+<td>13</td>
+<td>25</td>
+</tr>
+<tr>
+<td>8</td>
+<td>8</td>
+<td>15</td>
+<td>29</td>
+<td>57</td>
+</tr>
+</tbody>
+</table></div>
+<p>w = 2, 4, 8과 L = 1~8의 24개 모두 공식과 정확히 같았다(float64). float32로 재면 w = 2, L = 7과 w = 4, L = 8에서 한 칸이 모자랐다. 가장 먼 입력은 여러 층의 softmax 가중치를 곱한 경로로만 닿아 기울기가 너무 작아져 0이 된 것이다. 닿을 수 있다는 것과 실제로 크게 기여한다는 것은 다르다. 예로 창 4,096, 32층이면 닿는 거리는 32 × 4,095 + 1 = 131,041칸이다(계산, 특정 모델의 값이 아니다).</p>
+<h2 id="s12">2부. 두 번째 읽기</h2>
+<h3 id="s13">6장. 이 결과를 어떻게 읽나</h3>
+<p>seed 하나, 1,000스텝, 이름 데이터라는 조건에서는 성능 차이가 작게 나오는 것이 자연스럽다. 이 장의 결론은 "어느 개조가 이긴다"가 아니라 "같은 성능을 내면서 무엇이 줄었나"를 기록하는 습관이다. 큰 모델에서 GQA와 MLA(2장 2.5절)가 중요한 이유는 KV cache가 문맥 길이에 비례해 커지기 때문이고(3장 3.8), 이 작은 실험의 표에서도 그 칸이 줄어드는 것을 볼 수 있다.</p>
+<h2 id="s14">3부. 정리와 점검</h2>
+<h3 id="s15">통과 기준</h3>
+<p>각 개조를 성능 개선 vs 효율 개선으로 판정한 표 1장 → 1장의 기록표.</p>
+<h3 id="s16">확인문제</h3>
+<ol type="1">
+<li>헤드 8개, KV 헤드 2개인 GQA의 KV 절감률은? (답: 75%)</li>
+<li>SwiGLU의 숨은 크기를 4d가 아니라 8d/3으로 잡는 이유는?</li>
+<li>학습형 위치표로는 왜 16칸 이후를 잴 수 없나?</li>
+<li>차이가 0.005인 두 실험을 "개선"이라 부르면 안 되는 이유는?</li>
+<li>창 폭 8, 6층이면 마지막 토큰은 몇 칸 앞까지 닿나? 그 먼 칸의 영향이 작은 이유는? (답: 43칸)</li>
+</ol>
+<h3 id="s17">부록 A. 측정 조건</h3>
+<p>각 1,000스텝, seed 42. held-out은 seed 42로 섞은 뒤 마지막 이름 500개. 기준 실험의 마지막 100스텝 평균 2.2761은 18·19장과 같다.</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li><li>Andrej Karpathy, microgpt</li><li>Welch Labs, How Models Learn 시리즈 (식 장면)</li></ul></section>
+<p class="turn"><a href="build-attention.html">← Attention 해부</a><a href="build-moe.html">MoE 이식 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
