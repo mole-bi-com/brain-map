@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 모델을 갖는다는 것: 개인 소버린 모델 · 공부 노트</title>
+<meta name="description" content="열린 가중치를 내 기계에 두고, 내 자료로 고치고, 내 시험지로 재기">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html" aria-current=page>LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../llm.html">LLM</a> / 직접 만들며 배우기</p>
+<h1>내 모델을 갖는다는 것: 개인 소버린 모델</h1>
+<p class="sub">열린 가중치를 내 기계에 두고, 내 자료로 고치고, 내 시험지로 재기</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 닥터의 생각에 대한 답</a></li><li class="l2"><a href="#s4">3. 지도: 섞어 쓰는 일곱 말의 자리</a></li><li class="l2"><a href="#s6">4. 핵심 카드: 소버린 모델</a></li><li class="l2"><a href="#s9">5. 무엇을 안에 넣고 무엇을 밖에 두나</a></li><li class="l2"><a href="#s10">6. 만드는 길: 일곱 걸음</a></li><li class="l2"><a href="#s11">7. 누구에게 배워도 되나: 면허와 약관</a></li><li class="l2"><a href="#s14">8. 2027년: 무엇이 참이어야 하나</a></li><li class="l2"><a href="#s15">9. 글의 주장과 원문</a></li><li class="l2"><a href="#s17">10. 양쪽의 가장 강한 말</a></li><li class="l2"><a href="#s18">11. 가가 가인 줄 알기, 그리고 다른 놈</a></li><li class="l2"><a href="#s19">12. 확실히 이해했나</a></li><li class="l2"><a href="#s20">13. 확인하지 못한 것</a></li><li class="l2"><a href="#s21">14. 우리 자료에 더하면 좋을 곳 (제안, 아직 고치지 않음)</a></li><li class="l2"><a href="#s22">부록. 계산 전제</a></li><li class="l2"><a href="#s23">출처</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>LLM 41장(교사 라벨 → LoRA → 양자화 → 내 기계)의 마지막 소절 41.9 뒤에 잇는 노트 (2026-12-29). 출발점: "방법만 알면 개인도 개인의 소버린 모델을 만들 수 있는 미래가 27년엔 올 거 같아." 그리고 함께 붙여 준 글(팔란티어, 앤트로픽, AME 이야기). 글의 주장은 원문과 하나씩 맞춰 봤다(9절).</p>
+<p><strong>먼저 밝힐 것:</strong> 이 노트는 앤트로픽(Anthropic)이 만든 Claude로 썼다. 앤트로픽은 이 이야기의 당사자다. 그래서 양쪽의 가장 강한 주장을 나란히 적고 편을 들지 않았다(10절).</p>
+<p>표시: ✅ 원문에서 그렇게 적힌 것을 확인 / 📏 제3자나 개인이 잰 값 / 🏢 회사가 스스로 낸 값 / 🟡 기사나 요약으로 읽음 / 🧮 우리 계산 / 💭 해석이나 전망 / ❓ 확인 못 함</p>
+</blockquote>
+<p><strong>읽는 순서:</strong> 1절을 먼저 풀고 → 2절에 답이 있다 → 3~6절이 방법 → 7~8절이 증류의 허락과 2027년 → 9~10절이 글의 검증이다.</p>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>개인의 소버린 모델은 <strong>남이 만든 열린 가중치를 내 기계에 두고, 내 자료로 고치고, 내 시험지로 재는 것</strong>이다. 이것은 2026년에 이미 된다. 2027년에 달라지는 것은 가능 여부가 아니라 <strong>품질</strong>이고, 가장 모자란 것은 방법이 아니라 <strong>내 정답 자료와 내 시험지</strong>다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>내 모델을 가지려면 처음부터 학습해야 한다.</li>
+<li>내 노트 300만 토큰을 미세조정으로 넣으면 모델이 그 내용을 외운다.</li>
+<li>증류는 미세조정과 다른 학습 방법이다.</li>
+<li>Apache 2.0이 붙은 모델이면 무엇으로 만들었든 마음 놓고 써도 된다.</li>
+<li>오픈웨이트는 오픈소스다.</li>
+<li>36문제 시험에서 34개를 맞힌 모델은 32개를 맞힌 모델보다 낫다.</li>
+<li>노트북 모델은 모든 면에서 최전선보다 1년쯤 늦다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 받아서 고치는 길이 있다. 처음부터는 쓸 만한 수준이 천만 달러다. → 4절</li>
+<li><strong>X.</strong> 말투와 형식은 잘 배우지만 새 사실은 더디게 배우고, 억지로 넣으면 지어내기가 는다. → 5절</li>
+<li><strong>X.</strong> 증류는 "정답을 어디서 얻었나"의 답이다. 학습은 대개 똑같은 미세조정이다. → 3절</li>
+<li><strong>X.</strong> 가중치의 면허와, 그 가중치를 만든 재료의 약관은 따로다. → 7절</li>
+<li><strong>X.</strong> 숫자 파일만 준 것과 만드는 법까지 준 것은 다르다. → 7절</li>
+<li><strong>X.</strong> 두 문제 차이는 우연으로도 흔하다(p = 0.67). → 6절</li>
+<li><strong>X.</strong> 코딩은 5~7개월, 외운 지식은 약 28개월 늦다. → 8절</li>
+</ol>
+</details>
+
+<hr />
+<h2 id="s3">2. 닥터의 생각에 대한 답</h2>
+<p><strong>방향은 맞다. 고칠 곳은 두 군데다.</strong> 때가 2027년이 아니라 이미 왔고, "방법만 알면"에는 두 가지가 빠져 있다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>할 수 있나</th>
+<th>2026년 12월</th>
+<th>2027년 💭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>열린 모델을 내 맥에서, 인터넷 없이 돌리기</td>
+<td><strong>된다</strong></td>
+<td>더 좋은 모델로 된다</td>
+</tr>
+<tr>
+<td>내 글로 말투, 형식, 일하는 순서를 가르치기</td>
+<td><strong>된다.</strong> 몇 달러에서 하룻밤</td>
+<td>더 쉬워진다</td>
+</tr>
+<tr>
+<td>좁은 일 하나에서 최전선 모델을 이기기</td>
+<td><strong>될 때가 있다.</strong> 정답이 많아야 한다</td>
+<td>같다. 정답 수가 정한다</td>
+</tr>
+<tr>
+<td>두루 잘하는 비서로 최전선과 나란히</td>
+<td><strong>안 된다</strong></td>
+<td><strong>2026년 중반의 최전선쯤</strong>까지. 그때의 최전선은 더 앞에 있다</td>
+</tr>
+<tr>
+<td>세상 지식을 두루 외운 작은 모델</td>
+<td>안 된다</td>
+<td>안 될 것이다. 검색으로 메운다</td>
+</tr>
+<tr>
+<td>쓸 만한 모델을 혼자 처음부터</td>
+<td>안 된다</td>
+<td>안 될 것이다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>빠진 두 가지는 정답과 시험지다.</strong> 팔란티어가 자랑한 사례를 보면 안다. 40억 파라미터짜리 네모트론이 건설회사의 질의서 분류에서 훨씬 큰 모델들을 이겼다. 그 뒤에는 현장에서 쌓인 <strong>질의서 10만 건 이상</strong>이 있었다 🟡[1]. 방법은 공개되어 있고 값도 싸다. 10만 건은 그 회사에만 있다.</p>
+<p>그래서 문장을 이렇게 고쳐 쓰면 정확하다.</p>
+<blockquote>
+<p><strong>"내 일의 정답을 모아 둔 개인은, 2027년이면 2026년 중반 최전선급의 바탕 위에 자기 모델을 가질 수 있다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="s4">3. 지도: 섞어 쓰는 일곱 말의 자리</h2>
+<p>"내 모델을 만들었다"는 말에는 서로 다른 일곱 가지가 섞여 있다.</p>
+<p><img src="../img/notes/sovereign-model/1_-_-_-493.webp" width="1280" height="729" alt="일곱 말의 자리" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 파란 칸은 모델의 숫자를 바꾸는 일, 주황 칸은 숫자를 그대로 두고 둘레를 바꾸는 일이다. 회색 둘은 <strong>다른 물음의 답</strong>이라 어느 칸과도 함께 쓰인다.</li>
+</ul>
+<p><strong>📍 분류.</strong> 나누는 기준은 "무엇을 바꾸나" 하나다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대분류</th>
+<th>중분류</th>
+<th>바꾸는 양</th>
+<th>우리 장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>모델 안</strong> (가중치)</td>
+<td>처음부터 학습 (training from scratch)</td>
+<td>전부</td>
+<td>18, 23</td>
+</tr>
+<tr>
+<td></td>
+<td>이어서 사전학습 (continued pretraining)</td>
+<td>전부, 조금씩</td>
+<td>4</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>미세조정</strong> (fine-tuning), 대표는 LoRA</td>
+<td>0.2 %쯤의 덧댐</td>
+<td>24, 41.4</td>
+</tr>
+<tr>
+<td><strong>모델 밖</strong></td>
+<td><strong>검색과 기억</strong> (retrieval, memory)</td>
+<td>입력에 붙는 쪽지</td>
+<td>15.4.1, 44.4</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>에이전트 층</strong> (agent layer)</td>
+<td>도구, 순서, 검사</td>
+<td>42, 44</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>다른 물음</th>
+<th>답의 보기</th>
+<th>우리 장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정답을 어디서 얻나</td>
+<td>사람의 글 / 채점 규칙(강화학습) / <strong>다른 모델의 답 = 증류</strong>(distillation)</td>
+<td>10, 25, 41.2</td>
+</tr>
+<tr>
+<td>어디서 돌리나</td>
+<td><strong>내 기계 = 로컬</strong>(local) / 빌린 GPU / 남의 API</td>
+<td>16.3, 44</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>예 하나로 묶기.</strong> 41장의 중고폰 정규화기는 "큰 모델의 답으로(증류) 0.8B에 LoRA를 걸어(미세조정) 브라우저에서(로컬) 돌리고, 근거 검사와 카탈로그를 붙인(모델 밖)" 것이다. 네 낱말이 한 물건에 다 들어 있다. AME는 어디일까? 숫자를 바꾸지 않으므로 <strong>모델 밖</strong>이다. 모델을 만드는 기술이 아니라 모델에 붙이는 기술이다.</p>
+<h3 id="s5">왜 41장의 소절인가</h3>
+<ul>
+<li>41장만이 교사 라벨, LoRA, 양자화, 내 기계까지 <strong>한 줄로</strong> 간다. 소버린 모델은 이 줄에서 과제를 "중고폰"에서 "내 일"로 바꾼 것이다. 41.9가 바로 그 예고였다.</li>
+<li>10장(증류), 16장(양자화와 비용), 15.4.1(맥락이냐 가중치냐)은 이 노트의 재료이고 이미 끝난 장이다.</li>
+<li>새 장을 만들지 않은 까닭: 11월에 에이전트 자료를 검토할 때 새 장 대신 있는 장을 보강하기로 했고, 개념은 모두 있는 장에 제자리가 있다. 뉴스 때문에 서랍을 늘리면 다음에 찾기 어렵다.</li>
+</ul>
+<hr />
+<h2 id="s6">4. 핵심 카드: 소버린 모델</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 남이 끊거나 바꾸거나 들여다볼 수 없는 모델. 다섯 칸으로 잰다.</p>
+</blockquote>
+<p><strong>💡 직관.</strong> 최전선 모델을 구독하는 것은 <strong>호텔</strong>이다. 시설은 최고지만 규칙과 값과 열쇠는 호텔 것이다. 오픈웨이트를 받아 쓰는 것은 <strong>조립식 집을 사서 내 땅에 놓는 것</strong>이다. 벽은 공장에서 왔지만 열쇠는 내 것이고 방은 내가 고친다. 처음부터 학습하는 것은 <strong>벽돌 공장부터 짓는 것</strong>이다.</p>
+<p><strong>📘 정확히.</strong> 여러 회사가 저마다 다르게 쓰는 말이라 이 노트에서는 다섯 물음으로 정한다 💭.</p>
+<p><img src="../img/notes/sovereign-model/4_-_-_-494.webp" width="1280" height="679" alt="소버린 다섯 칸" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 파란 상자가 이 노트가 권하는 자리다. 마지막 칸이 반만 찬 까닭은, 이미 받은 판의 Apache 2.0이나 MIT 허락은 그대로 쓰지만 <strong>다음 판을 열어 줄지는 남이 정하기</strong> 때문이다.</li>
+<li><strong>셋째 줄에 주의:</strong> 싼 모델에 엔진을 붙이고 어려운 물음은 최전선 모델로 넘기는 방식은 값은 싸지만 다섯 칸이 모두 빈다. <strong>싸다와 내 것이다는 다른 말이다.</strong></li>
+</ul>
+<h3 id="s7">🔢 손으로: 층마다 얼마인가</h3>
+<p><img src="../img/notes/sovereign-model/2_-_-495.webp" width="1280" height="551" alt="비용의 절벽" loading="lazy"></p>
+<p><strong>① 처음부터.</strong> 두 끝을 잰다.</p>
+<ul>
+<li>작은 끝: nanochat은 GPT-2급을 H100 8장으로 약 2시간, <strong>48달러</strong>에 만든다 ✅[2]. 온전히 내 것이지만 비서로는 못 쓴다.</li>
+<li>쓸 만한 끝: DeepSeek-V4.1-Flash는 토큰 45조 개를 읽었다 ✅[3]. 학습 연산 ≈ 6 × 활성 파라미터 × 토큰(식 ③의 학습판)으로, <code>6 × 16×10⁹ × 45×10¹² = 4.3×10²⁴ [FLOP]</code> <code>÷ (989×10¹² × 0.35 [FLOP/s]) ÷ 3,600 = 약 350만 [GPU·시간] × 3.21 [$] = 약 1,100만 달러</code> 🧮 H100 한 대로는 약 <strong>400년</strong>이다. 데이터 정리, 실패한 실험, 사후학습은 뺀 값이다.</li>
+</ul>
+<p><strong>② 이어서 사전학습.</strong> 9B에 10억 토큰을 더 읽히는 연산은 GPU 약 43시간, <strong>139달러</strong>다 🧮. 돈은 벽이 아니다. <strong>10억 토큰이 벽이다.</strong> 내 글이 300만 토큰이라면 333배를 더 모아야 한다. 게다가 얻는 만큼 잃는다. 1.25억짜리 작은 모델에 10억 토큰을 더 읽힌 실험에서 지식 시험 하나(MMLU)는 약 8 % 올랐고, 일반 시험 묶음은 2.9 % 내려갔다 📏[4].</p>
+<p><strong>③ 미세조정.</strong> 내 글 300만 토큰을 세 번 읽히면 900만 토큰이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>어디서</th>
+<th>무엇에</th>
+<th>속도나 값</th>
+<th>걸리는 것 🧮</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>맥 스튜디오 M3 Ultra 96GB</td>
+<td>Qwen3.5-9B</td>
+<td>초당 약 300토큰 📏[5]</td>
+<td><strong>8.3시간</strong></td>
+</tr>
+<tr>
+<td>같은 맥</td>
+<td>Qwen3.8-27B</td>
+<td>초당 약 113토큰 📏[5]</td>
+<td><strong>22시간</strong></td>
+</tr>
+<tr>
+<td>빌린 학습 서버 (Tinker)</td>
+<td>Qwen4-35B-A3B</td>
+<td>100만 토큰에 0.65달러 ✅[6]</td>
+<td><strong>5.85달러</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>실측한 사람은 519만 토큰짜리 학습에 13.3시간을 썼다 📏[5]. <code>5.19×10⁶ ÷ 13.3 ÷ 3,600 = 초당 108토큰</code>으로 표와 맞는다 🧮. 27B에 건 덧댐은 4,710만 개, 전체의 0.175 %다. bf16으로 <strong>94 MB</strong>, 사진 몇십 장 크기다 🧮. <strong>내 모델의 "나"는 이 94 MB에 들어간다.</strong></p>
+<p><strong>④ 돌리기.</strong> Muse Glimmer 1.5(30B, 밀집형)의 4비트 판은 맥락 100만 토큰의 메모장까지 합쳐 약 22 GiB, 여유분 2.5~3.5 GiB다 🏢[7].</p>
+<ul>
+<li>식 ①: <code>29.6×10⁹ × 0.5 [B] = 14.8 [GB]</code> = 13.8 GiB.</li>
+<li>식 ②: 전체를 보는 층 13개 × KV 헤드 2 × 차원 128 × (K, V) 2 = 토큰당 값 6,656개. 값 하나에 1바이트면 100만 토큰에 <strong>6.5 GiB</strong>. 더하면 20.3 GiB로 발표값과 가깝다 🧮. 헤드를 32개에서 2개로 줄인 것(16 대 1의 GQA)이 노트북에서 100만 토큰을 가능하게 한다.</li>
+<li>식 ⑤: M5 Pro의 대역폭 307 GB/s ✅[8] ÷ 파일 19 GB ≈ 초당 <strong>16토큰</strong>이 상한이다. 그런데 실측은 <strong>38.3토큰</strong>이다 📏[9]. 식이 틀렸나? 아니다. 메타는 발표한 속도가 <strong>추측 디코딩</strong>(speculative decoding, 작은 모델이 여러 토큰을 미리 찍고 큰 모델이 한 번에 검사)을 쓴 값이라고 적었다 🏢[7]. 이 실측도 그랬다면 한 번 읽어 두세 토큰을 내므로 2.4배가 설명된다 💭. <strong>식 ⑤의 상한은 "한 번 읽어 한 토큰"일 때의 상한이다.</strong></li>
+</ul>
+<p><strong>값으로만 보면 로컬은 손해다.</strong> 48GB 맥북 프로가 약 2,966달러 🟡[10]. 같은 돈이면 더 좋은 V4.1-Flash의 출력을 25억 토큰쯤 산다(100만에 1.20달러 🟡[11]). 맥이 초당 38토큰으로 쉬지 않고 <strong>2년</strong>을 뽑아야 같아진다 🧮. 로컬은 싸서 하는 것이 아니라 <strong>내 것이라서</strong> 한다.</p>
+<h3 id="s8">⚠️ 안다고 착각하기 쉬운 점</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>오픈웨이트를 쓰면 소버린이다</td>
+<td>남의 API로 부르면 자료는 그대로 나간다. 어디서 도느냐가 따로다</td>
+</tr>
+<tr>
+<td>미세조정하면 모델이 똑똑해진다</td>
+<td>좁은 일에 맞춰진다. 엔비디아도 자기 30B가 550B보다 "전반적으로 더 유능하지는 않다"고 적었다 🟡[12]</td>
+</tr>
+<tr>
+<td>소버린이면 안전하다</td>
+<td>보안, 갱신, 고장이 모두 내 일이 된다. 미세조정은 안전장치를 약하게 만들 수도 있다 🟡[13]</td>
+</tr>
+<tr>
+<td>한 번 만들면 끝이다</td>
+<td>바탕 모델은 몇 달이면 낡는다. 덧댐은 <strong>다른 바탕에 옮겨지지 않는다</strong>. 남는 것은 자료와 시험지다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 친구가 "Qwen4를 클라우드 API로 불러 쓰고, 내 문서는 벡터 DB로 붙였으니 소버린 AI를 만들었다"고 한다. 다섯 칸 중 몇 칸이 찼나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>온전히 찬 칸은 없다. 파일은 <b>받을 수 있지만</b> 받지 않았고(반), 끊기면 멈추고(빈칸), 붙인 문서 조각이 질문마다 API로 나간다(빈칸). 고치기와 조건은 반이다. <b>걸리기 쉬운 착각:</b> 검색을 붙이면 자료가 안에 머문다고 여기는 것. 검색은 필요한 조각을 골라 <b>모델이 있는 곳으로 보낸다</b>.</p>
+</details>
+
+<hr />
+<h2 id="s9">5. 무엇을 안에 넣고 무엇을 밖에 두나</h2>
+<p>15.4.1의 물음 "맥락이냐 가중치냐"가 여기서 실제 결정이 된다.</p>
+<blockquote>
+<p><strong>외울 한 줄: 사실은 밖에, 버릇은 안에.</strong></p>
+</blockquote>
+<p><strong>💡 직관.</strong> 신입에게 고객 전화번호부를 외우게 하지 않는다. 책상에 둔다(검색). 대신 전화 받는 말투와 일하는 순서는 몸에 배게 한다(미세조정).</p>
+<p><strong>근거 셋.</strong></p>
+<ol type="1">
+<li>새 사실을 미세조정으로 넣는 실험에서 모델은 새 사실을 <strong>아는 것보다 훨씬 느리게</strong> 배웠다. 그리고 다 배우고 나면 배운 만큼 지어내기가 <strong>비례해서 늘었다</strong> ✅[14].</li>
+<li>외운 지식의 양은 출시일보다 <strong>크기</strong>를 따라간다. 공개 모델 29개에서 파라미터 수가 점수 차이의 약 73 %를 설명했다 📏[9]. 작은 모델은 원래 많이 외우지 못한다.</li>
+<li>작은 자료를 여러 번 읽히면 곧 외워 버린다. 112줄을 일곱 번 읽힌 실험에서 학습 손실은 2.53 → 0.13으로 내려갔지만 처음 보는 글의 손실은 2.64 → 2.53 → <strong>3.00</strong>으로 되레 올랐다. 가장 좋은 판은 절반 지점이었다 📏[5].</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>내가 원하는 것</th>
+<th>넣을 자리</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>내 노트의 숫자, 날짜, 이름</td>
+<td><strong>검색</strong></td>
+<td>바뀌면 파일만 고친다. 출처를 댈 수 있다</td>
+</tr>
+<tr>
+<td>내 노트의 짜임(한 문장 → 분류 → 직관 → …)</td>
+<td>지시문 먼저, 모자라면 <strong>LoRA</strong></td>
+<td>형식은 수백 건으로도 배운다</td>
+</tr>
+<tr>
+<td>한국어와 중국어 용어를 함께 쓰는 버릇</td>
+<td><strong>LoRA</strong></td>
+<td>매번 시키는 말을 줄인다</td>
+</tr>
+<tr>
+<td>판단 기준(무엇을 틀렸다고 보나)</td>
+<td><strong>시험지</strong>와 채점 규칙</td>
+<td>먼저 글로 적을 수 있어야 가르친다</td>
+</tr>
+<tr>
+<td>어제 회의에서 정한 것</td>
+<td><strong>기억 파일</strong></td>
+<td>가중치는 오늘 바꿀 수 없다</td>
+</tr>
+<tr>
+<td>일의 순서, 도구 부르기</td>
+<td><strong>에이전트 층</strong></td>
+<td>코드로 못 박는 편이 확실하다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>🔢 손으로.</strong> 노트 300만 토큰은 512K 맥락의 5.7배라 한 번에 못 넣는다. 500토큰 조각 20개를 골라 붙이면 1만 토큰, 전체의 <strong>0.33</strong> %다 🧮. 그래서 검색의 품질은 "0.33 %를 제대로 골랐나"로 정해진다.</p>
+<p><strong>확인 질문:</strong> 모델이 내 회사의 옛 제품값을 자꾸 말한다. 새 값으로 다시 미세조정할까?</p>
+<details>
+
+<summary>답</summary>
+
+<p>아니다. 값은 바뀌는 사실이므로 검색이나 표로 밖에 둔다. 다시 학습하면 옛 값과 새 값이 섞이고, 다음 달에 또 해야 한다. <b>걸리기 쉬운 착각:</b> 틀린 답을 보면 "덜 배웠다"고 여기는 것. 자리가 틀린 것이다.</p>
+</details>
+
+<hr />
+<h2 id="s10">6. 만드는 길: 일곱 걸음</h2>
+<p><img src="../img/notes/sovereign-model/6_-_-496.webp" width="1280" height="689" alt="일곱 걸음" loading="lazy"></p>
+<p><strong>1. 시험지부터.</strong> 내가 실제로 시키는 일 100가지를 모으고, 답과 채점 규칙을 적는다. 학습 자료와 절대 섞지 않는다. 이것이 없으면 뒤의 여섯 걸음은 좋아졌는지 알 수 없다.</p>
+<blockquote>
+<p>🔢 <strong>몇 문항이면 되나</strong> 🧮. 정답률이 80 %쯤일 때 95 % 오차는 36문항에서 ±13 %p, 100문항에서 ±8 %p, 400문항에서 ±4 %p다. 80 %와 85 %를 확실히 가르려면 한쪽에 약 900문항이 든다. 100문항은 <strong>크게 좋아진 것만</strong> 알아본다. 같은 문항으로 둘을 견주면 조금 더 예민해진다.</p>
+</blockquote>
+<p><strong>2. 바탕 모델을 고른다.</strong> 면허를 먼저 읽고(7절), 그대로 시험지를 풀려 본다. 이 점수가 기준선이다(41.3).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델 (2026-12)</th>
+<th>크기</th>
+<th>면허 ✅</th>
+<th>내 맥에서</th>
+<th>메모</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Muse Glimmer 1.5</strong> (메타)</td>
+<td>30B 밀집</td>
+<td>Apache 2.0 [15]</td>
+<td>32GB부터 🟡[16]</td>
+<td>종합 점수 31~34 🟡🏢. 카드에 한국어 언급이 없다. <strong>직접 재 볼 것</strong></td>
+</tr>
+<tr>
+<td><strong>Qwen4-35B-A3B</strong> (알리바바)</td>
+<td>35B, 활성 약 3.8B + 표 20B</td>
+<td>Apache 2.0 [17]</td>
+<td>64GB 권장 🟡[16]</td>
+<td>빠르다(초당 157토큰 📏[9]). 종합 점수 24 🟡[16]</td>
+</tr>
+<tr>
+<td><strong>Nemotron 3.5 Lightning</strong> (엔비디아)</td>
+<td>30B, 활성 3B</td>
+<td>OpenMDW 1.1 [18]</td>
+<td>30B급</td>
+<td>학습 자료까지 공개. <strong>한국어는 지원 목록에 없다</strong></td>
+</tr>
+<tr>
+<td>Qwen3.5-9B</td>
+<td>9B</td>
+<td>Apache 2.0 [54]</td>
+<td>돌리기는 16GB급, 학습은 최고 17.5 GB 📏[5]</td>
+<td>첫 연습용. 41장의 0.8B 다음 단계</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>3. 검색을 붙인다.</strong> 가중치를 건드리기 전에 노트를 붙여 다시 잰다. 여기서 충분하면 <strong>멈춘다.</strong> 가장 싸고 되돌리기 쉽다.</p>
+<p><strong>4. 정답 자료를 만든다.</strong> 순서대로 귀하다. ① 내가 쓴 좋은 글 ② <strong>모델의 답을 내가 고친 것</strong>(틀리는 바로 그 자리를 가르친다) ③ 허락된 교사 모델의 답을 내가 거른 것. 교사에게 5,000개를 받는 값은 약 <strong>11달러</strong>다(입력 500, 출력 1,500토큰, V4.1-Flash) 🧮. 값보다 거르는 시간이 크다. 열린 교사를 직접 돌리면 답뿐 아니라 <strong>확률 분포</strong>까지 얻으므로 10.2의 온폴리시 증류(on-policy distillation)도 할 수 있다. 닫힌 API는 대개 답만 주어 10.1에 머문다.</p>
+<p><strong>5. LoRA.</strong> 앞의 표에서 고른다. 메모리가 먼저 막는다. 27B 학습은 최고 <strong>57 GB</strong>를 썼고, 9B는 <strong>17.5 GB</strong>였다 📏[5]. 48GB 맥에서는 9B는 되고 27B는 설정을 줄이거나 빌려야 한다 💭. 중간 판을 모두 남기고 시험지로 고른다. 마지막 판이 가장 좋은 판이 아닐 때가 많다.</p>
+<p><strong>6. 합치고 줄인다.</strong> 합친 뒤 bf16에서 바로 4비트로 줄인다. 8비트에 합친 것을 다시 4비트로 줄였더니 배운 것이 거의 사라졌다는 기록이 있다 📏[5]. 줄인 뒤 <strong>시험지를 다시 푼다</strong>(41.5).</p>
+<p><strong>7. 도구와 고리.</strong> 42장과 44장의 일이다. 로컬이라고 안전하지 않다. 웹과 메일을 읽는 순간 남의 글이 지시로 들어온다(44.8). 권한은 읽기부터 준다.</p>
+<p><strong>가장 작은 첫 바퀴</strong> 💭: 시험지 30문항 → 9B 그대로 → 검색 → 내가 고친 답 300개 → LoRA 하룻밤 → 다시 30문항. 두 주말이면 돈다. 목적은 좋은 모델이 아니라 <strong>어느 걸음에서 점수가 올랐는지 적힌 표 한 장</strong>이다.</p>
+<p><strong>자동으로 도는 판.</strong> 카파시(Karpathy)의 autoresearch(2026-03)는 GPU 한 장에서 에이전트가 코드를 고치고 5분 학습하고 나아지면 남기기를 되풀이한다. 하룻밤에 약 100번이다 ✅[19]. 팔란티어의 오토리서치(AutoResearch)도 큰 틀은 같다. 자료를 고르고, 기법을 바꿔 가며 학습하고, 채점해 남긴다 🟡[20]. 그러니 <strong>고리도 비밀이 아니다. 채점할 시험지가 있느냐가 비밀이다.</strong></p>
+<hr />
+<h2 id="s11">7. 누구에게 배워도 되나: 면허와 약관</h2>
+<h3 id="s12">오픈웨이트와 오픈소스</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>주는 것</th>
+<th>비유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>오픈웨이트</strong> (open weight, 开放权重 kāifàng quánzhòng)</td>
+<td>완성된 숫자 파일</td>
+<td>구운 빵</td>
+</tr>
+<tr>
+<td><strong>오픈소스 AI</strong> (open source AI)</td>
+<td>숫자 + 학습 코드 + 자료를 만든 코드 + 나눌 수 있는 자료, 못 나누는 자료는 자세한 설명 ✅[21]</td>
+<td>빵 + 조리법 + 재료 목록</td>
+</tr>
+</tbody>
+</table></div>
+<p>오픈웨이트라도 <strong>면허는 저마다 다르다.</strong> Kimi K3.1 Pro는 파일을 주지만, 모델을 서비스로 파는 회사가 12개월에 2,000만 달러를 넘게 벌면 따로 계약해야 한다. 사용자가 월 1억 명을 넘으면 이름을 화면에 띄워야 한다. 안에서만 쓰면 두 조건이 빠진다 ✅[22]. 개인에게는 걸릴 일이 없지만 "열렸다"가 "조건 없음"은 아니라는 좋은 보기다.</p>
+<h3 id="s13">증류의 허락: 출력으로 다른 모델을 가르쳐도 되나</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>교사</th>
+<th>적힌 것</th>
+<th>개인이 자기 모델을 가르칠 때</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Claude</strong> (앤트로픽)</td>
+<td>이용 정책(2026-12-08 시행): 사전 허락 없이 <strong>출력으로 AI 모델을 학습시키는 것</strong>(증류 포함) 금지 ✅[23]. 도움말(2026-03-16)은 경쟁하지 않는 분류기 같은 도구는 된다고 하면서, 출력을 학습 목표로 쓰는 것은 금지 목록에 둔다 ✅[24]</td>
+<td><strong>허락 없이는 쓰지 않는다.</strong> 도움말의 예외는 경계가 흐리다</td>
+</tr>
+<tr>
+<td><strong>GPT</strong> (오픈AI)</td>
+<td>출력으로 <strong>오픈AI와 경쟁하는 모델</strong>을 만드는 것 금지 ✅[25]. 기업 계약에는 예외가 있다. 남에게 나눠 주지 않는 분류기, 오픈AI 자신의 미세조정 🟡[26]</td>
+<td>말하는 비서를 가르치는 일은 피한다</td>
+</tr>
+<tr>
+<td><strong>Gemini</strong> (구글)</td>
+<td>API 약관이 경쟁 모델 개발을 금지한다고 알려져 있다 🟡[27]. 원문은 열리지 않았다 ❓</td>
+<td>원문을 읽기 전에는 피한다</td>
+</tr>
+<tr>
+<td><strong>DeepSeek-V4.1-Flash</strong></td>
+<td>저장소와 가중치가 MIT ✅[3]</td>
+<td><strong>된다.</strong> 직접 돌리거나, 남이 돌려 주면 그 회사의 약관도 본다</td>
+</tr>
+<tr>
+<td><strong>Muse Glimmer 1.5, Qwen4-35B-A3B</strong></td>
+<td>Apache 2.0 ✅[15][17]</td>
+<td><strong>된다</strong></td>
+</tr>
+<tr>
+<td><strong>gpt-oss-120b</strong> (오픈AI의 열린 모델)</td>
+<td>Apache 2.0 🟡[27]</td>
+<td>된다. 같은 회사라도 API와 규칙이 다르다</td>
+</tr>
+</tbody>
+</table></div>
+<p>MIT와 Apache 2.0에는 "출력으로 다른 모델을 가르치지 말라"는 줄이 없다. 그래서 <strong>허락되는 길은 이렇다: 열린 면허의 교사 + 내가 고친 답 + 열린 면허의 바탕.</strong> (법률 자문이 아니라 약관을 읽은 정리다. 약관은 바뀐다.)</p>
+<p>⚠️ <strong>재료 세탁에 주의.</strong> 허깅페이스에는 이름에 "Claude-Opus-Reasoning-Distilled"를 단 Qwen4 변형이 올라와 있다 ✅[28]. 바탕의 면허가 Apache 2.0이라는 사실이 <strong>교사 쪽 약관의 문제까지 없애 주지 않는다.</strong> 회사 일에 쓸 모델이라면 카드에서 "무엇으로 가르쳤나"를 먼저 본다.</p>
+<p>⚠️ <strong>41장에도 걸린다.</strong> 41장이 본보기로 삼은 프로젝트는 Claude의 답으로 0.8B를 가르쳤다. 따라 만들 때는 교사를 바꾼다(14절).</p>
+<hr />
+<h2 id="s14">8. 2027년: 무엇이 참이어야 하나</h2>
+<p><strong>가장 가까운 근거.</strong> Epoch AI가 12월 22일에 낸 분석이다 📏[9]. 48GB 맥북 프로에 들어가는(400억 파라미터 미만) 공개 모델은 최전선의 수준에 평균 <strong>11.2개월</strong> 뒤 닿았다. 추세가 이어지면 2026년 6월 9일에 나온 Claude Fable 5 🟡[55]의 수준에 <strong>2027년 중반</strong> 닿는다(90 % 구간 5월~11월).</p>
+<p><img src="../img/notes/sovereign-model/3_-_-_-497.webp" width="1280" height="453" alt="노트북 모델의 시차" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 막대가 길수록 늦다. 주황 점이 이 그림의 핵심이다.</li>
+<li><strong>이 노트와의 연결:</strong> 외운 지식이 28개월 늦으므로 <strong>검색은 임시방편이 아니라 작은 모델의 필수 부품</strong>이다(5절).</li>
+</ul>
+<p><strong>닿는다고 나란한 것은 아니다.</strong> 12월 말 Artificial Analysis 종합 지수에서 맨 앞은 <strong>65점</strong>, 가장 높은 오픈웨이트는 Kimi K3.1 Pro의 <strong>43점</strong>이다 📏[29]. 게다가 Kimi는 1.56 TB라 집에 들어가지 않는다 🟡[16]. 내 맥에 들어가는 것은 31~34점이다.</p>
+<p><strong>2027년에 닥터의 문장이 참이 되려면</strong> 아래 다섯이 함께 참이어야 한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>참이어야 할 것</th>
+<th>지금 아는 것</th>
+<th>무엇을 보면 아나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>작은 모델의 향상이 이어진다</td>
+<td>2024년부터 직선에 가깝다 📏[9]</td>
+<td>2027년 6월, 같은 지수에서 40B 미만 1등</td>
+</tr>
+<tr>
+<td>2</td>
+<td>누군가 계속 <strong>너그러운 면허로</strong> 연다</td>
+<td>메타, 알리바바, 엔비디아, 딥시크가 열고 있다. 미국 청문회 뒤 개발자들은 규제를 걱정하지만 나온 법안은 없다고 보도됐다(12월 5일) 🟡[30]</td>
+<td>새 판의 LICENSE 파일. 미국의 오픈웨이트 법안</td>
+</tr>
+<tr>
+<td>3</td>
+<td>32~48GB 기계를 개인이 산다</td>
+<td>지금 약 3,000달러 🟡[10]</td>
+<td>메모리 값</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>내 정답과 시험지가 있다</strong></td>
+<td>기술이 대신해 주지 않는다</td>
+<td>내 폴더. 오늘 셀 수 있다</td>
+</tr>
+<tr>
+<td>5</td>
+<td>고치는 도구가 더 쉬워진다</td>
+<td>27B를 맥에서 가르친 개인이 있지만 패치와 실패가 많았다 📏[5]</td>
+<td>설정 없이 첫 바퀴가 도나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>전망</strong> 💭</p>
+<ul>
+<li><strong>그럴듯하다:</strong> 2027년 안에 48GB급 노트북에서 2026년 중반 최전선급의 추론과 코딩을 하는 열린 모델에 개인이 덧댐을 얹는다. 1~3번이 버텨야 한다.</li>
+<li><strong>반반이다:</strong> 보통 사람이 "방법을 따로 배우지 않고" 이것을 한다. 5번에 달렸다.</li>
+<li><strong>그렇게 보지 않는다:</strong> 개인의 모델이 그해의 최전선과 두루 나란하다. 재는 잣대마다 간격이 다르지만 없어진 적은 없다.</li>
+</ul>
+<p><strong>이 예측이 틀리는 길:</strong> 최전선이 갑자기 더 빨라지면 간격이 벌어지고, 강한 면허가 사라지면 2번이 무너진다. 거꾸로 엔비디아가 내년 초 예고한 네모트론 4(아직 가중치도 점수도 없다 🟡[31])가 크게 좋으면 앞당겨진다.</p>
+<hr />
+<h2 id="s15">9. 글의 주장과 원문</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>글의 말</th>
+<th>확인한 것</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>카프가 소버린 AI를 <strong>말하기 시작했다</strong>, 앤트로픽을 정조준했다</td>
+<td>7월 초 CNBC에서 오픈AI와 앤트로픽 등을 두고 고객의 "가중치와 알파를 훔친다"고 했다 🟡[32]. 12월 10일 행사에서도 "소버린이거나 예속되거나"라고 했다 🟡[33]. 12월 기사에는 앤트로픽 대표를 높이 평가했다는 말도 있다 🟡[34]</td>
+<td>맞음. 다만 <strong>반년 된 이야기</strong>이고 앤트로픽만 겨눈 것은 아니다</td>
+</tr>
+<tr>
+<td>프론티어랩이 기업 데이터를 학습해 빼앗는다</td>
+<td>앤트로픽 상업 약관: 고객의 내용으로 모델을 학습시키지 않는다 ✅[35]. 오픈AI: 기업 자료는 기본으로 학습에 쓰지 않는다 ✅[36]. <strong>개인 요금제는 다르다.</strong> 앤트로픽은 설정에서 끄지 않으면 쓸 수 있다 ✅[37]</td>
+<td><strong>계약서의 글과 다르다.</strong> 카프는 증거를 내놓지 않았고, 밖에서 실제를 들여다볼 길도 없다 ❓</td>
+</tr>
+<tr>
+<td>팔란티어는 <strong>예전부터</strong> 오토리서치로 오픈웨이트를 튜닝해 프론티어급 성능을 낸다</td>
+<td>오토리서치는 11월 2일 3분기 발표에서 새 기능으로 불렸다 🟡[38]. 22쪽 논문의 점수는 모두 <strong>가상의 예</strong>이고 네 기준을 다 넘긴 후보도 없다 🟡[20]. 실제 사례는 좁은 일에서 나왔다. 부품 배분 86.7 % 대 55.5 % 🏢🟡[12], 질의서 분류 약 73 % 대 59~66 % 🏢🟡[1]</td>
+<td><strong>"좁은 일에서는 그렇다"까지만.</strong> 모두 회사 발표이고 제3자 검증은 찾지 못했다</td>
+</tr>
+<tr>
+<td>앤트로픽이 <strong>응수로</strong> 다른 LLM 학습에 자사 모델을 못 쓰게 하겠다고 했다</td>
+<td>두 가지가 섞였다. ① 출력으로 남의 모델을 학습시키는 것은 <strong>2024년 6월 정책에도 이미</strong> 허락 없이는 금지였다 ✅[39]. ② 12월 18일에 새로 발표한 것은 다음 오푸스부터 <strong>사전학습 연구를 돕는 일</strong>을 막는다는 것이다 ✅[40]. 21일 출시한 오푸스 5.6에 들어갔다. <strong>미세조정은 막을 뜻이 없다</strong>고 적었다 ✅[41]</td>
+<td><strong>반만 맞음.</strong> 발표문에는 팔란티어가 나오지 않는다. 이유로 든 것은 위험한 모델의 확산, 통제, 중국이다(중국 이야기는 글이 맞다). "응수"는 근거를 찾지 못했다</td>
+</tr>
+<tr>
+<td>그래서 욕을 먹고 있다</td>
+<td>허깅페이스 대표, 엔비디아, 연구자들이 공개 비판했다 🟡[42][43]</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>오픈AI도 따라 할 것 같다</td>
+<td>12월 28일까지 그런 발표를 찾지 못했다 ❓. 경쟁 모델 학습 금지는 약관에 이미 있다 ✅[25]</td>
+<td>추측. ①은 이미 있고 ②는 아직 없다</td>
+</tr>
+<tr>
+<td>오픈라우터에서 오픈웨이트 사용량이 앞섰다</td>
+<td>11월 말 토큰의 <strong>78 %</strong>. 쓴 돈은 닫힌 모델이 거의 4분의 3 ✅[44]</td>
+<td><strong>맞음.</strong> 토큰 기준이다</td>
+</tr>
+<tr>
+<td>미국 기업들이 이미 돌아서고 있다</td>
+<td>기업 약 400곳 설문: 오픈의 토큰 몫 11 → 19 %, <strong>돈의 몫 6 → 4 %</strong> ✅[45]. 조사한 멘로는 앤트로픽과 오픈라우터의 투자사다 🟡[46]</td>
+<td>써 보는 양은 늘었다. "돌아섰다"는 이르다</td>
+</tr>
+<tr>
+<td>네모트론이 오픈웨이트의 최강이고 프론티어에 임박했다</td>
+<td>10월 15일 같은 지수에서 네모트론 3 울트라 <strong>23</strong>, 3.5 슈퍼 VL <strong>26</strong>, 중국의 MiMo <strong>46</strong> 📏[47]. 미국 오픈웨이트 중에서는 그때 선두</td>
+<td><strong>틀림.</strong> 강점은 점수가 아니라 자료까지 여는 개방성과 고쳐 쓰기 쉬움이다</td>
+</tr>
+<tr>
+<td>젠슨 황 사태도 이 구도와 맞물렸다</td>
+<td>11월 12일 물러난 까닭은 사생활 문제와 대중국 칩 수출 의혹이고 23일 돌아왔다 🟡[48]. 정부가 복귀를 민 까닭의 하나로 그가 미국 오픈웨이트를 지킨다는 믿음이 있었다고 보도됐다 🟡[49]</td>
+<td>원인은 다르고, <strong>복귀와 청문회에서 이어졌다</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="../img/notes/sovereign-model/5_-_-498.webp" width="1280" height="492" alt="토큰과 돈" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 파란 막대와 주황 막대의 차이가 값의 차이다. OpenRouter에서는 닫힌 모델의 토큰 하나가 평균 10배쯤 비쌌다 🧮. <strong>많이 쓰인다와 돈을 낸다는 다른 말이다.</strong> 세 줄은 손님도 기간도 달라 서로 견주지 않는다.</li>
+</ul>
+<h3 id="s16">AME의 주장</h3>
+<p>만든 회사의 저장소 문서(2026-12-23판)와 대조했다 ✅[50]. 문서 스스로 "<strong>직접 돌린 시험이며 제3자 검증이 아니다</strong>"라고 적고, 홈페이지도 아직 기업 계약이 0건이라고 밝힌다 🟡[51]. 붙여 준 글도 "자체 벤치마크"라고는 했지만, 문항 수와 최전선 모델을 섞은 사실은 적지 않았다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>글의 말</th>
+<th>회사 문서에 적힌 것</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>저가 <strong>오픈웨이트</strong>인 솔라 프로 4, 딥시크</td>
+<td>솔라 프로 4는 <strong>닫힌 모델</strong>이다 🟡[52]. 업스테이지의 열린 모델은 솔라 오픈 2로 따로 있다</td>
+<td><strong>틀림</strong></td>
+</tr>
+<tr>
+<td>Sonnet 5.6, Opus 5.6 <strong>이상</strong>의 성능</td>
+<td>코딩 36문항에서 94.4 % 대 88.9 %, 곧 <strong>34개 대 32개</strong>. 긴 기억 250문항에서는 76.0 대 76.4, 74.8 대 76.4로 회사도 "판정 불가"라 적었다. 어려운 추론 36문항은 동점</td>
+<td><strong>증명되지 않음.</strong> 두 문제 차이는 우연과 구별되지 않는다(p = 0.67 🧮)</td>
+</tr>
+<tr>
+<td>싼 모델로 그 성능을 낸다</td>
+<td>그 표의 이름은 "하이브리드"다. 어려운 물음을 <strong>바로 그 최전선 모델에 넘긴</strong> 조합이고, 넘긴 비율은 적힌 곳에서 16.7~30 %다. 넘기지 않고 딥시크 혼자 앞선 것은 24번 주고받은 한국어 비서 시험이다(18.79 대 18.42)</td>
+<td><strong>중요한 말이 빠졌다.</strong> 최전선 모델이 섞이면 자료가 나가므로 소버린이 아니다</td>
+</tr>
+<tr>
+<td>70~97 % 절감</td>
+<td>최전선과 섞은 조합은 16~83 %. 94~97 %는 딥시크 혼자일 때</td>
+<td>위쪽 끝만 골랐다</td>
+</tr>
+<tr>
+<td>2~6배 빠르다</td>
+<td>그 표에서 찾은 것은 2배와 3.8배, 둘 다 제미나이와 견준 값이다. 6배는 찾지 못했다 ❓</td>
+<td>일부만</td>
+</tr>
+<tr>
+<td>소버린의 성능 고민을 해결한다</td>
+<td>엔진의 핵심은 <strong>닫힌 코드</strong>다. 최전선에 넘기지 않은 Gemma 4 26B 단독은 기억 시험 75.7 %로, 대화를 통째로 넣은 기준선 87.2 %보다 낮았다(304문항)</td>
+<td>회사 자료가 뒷받침하지 않는다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>그래도 배울 것은 있다.</strong> 싼 모델이 먼저 풀고 어려운 것만 비싼 모델에 넘기는 <strong>단계 넘기기</strong>(cascade)는 값을 줄이는 정당한 설계다. 다만 이것은 비용의 기술이지 주권의 기술이 아니다.</p>
+<hr />
+<h2 id="s17">10. 양쪽의 가장 강한 말</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>소버린 쪽 (팔란티어, 오픈웨이트 진영)</th>
+<th>최전선 연구소 쪽 (앤트로픽 등)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>핵심</td>
+<td>업무의 핵심을 빌려 쓰면 값, 규칙, 접근을 남이 정한다. 쓸수록 배우는 쪽은 저쪽이다</td>
+<td>가장 위험한 능력은 퍼지면 되돌릴 수 없다. 약속은 계약에 적혀 있다</td>
+</tr>
+<tr>
+<td>가장 강한 근거</td>
+<td>6월 앤트로픽은 가장 강한 모델들의 대화를 30일 보관하게 했고 기업들이 반발했다 🟡[46b]. 12월에는 되던 일(사전학습 연구)이 막혔다 ✅[41]. <strong>조건은 정말로 바뀐다</strong></td>
+<td>기업 자료를 학습에 쓰지 않는다고 약관에 있다 ✅[35][36]. 9월부터 보관하지 않는 선택지도 내놓았다 🟡[46b]. 종합 성능은 아직 크게 앞선다 📏[29]</td>
+</tr>
+<tr>
+<td>가장 아픈 반박</td>
+<td>팔란티어도 <strong>자기 플랫폼을 판다</strong>. 가중치는 고객 것이어도 그것을 만드는 공장은 닫혀 있다 🟡[13]. "훔친다"의 증거는 내지 않았다</td>
+<td>자기 연구용 모델에는 같은 제한이 없다. 앤트로픽도 의심받을 만하다고 적었다 ✅[40]. 힘이 몰린다는 비판이 여기서 나온다 🟡[42]</td>
+</tr>
+<tr>
+<td>개인에게 남는 물음</td>
+<td>내가 정말 지켜야 할 자료는 무엇인가</td>
+<td>끊겨도 되는 일인가, 안 되는 일인가</td>
+</tr>
+</tbody>
+</table></div>
+<p>어느 쪽 말이 맞든 개인의 결론은 같다 💭. <strong>끊기면 안 되는 일과 나가면 안 되는 자료부터 안으로 들이고, 나머지는 가장 좋은 것을 빌려 쓴다.</strong> 전부냐 전무냐가 아니다.</p>
+<hr />
+<h2 id="s18">11. 가가 가인 줄 알기, 그리고 다른 놈</h2>
+<p><strong>같은 놈</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이놈이</th>
+<th>이런 얼굴로도 나온다</th>
+<th>알아보는 단서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>바탕 + 작은 덧댐</td>
+<td>LoRA, 로봇의 과제별 어댑터(51장), 이미지 모델의 화풍 파일</td>
+<td>큰 것은 얼리고 작은 것만 배우나</td>
+</tr>
+<tr>
+<td>사실은 밖에</td>
+<td>RAG, 기억 파일(44.4), 41.6의 카탈로그, 사람의 수첩</td>
+<td>학습 없이 오늘 고칠 수 있나</td>
+</tr>
+<tr>
+<td>시험지가 자산</td>
+<td>강화학습의 보상(25장), 오토리서치의 채점 기준, 공장의 검사 규격</td>
+<td>이것 없이 자동으로 나아질 수 있나</td>
+</tr>
+<tr>
+<td>싼 것 먼저, 비싼 것은 어려울 때만</td>
+<td>41.2의 재판정, AME의 하이브리드, 병원의 1차와 3차 진료</td>
+<td>넘기는 비율이 값을 정하나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>닮았지만 다른 놈</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>A</th>
+<th>B</th>
+<th>가르는 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>증류</td>
+<td>미세조정</td>
+<td>앞은 정답의 <strong>출처</strong>, 뒤는 <strong>바꾸는 법</strong></td>
+</tr>
+<tr>
+<td>오픈웨이트</td>
+<td>오픈소스</td>
+<td>다시 만들 재료까지 주나</td>
+</tr>
+<tr>
+<td>로컬</td>
+<td>소버린</td>
+<td>로컬은 한 칸. 면허와 고칠 권리가 더 있다</td>
+</tr>
+<tr>
+<td>출력으로 학습 금지</td>
+<td>사전학습 연구 차단</td>
+<td>앞은 <strong>내가 답을 쓰는 법</strong>의 제한, 뒤는 <strong>모델이 도와줄 일</strong>의 제한</td>
+</tr>
+<tr>
+<td>이어서 사전학습</td>
+<td>미세조정</td>
+<td>원문을 읽히나, 질문과 답을 가르치나</td>
+</tr>
+<tr>
+<td>싸다</td>
+<td>내 것이다</td>
+<td>청구서를 보나, 열쇠를 보나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>중국어로 만나면</strong> 같은 놈이다: 主权AI(zhǔquán AI, 소버린 AI), 私有化部署(sīyǒuhuà bùshǔ, 자기 시설에 설치), 微调(wēitiáo, 미세조정), 蒸馏(zhēngliú, 증류). 중국 회사가 "私有化部署"를 말하면 다섯 칸 중 둘째와 셋째 칸 이야기다.</p>
+<hr />
+<h2 id="s19">12. 확실히 이해했나</h2>
+<p><strong>말로 설명:</strong> "나도 소버린 모델 만들 수 있어?"라고 묻는 친구에게 1분 안에 답한다. <strong>받는다, 붙인다, 고친다, 잰다</strong>의 네 동사와 "사실은 밖에, 버릇은 안에"가 들어가면 통과다.</p>
+<p><strong>확인문제</strong></p>
+<ol type="1">
+<li>내 글 120만 토큰을 다섯 번 읽히려 한다. 초당 113토큰인 맥에서는 몇 시간, 100만 토큰에 0.65달러인 서버에서는 얼마인가?</li>
+<li>(분류) 다음을 3절의 칸에 넣어라. ㉠ 회의록을 벡터 DB에 넣었다 ㉡ GPT의 답 1만 개로 Qwen을 가르쳤다 ㉢ 의학 논문 20억 토큰을 더 읽혔다 ㉣ 답을 내기 전에 계산기를 부르게 했다.</li>
+<li>위의 ㉡에서 약관이 걸리는 자리는 어디이고, 어떻게 바꾸면 되나?</li>
+<li>시험지 50문항에서 LoRA 전 42개, 후 45개를 맞혔다. 좋아졌다고 말해도 되나?</li>
+<li>24B 밀집 모델을 4비트로 대역폭 460 GB/s인 맥에서 돌린다. 식 ⑤의 상한은? 실측이 그 두 배라면 무엇을 의심하나?</li>
+<li>(알아보기) "가맹점에 본사 매뉴얼을 비치했다"와 "점주를 두 달 본사에서 실습시켰다"는 각각 이 노트의 무엇인가?</li>
+<li>어떤 회사가 "우리 엔진을 붙이면 싼 모델이 최전선을 이긴다"고 한다. 물을 것 네 가지는?</li>
+<li>2027년 7월에 이 노트의 전망을 채점하려면 무엇을 찾아보나?</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li>6×10⁶ ÷ 113 ÷ 3,600 = <strong>14.7시간</strong>. 6 × 0.65 = <strong>3.90달러</strong>. 착각: 다섯 번을 곱하지 않는 것.</li>
+<li>㉠ 밖 &gt; 검색 ㉡ 안 &gt; 미세조정, 정답의 출처는 증류 ㉢ 안 &gt; 이어서 사전학습 ㉣ 밖 &gt; 에이전트 층.</li>
+<li>오픈AI의 출력으로 말하는 모델을 가르치는 자리다. 교사를 MIT나 Apache 2.0인 열린 모델로 바꾸거나, 내가 쓰고 고친 답으로 바꾼다. 착각: 바탕인 Qwen의 면허만 보는 것.</li>
+<li>아직 아니다. 90 % 대 84 %지만 우연으로도 나온다(p = 0.55). 문항을 늘리거나, 같은 문항에서 뒤집힌 것만 세어 본다.</li>
+<li>24×10⁹ × 0.5 = 12 GB, 460 ÷ 12 = <strong>초당 38토큰</strong>. 두 배라면 추측 디코딩, 또는 실제로는 밀집이 아닌 것을 의심한다.</li>
+<li>검색(밖에 둔 사실)과 미세조정(몸에 밴 버릇). 본사가 매뉴얼을 고치면 앞은 바로 바뀌고 뒤는 다시 불러야 한다.</li>
+<li>① 누가 돌린 시험인가 ② 몇 문항이고 오차는 얼마인가 ③ <strong>최전선 모델을 몰래 섞었나, 몇 %인가</strong> ④ 엔진과 모델은 열려 있나.</li>
+<li>Epoch AI의 노트북 모델 지수에서 40B 미만 1등, 그 모델의 LICENSE 파일, 그때 최전선과의 점수 차이, 그리고 내 시험지 점수표.</li>
+</ol>
+</details>
+
+<p><strong>1절을 다시 풀어 보기.</strong> 처음에 틀린 문장을 이유까지 말할 수 있으면 끝이다.</p>
+<hr />
+<h2 id="s20">13. 확인하지 못한 것</h2>
+<ul>
+<li><strong>최전선 연구소가 약관대로 하는지.</strong> 계약서의 글만 확인했다. 실제는 밖에서 볼 수 없다.</li>
+<li><strong>카프의 말 전체.</strong> CNBC 원문 기사는 열리지 않았고, 다른 매체가 옮긴 인용으로 읽었다. 12월 10일 행사의 녹취는 뒤쪽 6분의 1을 읽지 못했다.</li>
+<li><strong>팔란티어의 원 논문과 발표 자료.</strong> 읽어 준 기사로만 봤다. 질의서 분류의 점수는 기사가 <strong>그래프에서 눈으로 읽은 값</strong>이다.</li>
+<li><strong>구글 약관 원문.</strong> 두 번 열리지 않았다.</li>
+<li><strong>AME의 재현.</strong> 돌려 보지 않았다. 엔진이 닫혀 있어 밖에서 속을 볼 수 없다. 독립 평가는 검색에서 나오지 않았다.</li>
+<li><strong>닥터 맥의 메모리.</strong> 모른다. 32GB 미만이면 4절의 표가 달라지고 9B부터 시작한다.</li>
+<li><strong>한국어 성능.</strong> 여기 나온 점수는 대부분 영어 중심이다. 바탕 모델은 한국어 시험지로 다시 골라야 한다.</li>
+<li><strong>앤트로픽 정책의 판마다 바뀐 문장.</strong> 2024년 6월판과 지금 판만 직접 견줬다.</li>
+<li>웹 자료의 대부분은 읽기 도구가 뽑아 준 본문이다. 앤트로픽의 발표문 둘과 현재 정책, 약관, AME 저장소 문서는 원문을 직접 내려받아 읽었다.</li>
+</ul>
+<h2 id="s21">14. 우리 자료에 더하면 좋을 곳 (제안, 아직 고치지 않음)</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>자료와 자리</th>
+<th>지금</th>
+<th>제안</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>41장 41.2</td>
+<td>교사로 Claude Haiku와 Opus를 쓴 원본을 따라간다</td>
+<td>"앤트로픽 정책은 허락 없이 출력으로 학습하는 것을 금한다. 내 판은 MIT나 Apache 교사로" 한 줄과 7절의 표</td>
+</tr>
+<tr>
+<td>41장 41.9</td>
+<td>"실제 도메인으로 옮기기" 한 문단</td>
+<td>이 노트로 가는 다리. 일곱 걸음 그림</td>
+</tr>
+<tr>
+<td>41장 기록표</td>
+<td>규칙, 교사, 학습 전</td>
+<td><strong>"검색만 붙임"</strong> 줄을 하나 더</td>
+</tr>
+<tr>
+<td>10장 10.1, 10.2</td>
+<td>방법의 차이만</td>
+<td>"누구에게 배워도 되나" 칸. 열린 교사는 분포까지 주므로 10.2가 개인에게도 열린다</td>
+</tr>
+<tr>
+<td>15장 15.4.1</td>
+<td>맥락과 가중치는 연속체</td>
+<td>"사실은 밖에, 버릇은 안에"와 근거 셋(5절)</td>
+</tr>
+<tr>
+<td>16장 16.5.4 (구 14.5.4)</td>
+<td>비용으로 본 로컬</td>
+<td>48GB 맥 = API 출력 25억 토큰 = 쉬지 않고 2년. 로컬의 까닭은 주권</td>
+</tr>
+<tr>
+<td>16장 16.5.5 (구 14.5.5)</td>
+<td>약 3B 활성: Qwen3.6-35B</td>
+<td>Muse Glimmer 1.5(밀집 30B, 약 19 GB)와 Qwen4-35B-A3B(활성 약 3.8B, 표 20B는 디스크에서) 두 줄</td>
+</tr>
+<tr>
+<td>44장 44.1</td>
+<td>디코드 효율 = 실측 ÷ 이론, 32~34 %</td>
+<td>"100 %를 넘으면 추측 디코딩을 의심"</td>
+</tr>
+<tr>
+<td>12장, 27장</td>
+<td>오차 범위</td>
+<td>"36문항에서 두 개 차이" 보기와 문항 수 계산(6절)</td>
+</tr>
+<tr>
+<td>전체 지도 41행</td>
+<td>41.1~41.9</td>
+<td>41-10 노트 추가</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s22">부록. 계산 전제</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>계산</th>
+<th>전제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>처음부터 학습</td>
+<td>6 × 활성 파라미터 × 토큰. V4.1-Flash의 활성은 읽을 때 8B, 쓸 때 16B라 16B로 잡은 위쪽 값. H100 bf16 최고 989 TFLOPS의 35 %(가정). 시간당 3.21달러(2026-12-03 지수 🟡[53])</td>
+</tr>
+<tr>
+<td>이어서 사전학습</td>
+<td>9B 전체를 학습, 같은 효율</td>
+</tr>
+<tr>
+<td>미세조정</td>
+<td>내 글 300만 토큰은 <strong>가정</strong>이다. 속도는 M3 Ultra 실측이고 노트북은 더 느리다. Tinker 값은 맥락 64K, 2026-12-29 표</td>
+</tr>
+<tr>
+<td>증류 값</td>
+<td>Tinker의 V4.1-Flash-1214 표: 입력 100만에 0.35달러, 출력 1.40달러</td>
+</tr>
+<tr>
+<td>로컬과 API</td>
+<td>전기값과 입력값은 뺐다. 되파는 값도 뺐다</td>
+</tr>
+<tr>
+<td>34개 대 32개</td>
+<td>피셔 정확 검정(Fisher's exact test), 짝을 짓지 않음. 문항별 결과가 공개되지 않아 짝지은 검정은 못 했다</td>
+</tr>
+</tbody>
+</table></div>
+<p>그림 6장은 모두 직접 그렸다.</p>
+<h2 id="s23">출처</h2>
+<ul>
+<li>[1] FourWeekMBA, 팔란티어 3분기 자료의 네모트론 4B (2026-11) <a href="https://fourweekmba.com/ai-palantir-tuned-nvidia-model-tops-gpt-6-astra-at-1-200-price/">https://fourweekmba.com/ai-palantir-tuned-nvidia-model-tops-gpt-6-astra-at-1-200-price/</a></li>
+<li>[2] nanochat <a href="https://github.com/karpathy/nanochat">https://github.com/karpathy/nanochat</a></li>
+<li>[3] DeepSeek-V4.1-Flash 모델 카드 <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash">https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash</a></li>
+<li>[4] Domain-Adaptive Continued Pre-Training of Small Language Models (2025) <a href="https://arxiv.org/html/2504.09687v1">https://arxiv.org/html/2504.09687v1</a></li>
+<li>[5] LeanZero, 맥에서 Qwen3.8-27B LoRA (개인 실측) <a href="https://leanzero.net/tutorials/fine-tune-qwen3-8-27b-lora-mac-mlx">https://leanzero.net/tutorials/fine-tune-qwen3-8-27b-lora-mac-mlx</a></li>
+<li>[6] Tinker 값 표 <a href="https://tinker-docs.thinkingmachines.ai/tinker/models/models_and_pricing/">https://tinker-docs.thinkingmachines.ai/tinker/models/models_and_pricing/</a></li>
+<li>[7] SmartScope, 메타 발표 정리 (2026-12) <a href="https://smartscope.blog/en/blog/muse-glimmer-1-5-metas-30b-local-model-2026/">https://smartscope.blog/en/blog/muse-glimmer-1-5-metas-30b-local-model-2026/</a></li>
+<li>[8] 애플 맥북 프로 사양 <a href="https://support.apple.com/126318">https://support.apple.com/126318</a></li>
+<li>[9] Epoch AI, Laptop-sized open models (2026-12-22) <a href="https://epoch.ai/data-insights/laptop-open-models-eci-gap">https://epoch.ai/data-insights/laptop-open-models-eci-gap</a></li>
+<li>[10] MacPrices, 16형 M5 Pro 48GB 할인가 (2026-12-22, 검색 제목으로 확인) <a href="https://www.macprices.net/2026/12/22/amazon-drops-the-16-inch-m5-pro-macbook-pro-with-48gb-ram-and-1tb-ssd-to-2965-62-633-off/">https://www.macprices.net/2026/12/22/amazon-drops-the-16-inch-m5-pro-macbook-pro-with-48gb-ram-and-1tb-ssd-to-2965-62-633-off/</a></li>
+<li>[11] HITL Systems, 오픈웨이트의 간격 (2026-12) <a href="https://hitl.systems/articles/open-weight-llm-gap-december-2026/">https://hitl.systems/articles/open-weight-llm-gap-december-2026/</a></li>
+<li>[12] The New Stack, 엔비디아와 팔란티어의 공급망 사례 (2026-09-10) <a href="https://thenewstack.io/ai-factories-are-among-the-most-complex-systems-ever-built-nvidia-and-palantir-turn-nvidias-supply-chain-into-a-proving-ground-for-sovereign-ai/">https://thenewstack.io/ai-factories-are-among-the-most-complex-systems-ever-built-nvidia-and-palantir-turn-nvidias-supply-chain-into-a-proving-ground-for-sovereign-ai/</a></li>
+<li>[13] theCUBE Research, You Own the Model, Palantir Owns the Factory (2026-12-14, 글쓴이는 경쟁 분야 회사 대표) <a href="https://thecuberesearch.com/you-own-the-model-palantir-owns-the-factory">https://thecuberesearch.com/you-own-the-model-palantir-owns-the-factory</a></li>
+<li>[14] Gekhman 외, Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations? (2024, 초록) <a href="https://arxiv.org/abs/2405.05904">https://arxiv.org/abs/2405.05904</a></li>
+<li>[15] Muse Glimmer 1.5 모델 카드 <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/raw/main/README.md">https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/raw/main/README.md</a></li>
+<li>[16] Travis Media, 집에서 돌리는 오픈웨이트 (2026-12) <a href="https://travis.media/blog/best-open-weight-models/">https://travis.media/blog/best-open-weight-models/</a></li>
+<li>[17] Qwen4-35B-A3B 모델 카드 <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">https://huggingface.co/Qwen/Qwen4-35B-A3B</a> , 활성 3.8B는 <a href="https://huggingface.co/blog/qwen4">https://huggingface.co/blog/qwen4</a></li>
+<li>[18] Nemotron 3.5 Lightning 모델 카드 <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4">https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4</a></li>
+<li>[19] karpathy/autoresearch <a href="https://github.com/karpathy/autoresearch">https://github.com/karpathy/autoresearch</a></li>
+<li>[20] Sulat, 팔란티어 AutoResearch 논문 해설 (2026-12-09) <a href="https://news.sulat.com/2026/12/09/palantir-autoresearch/">https://news.sulat.com/2026/12/09/palantir-autoresearch/</a></li>
+<li>[21] OSI, 오픈소스 AI 정의 문답 <a href="https://opensource.org/ai/faq">https://opensource.org/ai/faq</a></li>
+<li>[22] Kimi K3.1 Pro LICENSE <a href="https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/LICENSE">https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/LICENSE</a></li>
+<li>[23] 앤트로픽 이용 정책 (2026-12-08 시행) <a href="https://www.anthropic.com/legal/aup">https://www.anthropic.com/legal/aup</a></li>
+<li>[24] 앤트로픽 도움말, 출력으로 학습해도 되나 (2026-03-16) <a href="https://support.claude.com/en/articles/12326764-can-i-use-my-outputs-to-train-an-ai-model">https://support.claude.com/en/articles/12326764-can-i-use-my-outputs-to-train-an-ai-model</a></li>
+<li>[25] 오픈AI 이용 약관 (2026-01-01 시행) <a href="https://openai.com/policies/row-terms-of-use/">https://openai.com/policies/row-terms-of-use/</a></li>
+<li>[26] 오픈AI 서비스 계약 보관본 (2026-12-16) <a href="https://ai.info/policies/openai/services-agreement">https://ai.info/policies/openai/services-agreement</a></li>
+<li>[27] Infro, 회사별 증류 약관 정리 <a href="https://infro.io/blog/distillation-terms-of-service-model-outputs">https://infro.io/blog/distillation-terms-of-service-model-outputs</a></li>
+<li>[28] 허깅페이스 검색에 나온 변형의 이름 (카드 내용은 읽지 않음) <a href="https://huggingface.co/rico03/Qwen4-35B-A3B-Claude-Opus-Reasoning-Distilled">https://huggingface.co/rico03/Qwen4-35B-A3B-Claude-Opus-Reasoning-Distilled</a></li>
+<li>[29] Artificial Analysis 모델 비교 (2026-12-28) <a href="https://artificialanalysis.ai/models">https://artificialanalysis.ai/models</a></li>
+<li>[30] FourWeekMBA, 12월 5일 CNBC 보도 정리 <a href="https://fourweekmba.com/ai-huangs-hearings-put-open-source-ai-on-edge-cnbc-reports/">https://fourweekmba.com/ai-huangs-hearings-put-open-source-ai-on-edge-cnbc-reports/</a></li>
+<li>[31] Sulat, 네모트론 4 발표 (2026-12-02) <a href="https://news.sulat.com/2026/12/02/nvidia-nemotron-4/">https://news.sulat.com/2026/12/02/nvidia-nemotron-4/</a></li>
+<li>[32] Tom's Hardware (2026-07-02) <a href="https://www.tomshardware.com/tech-industry/artificial-intelligence/palantir-ceo-alex-karp-claims-ai-companies-are-stealing-customers-data-while-charging-them-for-unproductive-tokens-says-livid-businesses-are-paying-for-tokens-that-create-no-value">https://www.tomshardware.com/tech-industry/artificial-intelligence/palantir-ceo-alex-karp-claims-ai-companies-are-stealing-customers-data-while-charging-them-for-unproductive-tokens-says-livid-businesses-are-paying-for-tokens-that-create-no-value</a></li>
+<li>[33] Investing.com, AIPCon 12 (2026-12-10) <a href="https://www.investing.com/news/transcripts/palantir-at-aipcon-12-pushes-enterprise-ai-sovereignty-93CH-5080735">https://www.investing.com/news/transcripts/palantir-at-aipcon-12-pushes-enterprise-ai-sovereignty-93CH-5080735</a></li>
+<li>[34] BeInCrypto (2026-12-11) <a href="https://beincrypto.com/alex-karp-sovereign-ai-closed-models/">https://beincrypto.com/alex-karp-sovereign-ai-closed-models/</a></li>
+<li>[35] 앤트로픽 상업 약관 (2025-06-17) <a href="https://www.anthropic.com/legal/commercial-terms">https://www.anthropic.com/legal/commercial-terms</a></li>
+<li>[36] 오픈AI 기업 개인정보 (2026-01-08) <a href="https://openai.com/enterprise-privacy/">https://openai.com/enterprise-privacy/</a></li>
+<li>[37] 앤트로픽 소비자 약관 (2025-10-08) <a href="https://www.anthropic.com/legal/consumer-terms">https://www.anthropic.com/legal/consumer-terms</a></li>
+<li>[38] 팔란티어 3분기 실적 발표 정리 (2026-11-02) <a href="https://goodalexander.com/markets/pltr/calls/2026-11-02/">https://goodalexander.com/markets/pltr/calls/2026-11-02/</a></li>
+<li>[39] 앤트로픽 이용 정책 2024년 6월판 <a href="https://www.anthropic.com/legal/archive/7197103a-5e27-4ee4-93b1-f2d4c39ba1e7">https://www.anthropic.com/legal/archive/7197103a-5e27-4ee4-93b1-f2d4c39ba1e7</a></li>
+<li>[40] 앤트로픽, Expanding our safeguards on AI research (2026-12-18) <a href="https://www.anthropic.com/news/expanding-safeguards-ai-research">https://www.anthropic.com/news/expanding-safeguards-ai-research</a></li>
+<li>[41] 앤트로픽, Opus 5.6과 Sonnet 5.6 발표 (2026-12-21) <a href="https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6">https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6</a></li>
+<li>[42] Tech Startups (2026-12-21) <a href="https://techstartups.com/2026/12/21/anthropic-to-block-claude-from-helping-researchers-build-new-ai-models-sparking-industry-backlash/">https://techstartups.com/2026/12/21/anthropic-to-block-claude-from-helping-researchers-build-new-ai-models-sparking-industry-backlash/</a></li>
+<li>[43] Nathan Lambert, Interconnects (2026-12-19) <a href="https://www.interconnects.ai/p/anthropics-guardrails-against-open">https://www.interconnects.ai/p/anthropics-guardrails-against-open</a></li>
+<li>[44] OpenRouter, State of AI 2026 <a href="https://openrouter.ai/state-of-ai/2026">https://openrouter.ai/state-of-ai/2026</a></li>
+<li>[45] Menlo Ventures 기업 AI 보고서 (2026-11-03) <a href="https://menlovc.com/wp-content/uploads/2026/11/menlo_ventures_enterprise_ai_report-2026-110326.pdf">https://menlovc.com/wp-content/uploads/2026/11/menlo_ventures_enterprise_ai_report-2026-110326.pdf</a></li>
+<li>[46] Compound, 세 조사 견주기 (Vercel 숫자도 여기서) <a href="https://getcompound.ai/news/open-vs-closed-ai-models-2026">https://getcompound.ai/news/open-vs-closed-ai-models-2026</a></li>
+<li>[46b] Fortune, 야후 재게재 (2026-10-05) <a href="https://finance.yahoo.com/technology/ai/articles/while-openai-anthropic-battle-over-102525944.html">https://finance.yahoo.com/technology/ai/articles/while-openai-anthropic-battle-over-102525944.html</a></li>
+<li>[47] Artificial Analysis, Nemotron 3.5 Super (2026-10-15) <a href="https://artificialanalysis.ai/articles/nemotron-3-5-super-and-bolt">https://artificialanalysis.ai/articles/nemotron-3-5-super-and-bolt</a></li>
+<li>[48] Quartz, 젠슨 황 일지 <a href="https://qz.com/how-nvidia-jensen-huang-crisis-unfolded">https://qz.com/how-nvidia-jensen-huang-crisis-unfolded</a></li>
+<li>[49] 위키백과, Jensen Huang scandal (로이터 보도 인용) <a href="https://en.wikipedia.org/wiki/Jensen_Huang_scandal">https://en.wikipedia.org/wiki/Jensen_Huang_scandal</a></li>
+<li>[50] AME 저장소 docs/benchmarks.md <a href="https://github.com/bearrhee/artificial-mind-engine">https://github.com/bearrhee/artificial-mind-engine</a></li>
+<li>[51] AME 홈페이지 <a href="https://artificialmind.me/ko">https://artificialmind.me/ko</a></li>
+<li>[52] OrcaRouter, Solar Pro 4와 Solar Open 2 <a href="https://www.orcarouter.ai/blog/solar-pro-4-vs-solar-open-2-250b">https://www.orcarouter.ai/blog/solar-pro-4-vs-solar-open-2-250b</a> , Artificial Analysis도 "proprietary"로 적음 <a href="https://artificialanalysis.ai/articles/upstage-solar-pro-4">https://artificialanalysis.ai/articles/upstage-solar-pro-4</a></li>
+<li>[53] GPUwerk, GPU 임대료 (2026-12-03) <a href="https://gpuwerk.com/blog/h100-h200-b200-rental-prices/">https://gpuwerk.com/blog/h100-h200-b200-rental-prices/</a></li>
+<li>[54] Qwen3.5-9B 모델 카드 <a href="https://huggingface.co/Qwen/Qwen3.5-9B">https://huggingface.co/Qwen/Qwen3.5-9B</a></li>
+<li>[55] MacRumors (2026-06-09) <a href="https://www.macrumors.com/2026/06/09/anthropic-fable-5/">https://www.macrumors.com/2026/06/09/anthropic-fable-5/</a></li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>출처 목록은 노트 끝에 있음</li></ul></section>
+<p class="turn"><a href="browser-normalizer.html">← 브라우저 정규화기</a><a href="agent-from-scratch.html">에이전트 처음부터 만들기 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

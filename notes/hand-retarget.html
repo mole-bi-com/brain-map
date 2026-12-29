@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사람 손동작을 로봇 손의 명령으로 · 공부 노트</title>
+<meta name="description" content="사람 손의 자세를 관절 수가 다른 로봇 손으로 옮기는 법">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 몸: 손과 센서</p>
+<h1>사람 손동작을 로봇 손의 명령으로</h1>
+<p class="sub">사람 손의 자세를 관절 수가 다른 로봇 손으로 옮기는 법</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 기사와 원문</a></li><li class="l2"><a href="#s4">3. 지도: 리타게팅을 어디까지 하나</a></li><li class="l2"><a href="#s5">4. 1단계 기구 리타게팅 (kinematic retargeting): 어디에 있어야 하나</a></li><li class="l2"><a href="#s9">5. 2단계 행동 리타게팅 (action retargeting): 어떤 명령을 줘야 거기 가나</a></li><li class="l2"><a href="#s13">6. 3단계 상호작용 리타게팅 (interaction retargeting): 닿으면 얼마나 고쳐야 하나</a></li><li class="l2"><a href="#s17">7. &quot;100 %&quot;를 읽는 법</a></li><li class="l2"><a href="#s21">8. 비용: 초가 아니라 과제로 센다</a></li><li class="l2"><a href="#s22">9. 진짜 손까지 남은 것, 그리고 네 회사</a></li><li class="l2"><a href="#s29">10. 가가 가인 줄 알기, 그리고 다른 놈</a></li><li class="l2"><a href="#s30">11. 기존 노트에 더할 문장 (바로 붙일 수 있게, 아직 고치지 않음)</a></li><li class="l2"><a href="#s31">12. 확실히 이해했나</a></li><li class="l2"><a href="#s32">13. 확인하지 못한 것</a></li><li class="l2"><a href="#s33">부록. 계산 전제</a></li><li class="l2"><a href="#s34">출처 (모두 2026-12-29에 읽음)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>47장(촉각과 데이터 수집)의 읽을거리 (2026-12-29). 47-2(원격조종과 리타게팅)의 다음 이야기다. 출발점: 인공지능신문 기사 (2026-12-28). 기사 대신 <strong>논문, 프로젝트 페이지, 코드 저장소, 순위표 데이터</strong>를 읽고 썼다. 앞에서 배운 것: 45-1-2(τ = JᵀF), 45-1-3(마찰원뿔), 46-2(식 ④), 47-2(각도 복사와 손끝 맞춤), 49-3(보상과 강화학습), 49-4(sim2real), P-09 AnyTeleop 표시: ✅ 논문이나 공식 저장소에서 확인 / 🟡 기사나 다른 사람의 정리 / 💭 우리 계산이나 해석 / ❓ 확인 못 함</p>
+</blockquote>
+<p><strong>왜 새 노트이고 왜 47-6인가:</strong> 47-2와 P-09는 사람 손의 <strong>자세</strong>를 로봇 손의 자세로 옮기는 데서 끝난다. 이 연구는 그 뒤의 두 걸음, 자세를 <strong>명령</strong>으로 바꾸고 명령을 <strong>접촉</strong>에 맞게 고치는 일을 다룬다. 기존 절에 끼우면 47장(데이터), 46장(제어), 49장(학습)으로 흩어져 셋이 한 줄로 이어진다는 핵심이 사라진다. 기존 노트에 더할 짧은 문장은 11절에 따로 적었다.</p>
+<p><strong>읽는 순서:</strong> 1절을 먼저 풀고 → 3절 그림 → 4~6절이 본론 → 7절에서 "100 %"를 읽는 법 → 9절이 네 회사 이야기다.</p>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>사람 손동작을 로봇 손에 옮기는 일은 <strong>"어디에 있어야 하나, 어떤 명령을 줘야 거기 가나, 닿으면 얼마나 고쳐야 하나"</strong> 의 세 질문이고, 앞의 둘을 계산으로 먼저 풀어 두면 강화학습은 셋째만 배우면 된다. 다만 지금까지의 증거는 모두 시뮬레이션이다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>사람 손가락의 관절 각도를 로봇 손가락에 그대로 넣으면 손끝도 같은 자리에 간다.</li>
+<li>로봇에게 "여기로 가라"고 정확한 자세를 명령하면, 늦기는 해도 가는 동안 그 길 위에 있다.</li>
+<li>손끝 오차가 31.0 mm에서 0.5 mm로 줄었으니, 손가락 제어가 62배 정확해진 것이다.</li>
+<li>배우기 어려운 과제는 처음에 도와주고 서서히 빼는 편이 늘 낫다.</li>
+<li>성공률 100 %면 처음 보는 물체도 다룰 수 있다.</li>
+<li>20초 시연에 6분이 걸리니, 5초 시연은 1분 30초면 된다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 마디 길이가 다르면 같은 각도에서 손끝이 13 mm 벗어난다. → 4절</li>
+<li><strong>X.</strong> 움직이는 내내 뒤처진다. 명령은 목표보다 앞서 나가야 한다. → 5절</li>
+<li><strong>X.</strong> 31.0 mm의 대부분은 <strong>손목</strong>이 뒤처진 몫이고, 물체와 닿지 않은 상태에서 잰 값이다. → 5절</li>
+<li><strong>X.</strong> 여기서는 도움을 넣자 100 %가 77.0 %로 떨어졌다. → 6절</li>
+<li><strong>X.</strong> 과제마다 정책을 하나씩 따로 배웠고, 배운 그 과제로 시험했다. → 7절</li>
+<li><strong>X.</strong> 시연 길이와 거의 상관없이 과제 하나에 10분쯤 든다. → 8절</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 기사와 원문</h2>
+<p>기사의 숫자는 모두 원문에 있다. <strong>틀린 숫자는 없고, 빠진 조건이 많다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>기사 🟡[1]</th>
+<th>원문</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>50과제 100 % 성공</td>
+<td>100.0 % ✅[2]. 순위표에서도 100 % ✅[5]</td>
+<td>맞음. <strong>물체만 보고</strong> 5 cm, 30° 안이면 성공이다 (7절)</td>
+</tr>
+<tr>
+<td>강화학습 방법의 약 10분의 1 계산</td>
+<td>만드는 시간이 시연의 42.4배, 비교 대상은 453배와 777배 ✅[3]</td>
+<td>맞음. <strong>강화학습끼리만</strong> 견준 말이다. 강화학습이 아닌 SPIDER는 준비가 더 빠르다 (8절)</td>
+</tr>
+<tr>
+<td>20초 시연을 RTX 5090 한 장으로 약 6분</td>
+<td>같은 말이 프로젝트 페이지에 있다 ✅[3]</td>
+<td>조건 필요. 저장소는 <strong>과제당 평균 약 10분</strong>이라고 적었다 ✅[4]</td>
+</tr>
+<tr>
+<td>강화학습 전 손끝 오차 31.0 → 0.5 mm</td>
+<td>논문 표 II의 값 ✅[2]</td>
+<td>맞음. 대부분이 손목의 지연이다 (5절)</td>
+</tr>
+<tr>
+<td>행동 리타게팅을 빼면 81.8 %</td>
+<td>81.8 % ✅[2]</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>도움 커리큘럼을 더하면 77.0 %</td>
+<td>77.0 % ✅[2]</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>시뮬레이션이고 실물은 앞으로</td>
+<td>"예비 결과"이고, 실물 실험은 정식 논문에 싣겠다고 적음 ✅[2]</td>
+<td>맞음</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>기사에 없는 것</strong></p>
+<ul>
+<li><strong>시험지를 만든 사람과 시험을 본 사람이 겹친다.</strong> 논문 저자 여덟 명 가운데 여섯 명이 벤치마크 DexRetargetBench의 관리자다 ✅[2][3-1]. 비교 대상 FlashCHORD, FlashDexRetarget, ConTrack의 점수도 원저자가 아니라 이 벤치마크 팀이 돌린 값이다 ✅[5]. 숫자가 틀렸다는 뜻은 아니다. 원저자가 직접 낸 점수가 아직 아니라는 뜻이다.</li>
+<li><strong>코드는 공개됐지만 조건이 붙었다.</strong> 12월 29일 기준 1.1.0 판이 올라와 있다. 처음 1.0.0은 MIT였고, 지금은 "Anthropic을 뺀 모두에게 MIT와 같은 허락"이라는 자체 조건이다 ✅[4]. 가져다 쓸 때는 그 조건 문구를 함께 남겨야 하고, 이 코드로 만든 데이터와 학습된 모델에도 같은 조건이 따라간다. 회사에서 쓰려면 먼저 확인할 일이다. 이 노트에는 코드를 옮기지 않았다.</li>
+</ul>
+<h2 id="s4">3. 지도: 리타게팅을 어디까지 하나</h2>
+<p><strong>리타게팅(retargeting, 重定向 chóngdìngxiàng)</strong> 을 나누는 기준은 하나다. <strong>"계산이 어디까지 가서 멈추는가."</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대분류 (멈추는 곳)</th>
+<th>중분류 (푸는 것)</th>
+<th>소분류 (방법)</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>가. 자세까지</strong></td>
+<td>로봇 손이 어디에 있어야 하나</td>
+<td>각도 복사 / 손끝 맞춤 / 물체 기준 맞춤</td>
+<td>47-2, AnyTeleop(P-09), Bunny(P-24)</td>
+</tr>
+<tr>
+<td><strong>나. 명령까지</strong></td>
+<td>어떤 명령을 줘야 그 자세가 되나</td>
+<td>역동역학 / 궤적 최적화</td>
+<td>이 논문의 2단계</td>
+</tr>
+<tr>
+<td><strong>다. 접촉까지</strong></td>
+<td>물체가 정말 따라 움직이나</td>
+<td>강화학습 / 계획으로 찾기</td>
+<td>이 논문의 3단계 / SPIDER</td>
+</tr>
+</tbody>
+</table></div>
+<p>"다"까지 가는 것을 <strong>물리 기반 리타게팅(physics-based retargeting)</strong> 이라 부른다. 나온 결과는 그림이 아니라 물리 법칙 안에서 실제로 물체를 움직이는 명령이라, 로봇 학습 데이터가 될 수 있다.</p>
+<p><img src="../img/notes/hand-retarget/1_-_-_-499.webp" width="1280" height="603" alt="세 단계의 질문" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽에서 오른쪽으로. 파란 두 칸은 계산으로 풀고, 주황 칸만 학습으로 푼다.</li>
+<li><strong>이 노트와의 연결:</strong> 4절, 5절, 6절이 차례로 세 칸이다.</li>
+</ul>
+<hr />
+<h2 id="s5">4. 1단계 기구 리타게팅 (kinematic retargeting): 어디에 있어야 하나</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 각도가 아니라 <strong>물체에서 본 손끝의 자리</strong>를 맞춘다.</p>
+</blockquote>
+<p><strong>📍 분류.</strong> 가 &gt; 자세 &gt; 물체 기준 맞춤. 형제는 각도 복사와 손끝 맞춤이다.</p>
+<p><strong>💡 직관.</strong> 키가 다른 두 사람이 같은 문손잡이를 잡는다. 팔꿈치 각도를 똑같이 하면 한 사람은 헛손질을 한다. 손잡이에 손을 먼저 대면 팔꿈치 각도는 저절로 달라진다.</p>
+<p><strong>📘 정확히.</strong> 로봇의 자세 q를 이렇게 고른다 ✅[2].</p>
+<blockquote>
+<p>줄일 것: (손끝 등 기준점의 위치 오차)² + (손 모양의 오차)² 지킬 것: 관절 한계, 물체·책상·손끼리 뚫지 않기</p>
+</blockquote>
+<ul>
+<li>기준점의 무게는 <strong>손끝 1, 손목 0.1, 나머지 0</strong>이다 ✅[2]. 마디 가운데가 사람과 다른 것은 봐준다.</li>
+<li>논문이 드는 이유: 손끝이 조금만 달라도 손과 물체의 맞물림이 전혀 다른 모양이 되고, 학습은 거기서 빠져나오지 못한다 ✅[2].</li>
+</ul>
+<h3 id="s6">🔢 각도를 베끼면 손끝이 얼마나 벗어나나 💭</h3>
+<p>사람 마디 45·25·20 [mm] (45장), 로봇 마디 47·31.5·26 [mm] (벤치마크의 Sharpa Wave 모델 ✅[6]). 두 손 모두 40°, 50°, 30°로 굽힌다.</p>
+<ol type="1">
+<li>사람 손끝: (24.5, 71.2) [mm]</li>
+<li>로봇 손끝: (23.0, 84.2) [mm]</li>
+<li>거리: √(1.5² + 13.0²) = <strong>13.1 mm</strong></li>
+</ol>
+<p><img src="../img/notes/hand-retarget/2_-_-_-_-500.webp" width="1280" height="649" alt="각도 복사와 손끝 맞춤" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 회색이 사람, 파랑이 로봇이다. 주황 점이 로봇의 손끝이다.</li>
+<li><strong>이 카드와의 연결:</strong> 오른쪽에서 로봇 각도는 22.3°, 78.8°, 19.0°가 됐다. 물체에 닿는 자리를 지키려고 각도를 버린 것이다.</li>
+</ul>
+<p>13 mm면 작은 물건은 아예 못 잡는다. 길이만 10 mm쯤 다른 손가락에서 나온 값이고, 엄지처럼 뿌리 구조까지 다르면 더 커진다.</p>
+<h3 id="s7">이 단계가 얼마나 중요한가</h3>
+<p>2·3단계를 그대로 두고 1단계만 다른 방법의 자세로 바꾼 실험이다 ✅[2].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>1단계의 자세</th>
+<th>성공률</th>
+<th>저자의 설명</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LeanRetarget</td>
+<td>100.0 %</td>
+<td></td>
+</tr>
+<tr>
+<td>TopoRetarget</td>
+<td>96.0 %</td>
+<td>물체와의 관계를 그물로 지킨다. 뚫지 않기도 지킨다</td>
+</tr>
+<tr>
+<td>ReGrind</td>
+<td>88.0 %</td>
+<td>50개 가운데 3개에서 자세를 못 만들었다</td>
+</tr>
+<tr>
+<td>FlashCHORD</td>
+<td>58.6 %</td>
+<td>뚫지 않기 조건이 없다</td>
+</tr>
+</tbody>
+</table></div>
+<p>ReGrind의 88.0 %는 만들지 못한 3개(30판)를 실패로 센 값이다. 만든 47개만 보면 440 ÷ 470 = <strong>93.6 %</strong> 다 💭. 가장 큰 차이는 "뚫지 않기"를 지켰느냐에서 났다.</p>
+<h3 id="s8">⚠️ 안다고 착각하기 쉬운 점</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>사람 손을 닮을수록 좋은 리타게팅이다</td>
+<td>목표는 <strong>물체의 움직임</strong>이다. 논문은 사람 손을 닮는 것을 "바람직하지만 둘째"라고 적었다 ✅[2]</td>
+</tr>
+<tr>
+<td>손끝이 맞으면 끝이다</td>
+<td>자세만 맞았다. 누르는 힘은 아직 0이다 (6절)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 손가락이 넷인 로봇 손에 다섯 손가락 시연을 옮긴다. 새끼손가락의 무게를 0으로 두면 어떤 시연이 망가질까?</p>
+<details>
+
+<summary>답</summary>
+
+<p>새끼손가락이 물체를 받치는 시연이다. 망치 자루를 감싸 쥐거나 병을 손바닥에 눌러 고정할 때다. 엄지와 검지로 집는 시연은 거의 그대로다. <b>걸리기 쉬운 착각:</b> 손가락 하나가 빠지면 모든 시연이 똑같이 나빠진다고 생각하는 것.</p>
+</details>
+
+<hr />
+<h2 id="s9">5. 2단계 행동 리타게팅 (action retargeting): 어떤 명령을 줘야 거기 가나</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 로봇은 명령한 자리에 늘 늦게 도착하므로, 늦을 만큼 <strong>앞서 나간 명령</strong>을 미리 셈해 준다.</p>
+</blockquote>
+<p><strong>📍 분류.</strong> 나 &gt; 명령 &gt; 역동역학 + 궤적 최적화. 제어에서는 앞먹임(feedforward, 前馈 qiánkuì)의 한 종류다. 형제는 뒤먹임(feedback)이다.</p>
+<p><strong>💡 직관.</strong> 강아지를 고무줄로 끌고 간다. 내가 걷는 동안 강아지는 늘 고무줄이 늘어난 만큼 뒤에 있다. 강아지를 정확히 길 위에 두려면 <strong>내가 길보다 앞서</strong> 걸어야 한다. 얼마나 앞설지는 강아지의 몸무게와 고무줄의 세기를 알면 셈할 수 있다.</p>
+<p><strong>📘 정확히.</strong> 위치 명령 u를 받는 관절은 용수철과 댐퍼처럼 움직인다. 46-2의 식 ④와 같은 식이다.</p>
+<blockquote>
+<p>m·a = K_p·(u − x) − K_d·v 뒤집으면: <strong>u = x + (K_d ÷ K_p)·v + (m ÷ K_p)·a</strong></p>
+</blockquote>
+<ul>
+<li>u = x로 명령하면, 일정한 속력 v로 움직일 때 (K_d ÷ K_p)·v만큼 뒤처진다.</li>
+<li>뒤집은 식이 <strong>역동역학(inverse dynamics)</strong> 이다. 논문은 이것으로 시작해 <strong>iLQR</strong>(iterative linear-quadratic regulator)로 명령 전체를 몇 번 다듬는다 ✅[2]. iLQR은 "조금 바꿔 돌려 보고 전체 오차를 줄이는" 일을 되풀이하는 방법이다.</li>
+<li>이때 물체는 시연대로 움직여 놓고 <strong>접촉은 계산하지 않는다</strong> ✅[4].</li>
+</ul>
+<h3 id="s10">🔢 손으로: 손목은 왜 25 mm 늦나 💭</h3>
+<p>벤치마크의 손목은 진짜 팔이 아니라 <strong>공중에 뜬 가상 손목</strong>이다. 값은 공개돼 있다 ✅[6].</p>
+<ol type="1">
+<li>용수철 K_p = 300 [N/m], 질량 = 받침 2.0 + 손 1.25 = 3.25 [kg], 임계 감쇠</li>
+<li>K_d = 2 × √(300 × 3.25) = 62.4 [N·s/m]</li>
+<li>뒤처지는 시간 = 62.4 ÷ 300 = <strong>0.208 초</strong></li>
+<li>가장 빠를 때 0.375 [m/s]인 동작(30 cm를 1.5초)이면 뒤처짐 = 0.208 × 0.375 = <strong>78 mm</strong></li>
+<li>그래서 손목이 150 mm 지점에 있어야 할 때 명령은 <strong>228 mm</strong> 여야 한다</li>
+</ol>
+<p><img src="../img/notes/hand-retarget/3_-_-_-501.webp" width="1280" height="673" alt="앞당겨 보내는 명령" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽의 굵은 회색이 가야 할 길이다. 점선 명령이 길보다 앞서 가야 손목이 길 위에 놓인다. 오른쪽은 논문의 50과제 평균이다.</li>
+<li><strong>이 카드와의 연결:</strong> 셈한 명령을 쓰면 우리 모의에서 평균 오차가 43.5 mm에서 0.1 mm가 됐다.</li>
+</ul>
+<h3 id="s11">31.0 mm를 뜯어보기</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>준 명령</th>
+<th>손끝 평균</th>
+<th>손끝 최대</th>
+<th>손목 위치</th>
+<th>손목 회전</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기준 자세 그대로</td>
+<td>31.0 mm</td>
+<td>172.7 mm</td>
+<td>24.9 mm</td>
+<td>8.25°</td>
+</tr>
+<tr>
+<td>한 칸(33 ms) 앞의 자세</td>
+<td>26.3 mm</td>
+<td>146.9 mm</td>
+<td>21.3 mm</td>
+<td>7.02°</td>
+</tr>
+<tr>
+<td>역동역학</td>
+<td>1.4 mm</td>
+<td>7.9 mm</td>
+<td>1.0 mm</td>
+<td>0.33°</td>
+</tr>
+<tr>
+<td>역동역학 + iLQR</td>
+<td>0.5 mm</td>
+<td>5.1 mm</td>
+<td>0.3 mm</td>
+<td>0.04°</td>
+</tr>
+</tbody>
+</table></div>
+<p>(논문 표 II ✅[2])</p>
+<p>이 표만으로 세 가지를 더 읽을 수 있다 💭.</p>
+<ul>
+<li><strong>대부분이 손목이다.</strong> 24.9 ÷ 31.0 = 80 %. 손가락이 부정확했던 것이 아니다. (두 오차는 방향이 있어 정확히 더해지지는 않는다)</li>
+<li><strong>지연 시간이 나온다.</strong> 한 칸 앞서 보내 3.6 mm가 줄었으니 손목의 평균 속력은 3.6 ÷ 33.3 = 0.108 [m/s]이고, 24.9 ÷ 0.108 = <strong>0.23초</strong> 늦은 셈이다. 위에서 용수철로 셈한 0.21초와 맞는다.</li>
+<li><strong>일은 거의 역동역학이 했다.</strong> 줄어든 30.5 mm 가운데 29.6 mm, 97 %다. iLQR은 마지막 1 mm를 다듬었다.</li>
+</ul>
+<blockquote>
+<p><strong>그러니 이렇게 읽는다.</strong> "62배 정확해졌다"가 아니라 "이 가상 손목이 0.2초 늦다는 것을 미리 알고 있었다"다. 손목이 단단한 로봇이라면 처음 오차가 31 mm보다 작고, 얻는 것도 작다.</p>
+</blockquote>
+<h3 id="s12">⚠️ 안다고 착각하기 쉬운 점</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>한 칸 앞의 자세를 보내면 지연이 없어진다</td>
+<td>0.2초 늦는 손목에 0.033초만 앞당겨서는 26.3 mm가 남는다</td>
+</tr>
+<tr>
+<td>이득 K_p를 올리면 다 해결된다</td>
+<td>늦는 시간은 줄지만, 닿을 때 세게 부딪친다 (46-2, 47-5의 6절)</td>
+</tr>
+<tr>
+<td>명령이 정확하면 물체도 따라온다</td>
+<td>0.5 mm는 <strong>닿지 않은 손</strong>의 정확도다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 어떤 회사가 "우리 손은 명령을 0.5 mm로 따라간다"고 한다. 먼저 무엇을 물어야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>얼마나 빠르게 움직일 때, 손목(팔)까지 넣고, 물체를 쥔 채로 잰 값인지다. 셋 가운데 하나만 빠져도 숫자의 뜻이 달라진다. <b>걸리기 쉬운 착각:</b> 정확도를 손의 성질로만 보는 것. 속력에 비례하는 오차라서 천천히 움직이면 누구나 좋아진다.</p>
+</details>
+
+<hr />
+<h2 id="s13">6. 3단계 상호작용 리타게팅 (interaction retargeting): 닿으면 얼마나 고쳐야 하나</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 셈해 둔 명령에 강화학습(reinforcement learning, RL)이 <strong>작은 고침</strong>만 더해, 물체를 실제로 쥐고 돌린다.</p>
+</blockquote>
+<p><strong>📍 분류.</strong> 다 &gt; 접촉 &gt; 강화학습. 이렇게 기준에 덧붙이는 것만 배우는 방식을 <strong>잔차 정책(residual policy, 残差策略 cánchā cèlüè)</strong> 이라 한다.</p>
+<p><strong>💡 직관.</strong> 악보를 처음부터 작곡하라고 하면 막막하다. 완성된 악보를 주고 "손에 맞게 손가락 번호만 고쳐라"라고 하면 금방 한다.</p>
+<p><strong>📘 정확히</strong> ✅[2].</p>
+<blockquote>
+<p>보내는 명령 = 셈해 둔 명령 + (정해진 폭 안의 고침) 보상 = 물체의 위치·방향·꺾임·속도가 시연과 가까운 만큼 + 버틴 시간 − 명령이 떨리는 만큼</p>
+</blockquote>
+<ul>
+<li><strong>사람과 똑같이 접촉하라는 보상은 없다.</strong> 논문은 접촉을 "물체를 움직이는 방법이지, 이뤄야 할 목표가 아니다"라고 적었다 ✅[2]. 시연에서 거리로 짐작한 접촉 표시는 1 mm만 틀려도 뒤집힌다.</li>
+<li>중력을 줄이거나 물체를 잡아 주는 <strong>도움</strong>도 쓰지 않는다 ✅[2].</li>
+</ul>
+<h3 id="s14">🔢 고침은 왜 필요하고, 얼마나 커야 하나 💭</h3>
+<p>2단계의 명령은 손끝을 물체의 <strong>표면</strong>에 정확히 놓는다. 그런데 위치 명령을 받는 손은 명령과 실제가 다를 때만 힘을 낸다. 표면에 딱 맞으면 누르는 힘은 0이다. 누르려면 명령이 <strong>물체 속으로</strong> 들어가야 한다.</p>
+<p>검지 뿌리 관절, K_p = 4.76 [N·m/rad] ✅[6], 손끝까지 80 [mm]로 셈한다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>누를 힘</th>
+<th>관절 토크</th>
+<th>더 굽힐 명령</th>
+<th>손끝으로 치면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5 N</td>
+<td>0.04 N·m</td>
+<td>0.48°</td>
+<td>0.7 mm</td>
+</tr>
+<tr>
+<td>2 N</td>
+<td>0.16 N·m</td>
+<td><strong>1.93°</strong></td>
+<td><strong>2.7 mm</strong></td>
+</tr>
+<tr>
+<td>5 N</td>
+<td>0.40 N·m</td>
+<td>4.81°</td>
+<td>6.7 mm</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>이것이 앞의 두 단계가 값을 하는 까닭이다.</strong> 강화학습이 찾아야 할 고침은 2~3 mm짜리다. 2단계가 없으면 그 신호가 25 mm짜리 손목 지연 속에 묻힌다. 약 9배다. 먼저 큰 오차를 셈으로 걷어 내야 작은 것이 보인다.</p>
+<h3 id="s15">왜 도움을 넣었더니 나빠졌나</h3>
+<p><strong>가상 물체 제어기(virtual object controller, VOC)</strong> 는 배우는 동안 보이지 않는 손이 물체를 잡아 주다가 서서히 놓는 방법이다. 앞선 연구들이 널리 썼다. 여기에 넣자 100.0 %가 77.0 %가 됐고 시간은 2.6배 들었다 ✅[2].</p>
+<p><strong>숫자로</strong> 💭: 200 g 물체를 두 손가락으로 집는다. 마찰계수 μ = 1.0 (벤치마크의 값 ✅[6])이면 손가락마다 필요한 힘은 무게 ÷ 2다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>보이지 않는 손의 도움</th>
+<th>손가락마다 필요한 힘</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>90 %</td>
+<td><strong>0.098 N</strong></td>
+</tr>
+<tr>
+<td>50 %</td>
+<td>0.49 N</td>
+</tr>
+<tr>
+<td>0 %</td>
+<td><strong>0.98 N</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>90 % 도움을 받을 때 "딱 좋은" 쥐기는 도움이 사라지면 <strong>10분의 1</strong>밖에 안 되는 힘이다. 도움 속에서 찾은 답이 진짜 답의 이웃이 아닐 수 있다. 논문의 설명도 같다. 정책이 도움에 기대게 되고, 도움 없는 답에서 멀어질 수 있다고 했다 ✅[2].</p>
+<p><img src="../img/notes/hand-retarget/4_-_-_-502.webp" width="1280" height="673" alt="빼고 더한 결과" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 위 묶음은 출발점을 바꾼 것, 아래 묶음은 학습 장치를 더한 것이다.</li>
+<li><strong>이 카드와의 연결:</strong> 접촉 보상은 성공률은 그대로 두고 정확도를 97.1에서 92.6으로 낮췄다. 손 추적 보상은 시간을 오히려 조금 줄였다(26.5 → 22.4배).</li>
+</ul>
+<p><strong>조심해서 읽을 점</strong> 💭: 모든 실험은 <strong>정해진 학습량</strong> 안에서 했다 ✅[3]. 도움은 원래 오래 걸리는 방법이라, 이 결과는 "도움은 쓸모없다"가 아니라 <strong>"출발점이 좋으면 같은 시간 안에서는 필요 없다"</strong> 까지다.</p>
+<h3 id="s16">⚠️ 안다고 착각하기 쉬운 점</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>강화학습이 손재주를 처음부터 배웠다</td>
+<td>사람의 시연과 셈한 명령 위에서 작은 고침을 배웠다</td>
+</tr>
+<tr>
+<td>단순한 방법이 이겼으니 강화학습은 필요 없다</td>
+<td>3단계가 없으면 누르는 힘이 0이다. 물체를 못 든다</td>
+</tr>
+<tr>
+<td>촉각으로 접촉을 고쳤다</td>
+<td>정책이 보는 것은 물체와 관절의 상태다. <strong>촉각 입력은 기본 설정에 없다</strong> ✅[4]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>확인 질문:</strong> 2단계를 빼도 81.8 %는 성공했다. 나머지 18.2 %는 어떤 과제였을 것 같은가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>논문은 과제별로 밝히지 않았다. 식으로 짐작하면 손목이 빠른 과제다. 지연은 속력에 비례하므로 빠를수록 고칠 양이 크고, 고침에는 정해진 폭이 있다. <b>걸리기 쉬운 착각:</b> 물체가 복잡한 과제일 것이라고 바로 생각하는 것. 2단계가 푸는 것은 물체가 아니라 로봇의 굼뜸이다.</p>
+</details>
+
+<hr />
+<h2 id="s17">7. "100 %"를 읽는 법</h2>
+<h3 id="s18">성공의 뜻</h3>
+<p>모든 순간에 물체가 이 안에 있으면 성공이다 ✅[6].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>물체만 볼 때</th>
+<th>문턱</th>
+<th>손까지 볼 때 더하는 문턱</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>표면 위치</td>
+<td>5 cm</td>
+<td>손끝이 사람과</td>
+<td>10 cm</td>
+</tr>
+<tr>
+<td>방향</td>
+<td>30°</td>
+<td>손목 위치</td>
+<td>20 cm</td>
+</tr>
+<tr>
+<td>꺾이는 각도</td>
+<td>30°</td>
+<td>손목 방향</td>
+<td>90°</td>
+</tr>
+</tbody>
+</table></div>
+<p>5 cm와 30°는 <strong>넉넉한 문턱</strong>이다. 다만 이 방법은 문턱에 걸쳐 통과한 것이 아니다. 평균 표면 오차는 0.40 cm로 문턱의 12분의 1쯤이고, 손까지 보는 기준으로도 100 %다 ✅[5].</p>
+<h3 id="s19">순위표 (50과제, 2026-12-25) [5]</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>방법</th>
+<th>성공률</th>
+<th>정확도 (AUC)</th>
+<th>만드는 시간</th>
+<th>점수를 낸 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>LeanRetarget</strong></td>
+<td>100.0 %</td>
+<td>96.02</td>
+<td>42.4배</td>
+<td>저자. 벤치마크 팀이 다시 돌려 확인</td>
+</tr>
+<tr>
+<td><strong>SPIDER</strong> (강화학습 아님)</td>
+<td>98.6 %</td>
+<td>92.27</td>
+<td>30.9배 + 실행할 때 40.0배</td>
+<td>SPIDER 저자</td>
+</tr>
+<tr>
+<td>FlashDexRetarget</td>
+<td>55.0 %</td>
+<td>79.20</td>
+<td>777배</td>
+<td>벤치마크 팀</td>
+</tr>
+<tr>
+<td>FlashCHORD</td>
+<td>45.0 %</td>
+<td>72.49</td>
+<td>453배</td>
+<td>벤치마크 팀</td>
+</tr>
+<tr>
+<td>ConTrack</td>
+<td>4.0 %</td>
+<td>45.48</td>
+<td>394배</td>
+<td>벤치마크 팀</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>정확도(AUC)</strong> 는 순간마다 1 − (거리 ÷ 10 cm)를 내어 평균한 값이다. 바닥이 0이 아니다. 물체를 <strong>아예 건드리지 않는</strong> 예제도 약 60이 나온다 ✅[6]. 물체가 제자리에 머무는 시간이 길기 때문이다. 과제마다 바닥이 다르니 72.49를 "72점"으로 읽으면 안 된다.</li>
+<li>논문의 97.1과 순위표의 96.02가 다른 것은 학습을 멈추는 규칙이 다르기 때문이다. 논문의 표는 정해진 학습량을 끝까지 쓰고 가장 좋은 때를 골랐고, 순위표 쪽은 통과하면 일찍 멈춘다 ✅[2][4]. 그 사이 코드와 과제도 조금 바뀌었다 ✅[3].</li>
+</ul>
+<h3 id="s20">100 %가 말해 주는 것과 아닌 것</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>말해 준다</th>
+<th>말해 주지 않는다</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>서로 다른 50개 시연을 <strong>한 가지 설정</strong>으로 모두 따라 했다</td>
+<td>51번째 시연도 된다. 벤치마크 스스로 일반화 시험이 아니라고 적었다 ✅[3-1]</td>
+</tr>
+<tr>
+<td>양손, 여러 물체, 꺾이는 물체, 손 안에서 돌리기가 섞여 있다</td>
+<td>물체가 다른 자리에서 출발해도 된다</td>
+</tr>
+<tr>
+<td>다른 엔진 설정(300 Hz)에서도 통과했다</td>
+<td>마찰이 달라도 된다. 기본 시험의 물리는 정해져 있고, 10판을 가르는 것은 아주 약한 흔들림뿐이다 ✅[2]</td>
+</tr>
+<tr>
+<td></td>
+<td>실물에서 된다</td>
+</tr>
+</tbody>
+</table></div>
+<p>💭 50개를 모두 맞혔을 때의 95 % 구간의 아래쪽 끝은 93.0 %다. 그것도 50개가 "앞으로 만날 시연"을 고르게 뽑은 표본일 때의 이야기다.</p>
+<h2 id="s21">8. 비용: 초가 아니라 과제로 센다</h2>
+<p>논문과 순위표는 시간을 "시연 길이의 몇 배"로 적는다. 이 단위는 오해를 부른다.</p>
+<p><img src="../img/notes/hand-retarget/5_-_-_-_-503.webp" width="1280" height="560" alt="비용은 과제당 고정에 가깝다" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽은 발표된 단위, 오른쪽은 같은 값을 과제당 분으로 바꾼 것이다.</li>
+<li><strong>이 노트와의 연결:</strong> 시연이 4.4초든 24.7초든 과제 하나에 8~12분이다.</li>
+</ul>
+<p><strong>검산</strong> 💭: 50개 시연의 길이를 더하면 708.8초, 묶음별로 걸린 시간을 더하면 8.36시간이다. 나누면 42.44배로 순위표와 정확히 맞고, 과제당 평균은 <strong>10.0분</strong>이다. 저장소의 "과제당 약 10분"과도 맞는다 ✅[4].</p>
+<p>그래서 "20초에 6분"은 가장 유리한 쪽의 값이다. 42.4배를 그대로 쓰면 20초는 14.1분이고, 20초짜리 DexterHand 과제들의 실제 평균은 8.0분이었다. 6분은 성공 기준에 닿자마자 멈춘 경우로 적혀 있다 ✅[3]. 어느 과제들의 평균인지는 적혀 있지 않다 ❓.</p>
+<p><strong>강화학습이 아닌 길도 가깝다.</strong> SPIDER는 배우지 않고 여러 명령을 시뮬에서 던져 보며 고른다. 준비는 LeanRetarget의 0.73배로 더 짧지만, 실행할 때 실시간보다 40배 느리다 ✅[5]. LeanRetarget의 정책은 실시간의 0.09배로 돈다. <strong>데이터를 만들 때는 둘 다 쓸 만하고, 로봇 위에서 바로 돌릴 수 있는 것은 정책 쪽이다</strong> 💭.</p>
+<hr />
+<h2 id="s22">9. 진짜 손까지 남은 것, 그리고 네 회사</h2>
+<h3 id="s23">시뮬에 있고 실물에 없는 것</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>무엇</th>
+<th>시뮬에서는</th>
+<th>실물에서는</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>마찰</strong></td>
+<td>손과 물체 모두 μ = 1.0 ✅[6]. 학습 때 ±10 %만 흔들었다 ✅[4]</td>
+<td>재질과 땀, 먼지에 따라 달라진다</td>
+</tr>
+<tr>
+<td><strong>쥐는 힘</strong></td>
+<td>물체 무게의 평균 <strong>10.4배</strong> ✅[5]</td>
+<td>200 g 물체면 20 N이다 💭. 달걀이나 종이컵은 견디지 못한다</td>
+</tr>
+<tr>
+<td><strong>물체의 위치</strong></td>
+<td>시뮬이 알려 준다</td>
+<td>카메라가 짐작한다. 손가락에 가려진다</td>
+</tr>
+<tr>
+<td><strong>지연</strong></td>
+<td>기본 학습에 없다 ✅[4]</td>
+<td>관측이 67 ms 늦으면 평균 속력에서도 7 mm 어긋난다 💭</td>
+</tr>
+<tr>
+<td><strong>손목</strong></td>
+<td>공중에 떠 있고 힘에 한계가 없다 ✅[6]</td>
+<td>관절 6~7개짜리 팔이고 닿는 범위와 힘에 한계가 있다</td>
+</tr>
+<tr>
+<td><strong>로봇의 무게</strong></td>
+<td>손에는 중력을 지웠다 ✅[6]</td>
+<td>팔과 손이 처진다</td>
+</tr>
+<tr>
+<td><strong>촉각</strong></td>
+<td>정책이 쓰지 않는다 ✅[4]</td>
+<td>미끄러짐을 먼저 아는 것은 피부다 (47-5)</td>
+</tr>
+</tbody>
+</table></div>
+<p>저장소에는 실물용으로 흔드는 폭을 넓힌 설정(마찰 0.5~1.5배, 지연 포함)이 따로 있지만, <strong>실물 이전은 아직 시험하지 않았다</strong>고 적혀 있다 ✅[4].</p>
+<blockquote>
+<p><strong>외울 한 줄:</strong> <em>1단계는 손의 모양, 2단계는 모터의 성질, 3단계는 접촉을 알아야 풀린다.</em> 네 회사는 이 셋의 서로 다른 칸을 쥐고 있다 💭.</p>
+</blockquote>
+<h3 id="s24">BrainCo: 1단계는 하고 있고, 2단계의 재료가 비어 있다</h3>
+<ul>
+<li><strong>지금 하는 것:</strong> 장갑 회사 MANUS의 소개에 따르면 Revo 3 원격조종은 <strong>네 손가락은 각도를 그대로, 엄지만 손끝을 맞춘다</strong> ✅[7]. 4절의 두 방법을 섞은 것이다. 사람이 보면서 고칠 수 있는 원격조종에는 충분하지만, 녹화한 시연을 그대로 되풀이할 때는 4절의 13 mm가 문제가 된다 💭.</li>
+<li><strong>비어 보이는 것:</strong> 2단계는 관절의 K_p, 감쇠, 마찰을 알아야 한다. 공개된 Revo 3 모델 파일에는 최대 토크와 최대 속도가 <strong>0으로 비어 있다</strong> ✅[8]. BrainCo의 학습 코드 안에서도 같은 손가락의 값이 과제마다 다르다 ✅[9].</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>RevoLab 안의 설정</th>
+<th>K_p [N·m/rad]</th>
+<th>감쇠</th>
+<th>2 N을 누르려면 더 굽힐 각도 💭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>한 손 과제(돌리기, 자세 바꾸기)</td>
+<td>3.0</td>
+<td>0.1</td>
+<td>3.1°</td>
+</tr>
+<tr>
+<td>HORA 돌리기</td>
+<td>2.0</td>
+<td>0.2</td>
+<td>4.6°</td>
+</tr>
+<tr>
+<td>두 팔 넘겨주기</td>
+<td>30.0</td>
+<td>1.0</td>
+<td>0.3°</td>
+</tr>
+</tbody>
+</table></div>
+<p>시뮬 설정값은 제품 수치가 아니다(52-7). 하지만 <strong>같은 명령이 열 배 다른 힘을 낸다면 시뮬에서 배운 고침은 옮겨지지 않는다.</strong> BrainCo의 생태계 문서에 "SysID"(system identification, 실제 모터의 값을 재서 맞추는 일)가 들어 있는 까닭으로 읽는다 ✅[10] 💭.</p>
+<ul>
+<li>이 벤치마크도 같은 자리에서 막혔다. Wuji 손을 추가하는 중인데 손가락 이득이 "임시"라서 결과를 비교하지 말라고 적었다 ✅[6].</li>
+</ul>
+<h3 id="s25">PaXini: 접촉을 짐작하지 않고 잰다</h3>
+<ul>
+<li>논문이 접촉 보상을 버린 이유는 접촉을 <strong>거리로 짐작했기</strong> 때문이다. 같은 논문이 "촉각 장갑처럼 시연 중에 <strong>잰</strong> 접촉은 그 자체로 관측"이라고 따로 적었다 ✅[2]. 촉각 장갑을 파는 회사에는 이 한 문장이 가장 중요하다 💭.</li>
+<li>PaXini가 참여한 <strong>RoboPaint</strong>(2026-02)가 바로 그 길이다. 장갑의 촉각을 DexH13 손의 표면으로 옮겨 "닿은 자리가 같게"까지 맞춘다 ✅[11].</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>RoboPaint ✅[11]</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>닿은 자리의 오차 (시뮬)</td>
+<td>평균 3.86 mm</td>
+</tr>
+<tr>
+<td>옮긴 동작을 실물에서 그대로 재생</td>
+<td>물체 10개 × 10번, 84 %</td>
+</tr>
+<tr>
+<td>그 데이터로 배운 π0.5 (손목 카메라 있음)</td>
+<td>80 %. 원격조종 데이터로 배우면 100 %</td>
+</tr>
+<tr>
+<td>모으는 속도</td>
+<td>원격조종의 2.6~5.3배</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>둘은 서로 비어 있는 칸이 다르다</strong> 💭. RoboPaint는 실물과 촉각이 있지만, 자세를 맞춘 뒤 명령과 접촉을 물리로 고치는 단계는 논문에 없다. LeanRetarget은 그 단계가 있지만 실물과 촉각이 없다. 촉각을 뺀 비교가 없어서 촉각이 얼마를 벌어 줬는지는 RoboPaint로도 알 수 없다.</li>
+<li>DexH13은 손가락이 넷이다. 4절의 "새끼손가락을 어떻게 하나"가 실제 질문이 된다.</li>
+</ul>
+<h3 id="s26">ZeroErr: 2단계는 관절 회사의 말이다</h3>
+<p>2단계의 식 u = x + (K_d ÷ K_p)·v + (m ÷ K_p)·a는 관절이 <strong>얼마나 무겁고 뻑뻑한지</strong>를 묻는다. 이 벤치마크의 오차도 80 %가 손목에서 나왔다. 손을 아무리 잘 만들어도 팔 관절이 늦으면 손끝이 늦는다 💭. 감속비 50~160인 관절(46-5)은 관성이 크고 마찰이 많아 미리 셈할 몫도 크다. 관절의 마찰과 관성 값을 고객에게 주는 것이 곧 제품의 일부가 된다 💭.</p>
+<h3 id="s27">LimX: 같은 생각이 다리에도 통할까</h3>
+<p>논문은 이 원리가 "걸으면서 물건을 다루는 휴머노이드 같은, 접촉이 많은 따라 하기 문제"에도 도움이 될 것이라고 <strong>기대</strong>를 적었다 ✅[2]. 실험은 없다. 다리에서는 몸 전체가 넘어질 수 있어 한 번 어긋나면 되돌리기 어렵다. 출발점의 값은 더 클 수도 있고, 미리 셈한 명령이 바닥에서 금방 틀어질 수도 있다 💭.</p>
+<h3 id="s28">물어볼 것</h3>
+<ol type="1">
+<li><strong>BrainCo:</strong> Revo 3 관절의 K_p, 마찰, 관성을 실물에서 재서 맞춘 값이 있습니까? 시뮬 모델에 언제 들어갑니까? En: Do you have identified values for Revo 3's joint stiffness, friction and inertia, and when will they be in the public simulation model? 中: Revo 3各关节的刚度(gāngdù)、摩擦(mócā)和转动惯量(zhuàndòng guànliàng)，有没有做过系统辨识(xìtǒng biànshí)？什么时候会放进公开的仿真模型(fǎngzhēn móxíng)？</li>
+<li><strong>BrainCo:</strong> 사람 시연을 Revo 3로 옮길 때 자세에서 멈춥니까, 아니면 물리 시뮬에서 명령까지 고칩니까? En: When you retarget human demonstrations to Revo 3, do you stop at poses, or refine the commands in physics simulation? 中: 把人的示教(shìjiào)动作重定向(chóngdìngxiàng)到Revo 3时，是只做到姿态(zītài)，还是会在物理仿真里继续优化(yōuhuà)控制指令(zhǐlìng)？</li>
+<li><strong>PaXini:</strong> 장갑의 촉각을 뺀 리타게팅과 넣은 리타게팅을 같은 과제로 비교했습니까? 성공률이 얼마나 다릅니까? En: Have you compared retargeting with and without the glove's tactile data on the same tasks? How much does the success rate change? 中: 同样的任务(rènwu)，用和不用触觉手套(chùjué shǒutào)数据做重定向，有没有对比(duìbǐ)过？成功率(chénggōnglǜ)差多少？</li>
+<li><strong>PaXini:</strong> 다섯 손가락 시연을 손가락 넷인 DexH13으로 옮길 때 새끼손가락의 접촉은 어떻게 합니까? En: When five-finger demonstrations go to the four-finger DexH13, what happens to the little finger's contacts? 中: 五指(wǔ zhǐ)示教转到四指(sì zhǐ)的DexH13时，小指(xiǎozhǐ)的接触(jiēchù)怎么处理(chǔlǐ)？</li>
+<li><strong>ZeroErr:</strong> 고객이 앞먹임을 셈할 수 있도록 관절마다 마찰 곡선과 반사 관성을 제공합니까? En: Do you provide a friction curve and reflected inertia for each joint so customers can compute feedforward? 中: 你们会给每个关节提供(tígōng)摩擦曲线(mócā qūxiàn)和折算惯量(zhésuàn guànliàng)，方便客户做前馈(qiánkuì)计算吗？</li>
+<li><strong>LimX:</strong> 사람 동작을 따라 배울 때, 기준 명령을 미리 셈해 줍니까, 정책이 처음부터 찾게 합니까? En: For human-motion tracking, do you precompute a command reference, or let the policy find it from scratch? 中: 学习跟踪(gēnzōng)人体动作时，是先算好参考(cānkǎo)指令，还是让策略(cèlüè)从零开始学？</li>
+</ol>
+<hr />
+<h2 id="s29">10. 가가 가인 줄 알기, 그리고 다른 놈</h2>
+<p><strong>같은 놈</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이놈이</th>
+<th>이런 얼굴로도 나온다</th>
+<th>알아보는 단서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>앞당겨 보내는 명령</td>
+<td>앞먹임(feedforward), 계산 토크 제어(computed torque), 역동역학, "action reference"</td>
+<td>오차가 <strong>생기기 전에</strong> 셈해서 넣나</td>
+</tr>
+<tr>
+<td>뒤처지는 거리</td>
+<td>추종 오차(tracking error), 위상 지연(phase lag), 서보 지연</td>
+<td>속력에 비례하나</td>
+</tr>
+<tr>
+<td>잔차 정책</td>
+<td>LLM 미세조정의 LoRA, 신경망의 잔차 연결(residual connection)</td>
+<td>이미 있는 것에 <strong>차이만</strong> 더하나</td>
+</tr>
+<tr>
+<td>도움을 서서히 빼기</td>
+<td>커리큘럼 학습(curriculum learning), 보조 바퀴, 온도를 식히는 담금질(annealing)</td>
+<td>쉬운 문제에서 진짜 문제로 옮겨 가나</td>
+</tr>
+<tr>
+<td>좋은 출발점</td>
+<td>가중치 초기화, 사전학습(pretraining), 뉴턴법의 첫 값</td>
+<td>골짜기가 여럿일 때 어디서 내려가기 시작하나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>닮았지만 다른 놈</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>A</th>
+<th>B</th>
+<th>가르는 질문</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기구 리타게팅</td>
+<td>행동 리타게팅</td>
+<td>나온 것이 자세인가, 명령인가</td>
+</tr>
+<tr>
+<td>행동 리타게팅</td>
+<td>역기구학(inverse kinematics)</td>
+<td>무게와 마찰이 식에 들어가나</td>
+</tr>
+<tr>
+<td>물리 기반 리타게팅</td>
+<td>모방학습 (49-1)</td>
+<td>시연 하나를 물리에 맞게 고치나, 많은 시연에서 정책 하나를 배우나</td>
+</tr>
+<tr>
+<td>DexRetargetBench</td>
+<td>DexBench (52-10)</td>
+<td>시연을 얼마나 잘 따라 하나, 처음 보는 상황에서 과제를 해내나</td>
+</tr>
+<tr>
+<td>성공률 100 % (여기)</td>
+<td>성공률 99 % (49-5)</td>
+<td>배운 과제를 시뮬에서 되풀이한 값인가, 실물 현장의 값인가</td>
+</tr>
+<tr>
+<td>순위표의 AUC</td>
+<td>분류 문제의 AUC</td>
+<td>거리로 매긴 점수인가, 맞고 틀림을 가르는 능력인가</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s30">11. 기존 노트에 더할 문장 (바로 붙일 수 있게, 아직 고치지 않음)</h2>
+<p><strong>① 47장 1부 2장(원격조종과 리타게팅)의 끝에</strong></p>
+<blockquote>
+<p><strong>리타게팅은 자세에서 끝나지 않는다.</strong> 손끝을 맞춘 자세도 그대로 명령하면 로봇이 늦게 따라간다. 2026년 12월의 LeanRetarget은 자세 → 명령 → 접촉의 세 단계로 나눠, 가상 손목을 단 Sharpa 손에서 학습 전 손끝 오차를 31.0 mm에서 0.5 mm로 줄였다(시뮬, 접촉 없이 잰 값). 자세한 셈은 47-6.</p>
+</blockquote>
+<p><strong>② 49장 1부 3장(보상과 강화학습)의 끝에</strong></p>
+<blockquote>
+<p><strong>보상을 늘리기 전에 출발점을 고친다.</strong> LeanRetarget의 비교에서 접촉 보상을 더하면 성공률은 그대로고 정확도는 97.1에서 92.6으로 내려갔다. 물체를 잡아 주는 도움 커리큘럼을 더하면 100 %가 77.0 %가 됐다. 반대로 셈해 둔 명령을 빼면 81.8 %로 떨어졌다. 모두 정해진 학습량 안의 시뮬 결과다. → 47-6의 6절.</p>
+</blockquote>
+<p><strong>③ 논문 노트 P-09 AnyTeleop의 끝에</strong></p>
+<blockquote>
+<p>AnyTeleop이 내놓는 것은 자세다. 사람이 보면서 고치는 원격조종에는 충분하지만, 녹화한 시연을 혼자 되풀이하려면 명령과 접촉을 고치는 단계가 더 필요하다. → 47-6.</p>
+</blockquote>
+<p><strong>④ 노트 52-10의 9절 "닮았지만 다른 것" 표에 한 줄</strong></p>
+<blockquote>
+<p>| DexBench | DexRetargetBench (47-6) | 처음 보는 물체와 위치에서 과제를 해내나, 정해진 시연을 얼마나 정확히 따라 하나 |</p>
+</blockquote>
+<p><strong>⑤ 공부 계획 3C BrainCo의 "물어볼 것"에</strong></p>
+<blockquote>
+<p>Revo 3 관절의 K_p·마찰·관성을 실물에서 잰 값이 있습니까? 공개 모델에는 토크와 속도 한계가 0으로 비어 있고, RevoLab의 K_p는 과제에 따라 2.0, 3.0, 30.0이다. → 47-6의 9절.</p>
+</blockquote>
+<h2 id="s31">12. 확실히 이해했나</h2>
+<p><strong>말로 설명:</strong> 책을 덮고 "어디에, 어떤 명령으로, 얼마나 세게"를 1분 안에 설명한다. "왜 접촉 보상을 버렸는데 촉각 회사에는 기회인가"까지 말하면 통과다.</p>
+<p><strong>확인문제</strong></p>
+<ol type="1">
+<li>손목의 K_p를 300에서 1,200 [N/m]로 올렸다(질량 3.25 kg, 임계 감쇠). 0.2 [m/s]로 움직일 때 뒤처짐은 얼마에서 얼마가 되나?</li>
+<li>K_p = 3.0 [N·m/rad]인 관절로 80 mm 앞을 2 N으로 누르려면 명령을 얼마나 더 굽혀야 하나? 시뮬에서 이 값을 배운 뒤 실물이 30이었다면 무슨 일이 생기나?</li>
+<li>어떤 방법은 물체가 내내 2 cm 벗어나 있었다. 이 벤치마크의 성공 여부와 AUC는?</li>
+<li>300 g 물체를 μ = 0.8로 두 손가락이 집는다. 90 % 도움을 받을 때와 받지 않을 때 손가락마다 필요한 힘은?</li>
+<li>5초짜리 시연이 200개 있다. LeanRetarget으로 모두 바꾸는 데 몇 시간이 드나?</li>
+<li>새 연구가 나왔다. "장갑으로 잰 사람의 누르는 힘을 로봇의 목표로 준다." 그림 1의 어느 칸을 바꾸는 연구인가?</li>
+<li>자율주행 회사가 "앞차와의 간격을 줄이려고 브레이크가 듣기까지의 시간만큼 일찍 신호를 보낸다"고 한다. 이 노트의 무엇과 같은 놈인가?</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li>뒤처지는 시간 = 2 ÷ √(K_p ÷ m). 300이면 0.208초 × 0.2 = <strong>41.6 mm</strong>, 1,200이면 0.104초 × 0.2 = <strong>20.8 mm</strong>. 착각: K_p가 4배니 오차도 4분의 1이라고 하는 것. 임계 감쇠를 지키면 감쇠도 함께 커져 <strong>절반</strong>만 준다.</li>
+<li>2 × 0.080 ÷ 3.0 = 0.053 [rad] = <strong>3.1°</strong> (손끝 4.3 mm). 실물이 30이면 같은 명령이 <strong>20 N</strong>으로 누른다. 착각: 각도를 배웠으니 힘도 옮겨졌다고 생각하는 것.</li>
+<li>5 cm 안이므로 <strong>성공</strong>이고, AUC는 (1 − 2 ÷ 10) × 100 = <strong>80</strong>이다. 착각: 성공이면 정확하다고 읽는 것.</li>
+<li>무게 2.94 N. 도움 90 %면 0.294 ÷ (2 × 0.8) = <strong>0.18 N</strong>, 없으면 <strong>1.84 N</strong>. 착각: 두 손가락이니 μ를 두 번 나누는 것. 손가락마다 마찰로 드는 힘이 μN이고 둘을 더한다.</li>
+<li>과제당 10분이면 약 <strong>33시간</strong>이다. 42.4배로 셈하면 11.8시간이 나오지만, 짧은 시연도 과제당 시간은 거의 같다(8절). GPU 넉 장이면 약 8시간이다.</li>
+<li><strong>3번 칸의 목표</strong>를 바꾼다. 보상이 "물체의 움직임"에서 "물체의 움직임 + 잰 힘"이 된다. 1번 칸의 자세 맞춤에 접촉 자리를 넣는 RoboPaint와는 다른 칸이다.</li>
+<li><strong>2단계의 앞당겨 보내는 명령</strong>이다. 몸의 굼뜸을 미리 알고 앞서 신호를 보낸다.</li>
+</ol>
+</details>
+
+<p><strong>1절을 다시 풀어 보기.</strong> 처음에 틀린 문장을 이유까지 말할 수 있으면 끝이다.</p>
+<h2 id="s32">13. 확인하지 못한 것</h2>
+<ul>
+<li><strong>논문 본문은 읽기 도구가 뽑아 준 내용으로 확인했다.</strong> 표 I과 표 II의 숫자는 프로젝트 페이지, 순위표와 서로 맞춰 봤다. 그림과 영상은 보지 못했다.</li>
+<li><strong>"6분"의 조건.</strong> 어느 과제들을 언제 멈춘 값인지 원문에 없다.</li>
+<li><strong>비교 방법들의 원저자 의견.</strong> FlashCHORD와 FlashDexRetarget을 벤치마크 팀이 어떻게 돌렸는지 적힌 제출 기록(GitHub 이슈 33번, 31번)이 이번에 열리지 않았다.</li>
+<li><strong>실물 결과.</strong> 아직 발표되지 않았다. 나오면 이 노트의 9절 표부터 다시 본다.</li>
+<li><strong>BrainCo의 CoMaR 논문</strong>(arXiv 2612.22294)이 장갑 시연을 어떻게 옮기는지. 이번에도 열리지 않았다.</li>
+<li><strong>Revo 3의 실제 K_p와 마찰.</strong> 공개 문서에서 찾지 못했다.</li>
+<li>LeanRetarget 코드는 설정과 설명 문서만 읽었고 돌려 보지 않았다.</li>
+</ul>
+<h2 id="s33">부록. 계산 전제</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>계산</th>
+<th>전제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>각도 복사 13.1 mm</td>
+<td>평면 손가락, 뿌리 위치가 같음. 손끝을 맞출 때는 끝마디 방향도 같게 두었다</td>
+</tr>
+<tr>
+<td>손목 0.208초</td>
+<td>손 질량 1.248 kg은 벤치마크 v0.4 모델의 합. 손과 받침을 한 덩어리로 봄</td>
+</tr>
+<tr>
+<td>모의 (그림 3)</td>
+<td>한 방향 이동, 최소 저크 곡선, 명령 30 Hz로 붙잡아 둠. 역동역학 명령은 칸 가운데 시각의 값을 썼다. 칸이 시작할 때의 값을 쓰면 평균 오차가 3.3 mm다</td>
+</tr>
+<tr>
+<td>표 II에서 뽑은 0.23초</td>
+<td>오차가 앞당긴 시간에 비례해 준다고 가정</td>
+</tr>
+<tr>
+<td>누르는 힘</td>
+<td>마찰로 잃는 토크를 뺐다. 이 관절의 정지 마찰 0.075 N·m까지 넣으면 손끝에서 0.9 N쯤이 더 든다</td>
+</tr>
+<tr>
+<td>도움 (VOC)</td>
+<td>정지한 물체를 두 손가락으로 수직으로 집음</td>
+</tr>
+<tr>
+<td>비용</td>
+<td>순위표의 묶음별 배수 × 묶음별 시연 길이의 합. RTX 5090 한 장</td>
+</tr>
+</tbody>
+</table></div>
+<p>계산은 모두 파이썬으로 다시 돌려 맞췄다 (2026-12-29).</p>
+<h2 id="s34">출처 (모두 2026-12-29에 읽음)</h2>
+<ol type="1">
+<li>인공지능신문, 정한영 기자 (2026-12-28): <a href="https://www.aitimes.kr/news/articleView.html?idxno=43447">https://www.aitimes.kr/news/articleView.html?idxno=43447</a></li>
+<li>Yu, Jia 외, LeanRetarget: Are We Overcomplicating Physics-Based Dexterous Retargeting? (2026-12-24, 심사 전 논문): <a href="https://arxiv.org/pdf/2612.40583">https://arxiv.org/pdf/2612.40583</a></li>
+<li>LeanRetarget 프로젝트 페이지: <a href="https://lean-retarget.github.io">https://lean-retarget.github.io</a> · 3-1. 벤치마크의 규칙과 관리자 명단: <a href="https://dexretargetbench.github.io">https://dexretargetbench.github.io</a></li>
+<li>LeanRetarget 저장소 1.1.0 (설명 문서와 설정 파일): <a href="https://github.com/lean-retarget/lean-retarget">https://github.com/lean-retarget/lean-retarget</a></li>
+<li>DexRetargetBench 순위표 데이터 (2026-12-25 갱신): <a href="https://github.com/DexRetargetBench/DexRetargetBench.github.io">https://github.com/DexRetargetBench/DexRetargetBench.github.io</a></li>
+<li>DexRetargetBench 저장소 (성공 기준, 손목과 손가락 설정, 마찰): <a href="https://github.com/DexRetargetBench/h2r-bench">https://github.com/DexRetargetBench/h2r-bench</a></li>
+<li>MANUS, BrainCo Revo 3 원격조종 사례: <a href="https://www.manus-meta.com/use-cases/brainco-revo-3-teleoperation-with-manus-joint-angle-and-fingertip-data">https://www.manus-meta.com/use-cases/brainco-revo-3-teleoperation-with-manus-joint-angle-and-fingertip-data</a></li>
+<li>BrainCo 로봇 모델 저장소 (2026-12-16 판): <a href="https://github.com/BrainCoTech/brainco-description">https://github.com/BrainCoTech/brainco-description</a></li>
+<li>BrainCo RevoLab (2026-10-27 판): <a href="https://github.com/BrainCoTech/RevoLab">https://github.com/BrainCoTech/RevoLab</a></li>
+<li>BrainCo Revo 3 생태계 문서: <a href="https://www.brainco-hz.com/docs/revolimb-hand/en/ecology/showcase.html">https://www.brainco-hz.com/docs/revolimb-hand/en/ecology/showcase.html</a></li>
+<li>RoboPaint (2026-02, 제1저자 소속 Paxini Tech): <a href="https://arxiv.org/pdf/2602.05325">https://arxiv.org/pdf/2602.05325</a></li>
+</ol>
+<p><strong>우리 자료:</strong> 노트 46-5, 47-5, 52-10, 공부 계획, 로봇 목차(47-2, 49-3, P-09의 내용은 목차의 설명으로 봄)</p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>출처 목록은 노트 끝에 있음</li></ul></section>
+<p class="turn"><a href="feeling-hand.html">← 손은 어떻게 느끼나</a><a href="vla.html">VLA 구조 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

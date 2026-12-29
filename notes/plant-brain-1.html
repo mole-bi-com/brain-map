@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>식물의 뇌로 움직이기 1편: 뇌 없이 방향 잡기 · 공부 노트</title>
+<meta name="description" content="신경이 없는 애기장대 뿌리가 아래쪽을 찾아가는 길">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html" aria-current=page>뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html">로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../body-and-brain.html">뇌와 몸</a> / 식물의 뇌</p>
+<h1>식물의 뇌로 움직이기 1편: 뇌 없이 방향 잡기</h1>
+<p class="sub">신경이 없는 애기장대 뿌리가 아래쪽을 찾아가는 길</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기</a></li><li class="l2"><a href="#s3">2. 지도: 이 이야기는 어느 서랍에 있나</a></li><li class="l2"><a href="#s4">3. 우리 뇌에서 출발하기</a></li><li class="l2"><a href="#s5">4. 같은 질문을 풀에게</a></li><li class="l2"><a href="#s6">5. 직관: 한쪽 줄만 젖는 물동이 행렬</a></li><li class="l2"><a href="#s7">6. 정확한 정의: 배선도 자리에 무엇을 넣었나</a></li><li class="l2"><a href="#s9">7. 돌려 보기: 평소에는 비긴다</a></li><li class="l2"><a href="#s10">8. 위기 상황: 갈리는 곳</a></li><li class="l2"><a href="#s11">9. 손상: 배선도가 버텨 줄 거라는 기대는 틀렸다</a></li><li class="l2"><a href="#s12">10. 로봇 몸에 꽂기, 그리고 단위를 붙인 셈</a></li><li class="l2"><a href="#s13">11. 확인된 것과 비유를 나누기: 식물에 뇌가 있나</a></li><li class="l2"><a href="#s14">12. 흔한 오해</a></li><li class="l2"><a href="#s15">13. 같은 것의 다른 얼굴, 닮았지만 다른 것</a></li><li class="l2"><a href="#s16">14. 확인문제</a></li><li class="l2"><a href="#s17">15. 값은 어디서 왔나</a></li><li class="l2"><a href="#s18">16. 확인하지 못한 것</a></li><li class="l2"><a href="#s19">17. 영상으로 옮기기 좋은 장면</a></li><li class="l2"><a href="#s20">출처</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>2026-12-29. 닥터의 개인 학습용 수업이다. 큰 질문은 '살아 있다는 것은 무엇인가'이다. <strong>만져보는 모형.</strong> 만져보는 모형은 원 지도 저자의 허락을 받은 뒤 공개할 예정이다. <strong>자료 출처.</strong> 뿌리 세포 지도와 옥신 수송 식은 Mellor N.L. 외, 2022, The Plant Cell, <a href="https://doi.org/10.1093/plcell/koac086">"Systems approaches reveal that ABCB and PIN proteins mediate co-dependent auxin efflux"</a>와 그 <a href="https://gitlab.com/nathanmellor/abcbtransport">코드 저장소</a>에서 가져왔다. 그림은 이 자료로 계산해 우리가 새로 그린 것이다. <strong>바탕.</strong> 닥터의 3D 뇌 해부학 구조(2026-12-27판). 원본은 고치지 않았고, 식물의 구조는 같은 문법으로 따로 만들었다. <strong>그림.</strong> 일곱 장 모두 직접 그렸다. 논문의 그림을 옮긴 것은 없다.</p>
+</blockquote>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>표시</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅</td>
+<td>논문이나 공개 자료에서 확인 (초록만 읽은 것은 16절에 적음)</td>
+</tr>
+<tr>
+<td>🟡</td>
+<td>글쓴이의 에세이나 소개 글에서 확인</td>
+</tr>
+<tr>
+<td>🧮</td>
+<td>우리가 돌린 모형과 셈</td>
+</tr>
+<tr>
+<td>💭</td>
+<td>우리 해석이나 비유</td>
+</tr>
+<tr>
+<td>❓</td>
+<td>확인하지 못함</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p><strong>애기장대 뿌리는 뇌 없이도 느끼는 곳과 움직이는 곳이 나뉘어 있고, 그 사이를 옥신(auxin)이 지나며 생긴 좌우 차이가 곧 방향의 결정이 된다.</strong> ✅</p>
+<p>그 신호망을 실제 지도로 만들어 돌려 보니, 평소에는 두 줄짜리 규칙과 비겼다. 유전자를 끄거나 소금을 놓았을 때 비로소 갈렸다. 다만 신호망이 늘 맞힌 것은 아니다. 여덟 문제 가운데 다섯을 맞혔다. 🧮</p>
+<h2 id="s2">1. 먼저 답해 보기</h2>
+<p>읽기 전에 O, X로 답해 본다.</p>
+<ol type="1">
+<li>식물에는 신경이 없으므로 느끼는 곳과 움직이는 곳도 나뉘지 않는다.</li>
+<li>뿌리가 굽는 것은 아래쪽이 더 빨리 자라서다.</li>
+<li>실제 배선도를 넣은 모형은 단순한 규칙보다 언제나 잘 움직인다.</li>
+<li>신호망의 배선을 섞어도 부품의 수가 같으면 비슷하게 움직인다.</li>
+<li>세포 하나가 죽을 때 가장 위험한 곳은 느끼는 세포다.</li>
+<li>로봇의 바퀴를 빠르게 하면 같은 신호망으로도 그만큼 빨리 방향을 잡는다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 느끼는 곳은 뿌리 끝의 콜루멜라, 움직이는 곳은 약 0.3 mm 떨어진 신장대다 (4절).</li>
+<li><strong>X.</strong> 반대다. 아래쪽이 <strong>덜</strong> 자라고 위쪽이 더 자라서 아래로 굽는다 (5절).</li>
+<li><strong>X.</strong> 평소에는 비겼다 (7절).</li>
+<li><strong>X.</strong> 스무 번 섞었더니 열아홉 번은 거의 돌지 않았고, 한 번은 제자리에서 맴돌았다 (7절).</li>
+<li><strong>X.</strong> 이 모형에서는 움직이는 세포가 더 약했다 (9절).</li>
+<li><strong>X.</strong> 6배까지만 그렇다. 그 뒤로는 목표를 지나쳐 출렁인다 (10절).</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 지도: 이 이야기는 어느 서랍에 있나</h2>
+<p><strong>나누는 기준은 "무엇이 신호를 나르는가" 하나다.</strong></p>
+<pre><code>대분류  생물이 몸의 방향을 정하는 신호망
+중분류   ├─ 신경망 (neural network): 전기 신호와 시냅스
+         │    ├─ 사람: 척수 → 시상 → 피질 → 척수
+         │    └─ 초파리: 뉴런 약 14만 개의 배선도 (connectome)
+         └─ 호르몬 수송망 (hormone transport network): 분자가 세포에서 세포로
+소분류        ├─ ★ 뿌리의 중력굴성 (gravitropism): 옥신
+              ├─ 줄기의 굴광성 (phototropism): 옥신, 느끼는 것은 빛
+              └─ 소금굴성 (halotropism): 옥신, 소금에서 멀어짐</code></pre>
+<p>뇌 구조에는 이 칸이 없다. 그래서 억지로 얹지 않고, 같은 질문을 들고 옆에 새 구조를 세웠다.</p>
+<h2 id="s4">3. 우리 뇌에서 출발하기</h2>
+<p><img src="../img/notes/plant-brain-1/1_-_-_-486.webp" width="1280" height="853" alt="그림 1" loading="lazy"></p>
+<p>눈을 감고 서 있는데 몸이 왼쪽으로 기운다. 왼발이 더 눌리고 발목이 꺾인다. 이 소식이 가는 길을 닥터의 구조에서 따라가 보자.</p>
+<ol type="1">
+<li><strong>느끼는 곳.</strong> 몸 감각이 척수(Cord)의 뒤쪽으로 들어와 뒤기둥(dorsal column)을 탄다.</li>
+<li><strong>나르는 길.</strong> 연수(Med)에서 반대쪽으로 건너가고, 시상의 VPL을 거친다.</li>
+<li><strong>정하는 곳.</strong> 일차체감각피질 S1이 지금 자세를 펼치고, 일차운동피질 M1이 어느 근육을 당길지 내보낸다. 소뇌와 기저핵이 거든다.</li>
+<li><strong>움직이는 곳.</strong> 내낭후지, 대뇌각, 피라미드를 지나 척수 앞뿔(ventral horn)에 닿고, 근육이 당긴다.</li>
+</ol>
+<p>마지막 칸을 눈여겨보자. 몸을 돌리는 것은 힘의 크기가 아니라 <strong>왼쪽과 오른쪽의 차이</strong>다.</p>
+<blockquote>
+<p>몸이 기운 것을 더 빨리 고치는 길은 전정핵(vestibular nuclei)과 척수 반사다. 이 구조에는 전정핵 칸이 없어서, 대뇌를 거치는 긴 길로 따라갔다.</p>
+</blockquote>
+<h2 id="s5">4. 같은 질문을 풀에게</h2>
+<p>애기장대(<em>Arabidopsis thaliana</em>)는 나무가 아니라 한 뼘쯤 자라는 작은 풀이다. 뿌리를 옆으로 눕히면 몇 시간 안에 다시 아래를 본다. 느끼는 곳, 정하는 곳, 움직이는 곳은 각각 어디인가?</p>
+<p><img src="../img/notes/plant-brain-1/2_-_-_-487.webp" width="1280" height="905" alt="그림 2" loading="lazy"></p>
+<ul>
+<li><strong>느끼는 곳: 콜루멜라(columella).</strong> 뿌리 끝 가운데의 큰 세포다. 녹말 알갱이(amyloplast)가 아래로 가라앉아 아래를 알려 준다. 레이저로 콜루멜라를 모두 없애면 중력 반응이 사라진다. ✅</li>
+<li><strong>나르는 길: 곁뿌리골무(lateral root cap)와 표피.</strong> 옥신이 세포마다 건네지며 줄기 쪽으로 올라간다. 이 길을 막으면 중력 반응도 막힌다. ✅</li>
+<li><strong>움직이는 곳: 신장대(elongation zone)의 표피.</strong> 세포가 길게 늘어나는 자리다. 좌우가 다르게 늘어나 굽는다. ✅</li>
+<li><strong>정하는 곳: 따로 없다.</strong> 옥신이 어느 쪽으로 더 흘렀는가가 그대로 결정이다. 💭</li>
+</ul>
+<p><img src="../img/notes/plant-brain-1/3_-_-_-_-488.webp" width="1280" height="649" alt="그림 3" loading="lazy"></p>
+<h2 id="s6">5. 직관: 한쪽 줄만 젖는 물동이 행렬</h2>
+<p>두 줄로 늘어선 사람들이 물동이를 손에서 손으로 넘긴다. 줄 끝에는 밭이 있고, 물을 많이 받은 쪽은 <strong>덜</strong> 자란다. 맨 앞사람이 몸을 왼쪽으로 기울이면 왼쪽 줄에 물이 더 간다. 왼쪽이 덜 자라니 밭 전체가 왼쪽으로 휜다. 아무도 "왼쪽으로 휘자"고 정하지 않았다.</p>
+<ul>
+<li>물은 옥신이다.</li>
+<li>맨 앞사람은 콜루멜라다.</li>
+<li>넘기는 손은 세포막의 펌프 PIN이고, 받는 손은 AUX1이다.</li>
+<li>비유가 깨지는 곳: 실제 옥신은 세포막을 그냥 스며 넘기도 하고, 세포 사이 작은 통로로도 샌다.</li>
+</ul>
+<h2 id="s7">6. 정확한 정의: 배선도 자리에 무엇을 넣었나</h2>
+<p>초파리 실험의 배선도(connectome)는 "누가 누구에게 몇 개의 시냅스로 이어지는가"의 목록이다. 뿌리에서 그 자리에 넣은 것은 <strong>옥신 수송 지도</strong>다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>초파리 배선도</th>
+<th>우리 뿌리 지도</th>
+<th>같다고 봐도 되나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>뉴런 (neuron)</td>
+<td>세포 584개</td>
+<td>💭 역할만 견줌</td>
+</tr>
+<tr>
+<td>이어진 짝</td>
+<td>벽을 맞댄 짝 1,550개</td>
+<td>✅ 둘 다 실제 사진에서 나눈 것</td>
+</tr>
+<tr>
+<td>시냅스의 방향과 수</td>
+<td>벽마다 놓인 PIN(내보냄)과 AUX1·LAX(받아들임)</td>
+<td>💭 방향이 있는 세기라는 점만 같음</td>
+</tr>
+<tr>
+<td>신경전달물질 여러 가지</td>
+<td>옥신 한 가지</td>
+<td>다름</td>
+</tr>
+<tr>
+<td>걸리는 시간 약 0.001~0.1초</td>
+<td>몇 분에서 몇 시간</td>
+<td>다름</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>지도의 출처.</strong> Mellor 외 2022(Plant Cell)가 공개한 코드 저장소에 있는, 공초점 현미경 사진에서 세포를 하나씩 나눈 실제 뿌리 한 개다. ✅ 식과 투과도도 그 코드의 값을 그대로 썼다.</p>
+<h3 id="s8">왜 이 자료를 골랐나</h3>
+<p>조건은 셋이었다. 방향이 있는 연결일 것, 감각에서 움직임까지 이어질 것, 실제 식물에서 잰 것일 것.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>후보</th>
+<th>고르지 않은 까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배축(hypocotyl) 세포의 맞닿음 지도 (Jackson 2017)</td>
+<td>이름은 가장 비슷하지만 닿았는지만 있고 방향과 움직임이 없다</td>
+</tr>
+<tr>
+<td>기공을 닫는 ABA 신호의 불(Boolean) 모형</td>
+<td>화살표는 풍부하지만 세포 하나 안의 이야기라 몸이 방향을 틀지 않는다. 2편 후보</td>
+</tr>
+<tr>
+<td>유전자 조절망 (gene regulatory network)</td>
+<td>관계가 통계로 추정된 것이 많고, 느낌에서 움직임까지 닿지 않는다</td>
+</tr>
+<tr>
+<td>애기장대 전체 자람 모형 (Framework Model)</td>
+<td>잎과 계절의 자람을 다룬다. 세포 배선이 없다</td>
+</tr>
+<tr>
+<td><strong>뿌리 끝의 옥신 수송 지도</strong></td>
+<td><strong>세 조건을 모두 채운다</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s9">7. 돌려 보기: 평소에는 비긴다</h2>
+<p><img src="../img/notes/plant-brain-1/4_-_-_-489.webp" width="1280" height="853" alt="그림 4" loading="lazy"></p>
+<p>콜루멜라 세포 열두 개에서 PIN3의 자리만 아래쪽으로 옮겼다. 그것만으로 0.3 mm 떨어진 옆구리의 옥신이 아래쪽 1.33배, 위쪽 0.68배로 갈렸다. 🧮 실제 뿌리에서도 눕히면 아래쪽 옥신이 약 두 배가 된다(Band 2012). ✅</p>
+<p>세 조종사를 같은 조건에 놓았다.</p>
+<ul>
+<li><strong>실제 배선:</strong> 위의 지도.</li>
+<li><strong>두 줄 규칙:</strong> <code>어긋남 = 아래 - 지금</code>, <code>돌기 = 0.435 × sin(어긋남)</code>.</li>
+<li><strong>섞은 배선:</strong> 세포마다 PIN의 수와 양은 그대로 두고 어느 벽에 놓이는지만 섞었다.</li>
+</ul>
+<p><img src="../img/notes/plant-brain-1/5_-_-_-490.webp" width="1280" height="734" alt="그림 5" loading="lazy"></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>90° 눕힌 뒤 돌아온 각도</th>
+<th>2시간</th>
+<th>4시간</th>
+<th>10시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>실제 뿌리 (Band 2012) ✅</td>
+<td>46°</td>
+<td>69°</td>
+<td></td>
+</tr>
+<tr>
+<td>실제 배선 🧮</td>
+<td>43.7°</td>
+<td>71.3°</td>
+<td>90.0°</td>
+</tr>
+<tr>
+<td>두 줄 규칙 🧮</td>
+<td>44.6°</td>
+<td>70.2°</td>
+<td>88.5°</td>
+</tr>
+<tr>
+<td>다른 뿌리의 배선, 다시 맞추지 않음 🧮</td>
+<td>30.2°</td>
+<td>54.7°</td>
+<td>84.6°</td>
+</tr>
+<tr>
+<td>섞은 배선 20가지의 가운데값 🧮</td>
+<td>0.3°</td>
+<td>0.7°</td>
+<td>2.2°</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 둘이다.</p>
+<ol type="1">
+<li><strong>배선은 중요하다.</strong> 부품이 같아도 자리를 섞으면 돌지 못한다.</li>
+<li><strong>그러나 길 찾기만 보면 두 줄로 충분하다.</strong> 실제 배선과 규칙은 둘 다 첫 두 점에 맞춘 것이라, 비겼다는 사실은 신호망이 더 낫다는 증거가 되지 못한다.</li>
+</ol>
+<p>초파리 실험의 글쓴이 정지훈도 같은 곳에 닿았다. 움직임 과제에서 배선도 뇌와 한 줄짜리 규칙이 똑같이 여섯 중 넷을 맞혔다고 적었다. 🟡</p>
+<h2 id="s10">8. 위기 상황: 갈리는 곳</h2>
+<p>규칙에는 PIN2도 소금도 없으니 고장을 물어볼 수조차 없다. 신호망에는 물어볼 수 있다. 그 답을 실제 돌연변이와 맞춰 보았다. 아래 여덟 가지는 맞추는 데 쓰지 않은 문제다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문제</th>
+<th>실제 식물 ✅</th>
+<th>모형의 답 🧮</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PIN2를 없앤다 (<em>eir1</em>)</td>
+<td>중력을 따르지 못함</td>
+<td>10시간에 17°</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>옥신 수송을 막는다 (약 NPA)</td>
+<td>반응이 바로 멈춤</td>
+<td>PIN을 10%로 줄이면 10시간에 10°</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>콜루멜라를 없앤다</td>
+<td>중력 반응이 사라짐</td>
+<td>기울기 반응 0. 다만 한쪽으로 천천히 돎</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>옆에 소금을 놓는다</td>
+<td>소금에서 멀어짐</td>
+<td>멀어짐 (크기는 아래 참고)</td>
+<td>방향만 맞음</td>
+</tr>
+<tr>
+<td>AUX1이 없고 소금이 있다</td>
+<td>야생형보다 더 멀어짐</td>
+<td>43° 대 17° (PIN2 50% 감소일 때)</td>
+<td>방향만 맞음</td>
+</tr>
+<tr>
+<td>AUX1을 없앤다</td>
+<td>중력 반응이 크게 망가짐</td>
+<td>4시간에 73°로 멀쩡함</td>
+<td><strong>틀림</strong></td>
+</tr>
+<tr>
+<td>PIN3만 없앤다</td>
+<td>조금 둔해짐</td>
+<td>전혀 못 느낌</td>
+<td><strong>틀림</strong></td>
+</tr>
+<tr>
+<td>줄기에서 잘라 낸다</td>
+<td>정상으로 반응</td>
+<td>4시간에 13°</td>
+<td><strong>틀림</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>틀린 셋이 더 많이 가르쳐 준다.</strong> 💭</p>
+<ul>
+<li><strong>PIN3.</strong> 실제 콜루멜라에는 짝인 PIN7이 있어 거든다. 이 지도에는 콜루멜라의 PIN7이 없다. 지도가 빠뜨린 예비 부품이 모형을 약하게 만들었다.</li>
+<li><strong>AUX1.</strong> 모형은 좌우의 <strong>비율</strong>만 본다. 옥신의 절대량이 줄어도 비율이 남으면 돈다. 실제 뿌리는 절대량도 느끼는 듯하다.</li>
+<li><strong>잘라 낸 끝.</strong> 뿌리 끝이 스스로 만드는 옥신을 너무 적게 잡은 것으로 보인다.</li>
+</ul>
+<p><strong>소금의 크기는 맞지 않는다.</strong> 소금 쪽 PIN2의 감소는 실제로 약 20%로 재어졌다. ✅ 그 값을 넣으면 하루에 1.7° 굽을 뿐이다. 50%를 넣어야 17°, 80%를 넣어야 40°다. van den Berg 외 2016은 옥신이 AUX1과 PIN2를 다시 바꾸는 되먹임(feedback)이 있어야 충분히 굽는다고 했고, 우리는 그것을 넣지 않았다. ✅</p>
+<p><strong>규칙도 고칠 수 있다.</strong> "소금 반대쪽으로 돌기" 한 줄을 더하면 규칙도 소금을 피한다. 다만 사람이 적어 준 위험만 피한다. 신호망은 소금을 피하라는 줄이 없는데도, 소금이 PIN2를 줄인다는 사실 하나에서 피하는 움직임이 나왔다. 이것이 배선도가 규칙보다 나은 자리다. 💭</p>
+<h2 id="s11">9. 손상: 배선도가 버텨 줄 거라는 기대는 틀렸다</h2>
+<p><img src="../img/notes/plant-brain-1/6_-_-_-491.webp" width="1280" height="588" alt="그림 6" loading="lazy"></p>
+<p>뿌리 세포 지도: Mellor 외 2022의 공개 자료.</p>
+<p>정지훈은 배선도의 이점이 손상과 낯선 상황에서 나올 것이라고 내다봤다. 🟡 우리 뿌리에서는 절반만 맞았다.</p>
+<ul>
+<li><strong>세포 하나.</strong> 584개 가운데 88%는 하나쯤 없어도 반응이 10% 안쪽으로만 변했다. 🧮</li>
+<li><strong>가장 약한 곳.</strong> 느끼는 콜루멜라 세포는 하나를 잃어도 81% 이상이 남았다. 신장대 표피는 하나만 잃어도 최대 90° 반응만큼 한쪽으로 쏠렸다. 🧮</li>
+<li><strong>무작위로 여러 개.</strong> 5%를 죽이는 시험을 열두 번 했더니, 아홉 번은 10시간 뒤에도 목표에서 20° 넘게 벗어났다. 두 줄 규칙은 잃을 세포가 없으니 멀쩡했다. 🧮</li>
+</ul>
+<p>신경과학의 말로 옮기면, 움직이는 세포는 척수 앞뿔의 운동신경세포처럼 <strong>마지막 공통로</strong>(final common path)에 있다. 위쪽 신호는 여러 길로 돌아올 수 있지만 마지막 칸은 대신할 세포가 적다. 💭</p>
+<p>다만 이 결과를 실제 뿌리의 성질로 읽으면 안 된다. 지도가 뿌리를 세로로 자른 <strong>한 장</strong>이라 표피가 양쪽에 한 줄씩뿐이다. 실제 뿌리는 표피가 둥글게 여러 줄 둘러 있어 옆 줄이 거들 수 있다.</p>
+<h2 id="s12">10. 로봇 몸에 꽂기, 그리고 단위를 붙인 셈</h2>
+<p>뿌리가 굽는 식과 두 바퀴 로봇이 도는 식은 <strong>같은 식</strong>이다.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>d</mi><mi>θ</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><msub><mi>v</mi><mi>R</mi></msub><mo>−</mo><msub><mi>v</mi><mi>L</mi></msub></mrow><mi>W</mi></mfrac></mrow><annotation encoding="application/x-tex">\frac{d\theta}{dt} = \frac{v_R - v_L}{W}</annotation></semantics></math></p>
+<p>뿌리에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>v</mi><annotation encoding="application/x-tex">v</annotation></semantics></math>는 좌우 옆구리가 자라는 빠르기, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>는 뿌리의 굵기다. 로봇에서는 좌우 바퀴의 빠르기와 바퀴 사이의 거리다. 그래서 왼쪽 자람을 왼쪽 바퀴에, 오른쪽 자람을 오른쪽 바퀴에 그대로 이었다. 이 연결은 우리가 상상해서 이은 부분이다. 💭</p>
+<p><strong>뿌리가 도는 빠르기.</strong> 🧮</p>
+<ul>
+<li>자람은 옥신이 많을수록 준다: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>1.5</mn><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.5</mn><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">r = 1.5 / (1 + 0.5x)</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>는 평소의 몇 배인가 (단위 없음)</li>
+<li>아래쪽: 1.5 / (1 + 0.5 × 1.33) = 0.90배</li>
+<li>위쪽: 1.5 / (1 + 0.5 × 0.68) = 1.12배</li>
+<li>차이: 0.22 × 241 [µm/h] = 53 [µm/h]</li>
+<li>도는 빠르기: 53 [µm/h] ÷ 112 [µm] = 0.47 [rad/h] ≈ 27 [°/h]</li>
+</ul>
+<p>실제로는 PIN3가 옮겨 가는 데 시간이 걸려 첫 한 시간에 22° 돈다.</p>
+<p><strong>로봇으로 키우기.</strong> 🧮</p>
+<ul>
+<li>바퀴 사이 0.30 [m] ÷ 112 [µm] = 2,679배</li>
+<li>같은 비율의 빠르기: 241 [µm/h] × 2,679 = 0.65 [m/h]</li>
+<li>초속 1 m로 달리려면 3,600 [m/h] ÷ 0.65 [m/h] ≈ 5,600배 빨라야 한다</li>
+</ul>
+<p><img src="../img/notes/plant-brain-1/7_-_-_-492.webp" width="1280" height="708" alt="그림 7" loading="lazy"></p>
+<p>몸만 빠르게 하면 어떻게 될까? 6배까지는 자리 잡는 시간이 392분에서 55분으로 준다. 그 뒤로는 목표를 지나쳐 출렁이고, 24배에서는 25°를 지나친다. 느끼는 데 10분이 걸리는데 몸이 먼저 돌아 버리기 때문이다.</p>
+<p>제어공학으로 풀면 이렇다. 도는 세기 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math> = 0.435 [1/h], 느끼는 지연 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math> = 10 [min] = 0.167 [h]. 지나침이 생기기 시작하는 경계는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mi>τ</mi><mi>m</mi><mo>=</mo><mn>1</mn><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">k\tau m = 1/4</annotation></semantics></math>이고, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> = 0.25 ÷ (0.435 × 0.167) ≈ 3.4배다. 모형에서도 4배부터 지나침이 1°를 넘었다.</p>
+<p><strong>로봇 공부로 이어지는 한 줄:</strong> 제어기의 좋고 나쁨은 그 자체로 정해지지 않고, 몸의 빠르기와 감각의 지연이 함께 정한다. 💭</p>
+<h2 id="s13">11. 확인된 것과 비유를 나누기: 식물에 뇌가 있나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>말</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>뿌리에는 느끼는 곳과 움직이는 곳이 따로 있다</td>
+<td>✅ 확인</td>
+</tr>
+<tr>
+<td>옥신의 좌우 차이가 굽음을 이끈다</td>
+<td>✅ 확인</td>
+</tr>
+<tr>
+<td>세포 사이의 수송은 방향이 있는 연결망이다</td>
+<td>✅ 확인</td>
+</tr>
+<tr>
+<td>이 연결망은 배선도(connectome)와 닮았다</td>
+<td>💭 비유. 쓸모 있지만 부품이 다르다</td>
+</tr>
+<tr>
+<td>뿌리 끝은 뇌처럼 일한다</td>
+<td>💭 다윈의 비유. 1880년에 뿌리 끝이 하등동물의 뇌처럼 작용한다고 썼다</td>
+</tr>
+<tr>
+<td>식물에 뇌나 의식이 있다</td>
+<td>다투는 주장. '식물신경생물학'이라는 이름에 연구자들이 공개로 반대했고(Alpi 2007), 식물에는 의식이 없고 필요하지도 않다는 반론이 있다(Taiz 2019)</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 이 수업의 이름 '식물의 뇌'는 <strong>질문을 여는 이름</strong>이지 결론이 아니다.</p>
+<p><strong>살아 있다는 것은 무엇인가?</strong> 이 편에서 얻은 조각은 하나다. 어긋남을 느끼고, 그 어긋남이 몸의 좌우를 다르게 바꾸고, 바뀐 몸이 다시 어긋남을 줄이는 <strong>고리</strong>가 있으면 뇌가 없어도 방향이 생긴다. 뇌는 그 고리를 빠르고 넓게 만든 한 가지 방법이다. 다만 고리만으로 살아 있다고 할 수는 없다. 두 줄 규칙으로 움직이는 로봇도 같은 고리를 가졌기 때문이다. 무엇이 더 있어야 하는지가 다음 편의 질문이다. 💭</p>
+<h2 id="s14">12. 흔한 오해</h2>
+<ul>
+<li>✗ 뿌리는 무거워서 아래로 처진다 → ✓ 좌우가 다르게 자라 스스로 굽는다.</li>
+<li>✗ 옥신은 언제나 자람을 돕는다 → ✓ 뿌리의 신장대에서는 많으면 자람을 누른다. 줄기에서는 반대로 돕는다.</li>
+<li>✗ 배선도가 있으면 그 생물을 복제한 것이다 → ✓ 배선도는 이어진 자리일 뿐이다. 세기, 지연, 되먹임, 몸이 빠져 있다. 우리 모형의 AUX1과 PIN3 답이 틀린 것이 그 예다.</li>
+<li>✗ 규칙과 비겼으니 배선도는 쓸모없다 → ✓ 무엇이 고장 났을 때 어떻게 될지는 배선도에만 물을 수 있다.</li>
+</ul>
+<h2 id="s15">13. 같은 것의 다른 얼굴, 닮았지만 다른 것</h2>
+<p><strong>가가 가다 (같은 것)</strong></p>
+<ul>
+<li>뿌리의 굽음 = 두 바퀴 로봇의 회전 = 좌우 근육의 힘 차이. 모두 좌우의 차이를 폭으로 나눈 것이다.</li>
+<li>콜루멜라의 녹말 알갱이 = 귓속 이석(otolith). 무거운 알갱이가 가라앉아 아래를 알려 준다.</li>
+<li>PIN3가 옮겨 가는 지연 = 제어공학의 1차 지연(first-order lag).</li>
+<li>극성 옥신 수송(polar auxin transport), 옥신 역류 고리(reflux loop) = 이 노트의 '옥신 수송 지도'.</li>
+</ul>
+<p><strong>이웃과 구분 (다른 것)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이것</th>
+<th>저것</th>
+<th>가르는 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>굴성 (tropism)</td>
+<td>감성운동 (nastic movement), 예: 미모사</td>
+<td>자극의 <strong>방향</strong>을 따르는가</td>
+</tr>
+<tr>
+<td>PIN의 자리 옮김</td>
+<td>시냅스 가소성 (synaptic plasticity)</td>
+<td>몇십 분 만에 펌프가 옮겨 가는가, 이음새의 세기가 경험으로 바뀌는가</td>
+</tr>
+<tr>
+<td>배선도 모형</td>
+<td>두 줄 규칙</td>
+<td>부품을 하나 빼 볼 수 있는가</td>
+</tr>
+<tr>
+<td>섞은 배선</td>
+<td>손상된 배선</td>
+<td>부품의 수가 그대로인가</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s16">14. 확인문제</h2>
+<ol type="1">
+<li>뿌리를 오른쪽으로 90° 눕혔다. 옥신이 더 쌓이는 쪽과 더 자라는 쪽은 각각 어디인가?</li>
+<li>굵기가 두 배인 뿌리가 같은 빠르기의 차이로 자라면 도는 빠르기는 어떻게 되나?</li>
+<li>PIN2가 없는 뿌리와 콜루멜라가 없는 뿌리는 둘 다 중력을 따르지 못한다. 고장 난 칸은 어떻게 다른가?</li>
+<li>같은 신호망을 10배 빠른 로봇에 꽂았더니 출렁인다. 신호망에서 무엇을 바꾸면 멎을까?</li>
+<li>우리 뇌에서 '신장대 표피'에 해당하는 칸은 어디인가? 그 까닭은?</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li>옥신은 땅을 향한 아래쪽 옆구리에 쌓이고, 위쪽 옆구리가 더 자란다. 착각하기 쉬운 점: 옥신이 많은 쪽이 더 자란다고 여기기 쉽다.</li>
+<li>절반이 된다. 53 [µm/h] ÷ 224 [µm] = 0.24 [rad/h].</li>
+<li>콜루멜라가 없으면 <strong>느끼지</strong> 못한다. PIN2가 없으면 느꼈지만 소식을 <strong>나르지</strong> 못한다. 우리 몸으로 치면 앞은 감각 상실, 뒤는 전도로의 끊김이다.</li>
+<li>느끼는 지연(10분)을 줄이거나 도는 세기를 낮춘다. 경계가 두 값의 곱으로 정해지기 때문이다.</li>
+<li>척수 앞뿔의 운동신경세포와 근육이다. 앞의 신호가 어떤 길로 오든 마지막에 이곳을 지나고, 대신할 세포가 적다.</li>
+</ol>
+</details>
+
+<h2 id="s17">15. 값은 어디서 왔나</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>값</th>
+<th>쓴 값</th>
+<th>출처</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세포 모양과 이웃</td>
+<td>584개, 1,550짝</td>
+<td>공개 자료 (Mellor 2022)</td>
+</tr>
+<tr>
+<td>PIN, AUX1, LAX의 자리</td>
+<td>벽마다 있음과 없음</td>
+<td>공개 자료 (같은 곳)</td>
+</tr>
+<tr>
+<td>투과도</td>
+<td>0.56 µm/s, PIN과 ABCB가 함께 있으면 3.0 µm/s</td>
+<td>공개 코드 (같은 곳)</td>
+</tr>
+<tr>
+<td>자라는 빠르기</td>
+<td>241 µm/h</td>
+<td>논문 (Beemster와 Baskin 1998, 6일째)</td>
+</tr>
+<tr>
+<td>뿌리의 굵기</td>
+<td>112 µm</td>
+<td>지도에서 잼</td>
+</tr>
+<tr>
+<td>옥신이 자람을 누르는 세기</td>
+<td>0.5</td>
+<td>자료에 맞춤 (Band 2012의 두 점)</td>
+</tr>
+<tr>
+<td>두 줄 규칙의 세기</td>
+<td>0.435 /h</td>
+<td>자료에 맞춤 (같은 두 점)</td>
+</tr>
+<tr>
+<td>PIN3가 옮겨 가는 시간</td>
+<td>10분</td>
+<td><strong>우리가 정함</strong> (관찰은 2~30분 사이)</td>
+</tr>
+<tr>
+<td>기울기를 느끼는 모양</td>
+<td>sin(0.75 × 각도)</td>
+<td><strong>우리가 정함</strong> (약 120°에서 가장 크다는 관찰을 따름)</td>
+</tr>
+<tr>
+<td>소금 웅덩이의 크기와 세기</td>
+<td>반지름 약 1.2 mm, PIN2 50% 감소</td>
+<td><strong>우리가 정함</strong></td>
+</tr>
+<tr>
+<td>로봇 몸, 등불, 바퀴와의 연결</td>
+<td>바퀴 사이 0.30 m</td>
+<td><strong>우리가 정함</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>초파리 글에 나온 숫자를 확인했다.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>글의 말</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>뉴런 13만 8천 개</td>
+<td>에세이의 138,639개와 맞다 🟡. 배선도 논문의 수는 139,255개다 ✅</td>
+</tr>
+<tr>
+<td>수천만 개의 시냅스</td>
+<td>맞다. 논문은 약 5천만 개로 적었다 ✅</td>
+</tr>
+<tr>
+<td>두 줄짜리 규칙과의 대결</td>
+<td>에세이에서는 배선도 뇌와 규칙이 똑같이 여섯 중 넷을 맞혔다 🟡</td>
+</tr>
+<tr>
+<td>위기 상황에서 뇌 지도가 빛난다</td>
+<td>에세이에는 앞으로의 내기로 적혀 있다. 영상에서 새로 보였는지는 확인하지 못했다 ❓</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s18">16. 확인하지 못한 것</h2>
+<ul>
+<li><strong>영상.</strong> 유튜브 영상을 네 번 열어 보았으나 읽지 못했다. 정지훈의 에세이 두 편으로 대신했다.</li>
+<li><strong>지도의 이용 조건.</strong> 저장소에 라이선스 표기가 없었다. 이 노트에는 출처를 적고, 지도로 계산해 새로 그린 그림만 실었다. 지도가 그대로 들어 있는 모형 파일은 <strong>저자의 허락을 받은 뒤</strong> 공개할 예정이다.</li>
+<li><strong>셈의 정확도.</strong> 원래 식을 따로 푼 것과 견주면 세포별 옥신의 차이는 가운데값 8%, 가장 크게 19%였다. 좌우의 비율은 2% 안쪽으로 맞았다. 저자의 계산 결과와 직접 맞춘 것은 아니다.</li>
+<li><strong>둘째 뿌리.</strong> 세포 사이 통로의 값이 없어 첫 뿌리의 평균으로 채웠다.</li>
+<li><strong>콜루멜라의 층.</strong> 실제로는 둘째 층이 가장 중요하다고 알려졌는데(Blancaflor 1998), 모형에서는 맨 안쪽 시원세포를 잃을 때 가장 약해졌다. 맞지 않는다.</li>
+<li><strong>넣지 않은 것.</strong> 칼슘과 pH 신호, 옥신의 되먹임, 자라면서 바뀌는 세포, 뿌리의 둥근 몸.</li>
+<li><strong>초록만 읽은 논문.</strong> Blancaflor 1998과 1999, Rashotte 2000, Luschnig 1998, Friml 2002 등. 나머지도 대부분 이 수업에 필요한 대목만 읽었다.</li>
+</ul>
+<h2 id="s19">17. 영상으로 옮기기 좋은 장면</h2>
+<p>영상은 만들지 않았다. 나중에 고를 때를 위한 목록이다.</p>
+<ol type="1">
+<li>어린 식물 전체에서 세포벽 한 장까지 끊지 않고 들어가기 (모형의 '몸 전체에서 세포 하나까지' 버튼).</li>
+<li>닥터의 뇌 블록이 흐려지고, 같은 자리에 뿌리 블록이 서는 장면.</li>
+<li>판이 90° 돌고, 콜루멜라에서 시작한 밝은 빛이 아래쪽 옆구리로 번지는 장면.</li>
+<li>세 조종사가 나란히 달리다 소금 앞에서 갈리는 장면.</li>
+<li>같은 신호망을 뿌리에서 뽑아 로봇에 꽂는 장면.</li>
+</ol>
+<h2 id="s20">출처</h2>
+<p>논문은 PubMed에서 찾아 확인했다.</p>
+<ul>
+<li>Mellor 외 2022, Plant Cell. 뿌리 지도와 식. <a href="https://doi.org/10.1093/plcell/koac086">doi</a></li>
+<li>Band 외 2012, PNAS. 눕힌 뿌리의 옥신과 각도. <a href="https://doi.org/10.1073/pnas.1201498109">doi</a></li>
+<li>Band 외 2014, Plant Cell. 뿌리 끝의 옥신 수송 모형. <a href="https://doi.org/10.1105/tpc.113.119495">doi</a></li>
+<li>Beemster와 Baskin 1998, Plant Physiology. 뿌리가 자라는 빠르기. <a href="https://doi.org/10.1104/pp.116.4.1515">doi</a></li>
+<li>Blancaflor 외 1998, Plant Physiology. 콜루멜라를 층별로 없애기. <a href="https://doi.org/10.1104/pp.116.1.213">doi</a></li>
+<li>Blancaflor 외 1999, Advances in Space Research. 콜루멜라를 모두 없애기. <a href="https://doi.org/10.1016/s0273-1177(99)00406-8">doi</a></li>
+<li>Rashotte 외 2000, Plant Physiology. NPA와 잘라 낸 뿌리 끝. <a href="https://doi.org/10.1104/pp.122.2.481">doi</a></li>
+<li>Luschnig 외 1998, Genes &amp; Development. <em>eir1</em> (PIN2). <a href="https://doi.org/10.1101/gad.12.14.2175">doi</a></li>
+<li>Swarup 외 2005, Nature Cell Biology. AUX1과 표피. <a href="https://doi.org/10.1038/ncb1316">doi</a></li>
+<li>Friml 외 2002, Nature. PIN3. <a href="https://doi.org/10.1038/415806a">doi</a></li>
+<li>Kleine-Vehn 외 2010, PNAS. PIN3와 PIN7. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3009804/">PMC</a></li>
+<li>Roychoudhry 외 2025, PNAS. 각도에 따른 반응. <a href="https://doi.org/10.1073/pnas.2506400122">doi</a></li>
+<li>Galvan-Ampudia 외 2013, Current Biology. 소금굴성. <a href="https://doi.org/10.1016/j.cub.2013.08.042">doi</a></li>
+<li>van den Berg 외 2016, Development. 소금굴성 모형. <a href="https://doi.org/10.1242/dev.135111">doi</a></li>
+<li>Zheng 외 2024, Nature Communications. AUX1과 소금굴성. <a href="https://doi.org/10.1038/s41467-024-46482-7">doi</a></li>
+<li>Jackson 외 2017, eLife. 세포의 맞닿음 지도. <a href="https://doi.org/10.7554/eLife.26023">doi</a></li>
+<li>Dorkenwald 외 2024, Nature. 초파리 전뇌 배선도. <a href="https://doi.org/10.1038/s41586-024-07558-y">doi</a></li>
+<li>Shiu 외 2024, Nature. 그 배선도를 돌린 모형. <a href="https://doi.org/10.1038/s41586-024-07763-9">doi</a></li>
+<li>Baluška 외 2009, Plant Signaling &amp; Behavior. 다윈의 '뿌리 뇌'. <a href="https://doi.org/10.4161/psb.4.12.10574">doi</a></li>
+<li>Alpi 외 2007, Trends in Plant Science. '식물신경생물학'에 대한 반대. <a href="https://doi.org/10.1016/j.tplants.2007.03.002">doi</a></li>
+<li>Taiz 외 2019, Trends in Plant Science. Plants Neither Possess nor Require Consciousness.</li>
+<li>정지훈의 에세이 두 편, Medium: "Same Wiring, Zero Hertz" (2026-09-30), "We Gave a Real Fly Brain a Body. It Made 3 of the 13 Moves." (2026-10-05)</li>
+</ul>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>Mellor N.L. 외 2022, The Plant Cell (뿌리 세포 지도, 옥신 수송 식)</li></ul></section>
+<p class="turn"><a href="development.html">← 발생학</a><a href="three-worlds.html">생명 대사의 세 세계 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
