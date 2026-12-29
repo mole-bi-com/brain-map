@@ -5,7 +5,7 @@ await run('index.html', async () => {
   const root = await ev(`return new URL('../../', location.href).href`);
   const go = async (p) => { await cdp('Page.navigate', { url: root + p }); await wait(1200); };
   const links = new Set();
-  for (const p of ['index.html', 'body-and-brain.html', 'llm.html', 'robot.html', 'neuralink.html', 'brain.html', 'credits.html']) {
+  for (const p of ['index.html', 'days.html', 'body-and-brain.html', 'llm.html', 'robot.html', 'neuralink.html', 'brain.html', 'credits.html']) {
     for (const [w, h] of [[390, 844], [1280, 900]]) {
       await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
       await go(p);
@@ -20,5 +20,9 @@ await run('index.html', async () => {
       check(`${id} plays`, r.t > 0.3 && r.w === 1920 && r.n > 5 && jumped, r);
     }
   }
+  await go('index.html#days');
+  check('old #days address opens days.html', await ev(`return location.pathname.endsWith('/days.html')`));
+  const film = await ev(`const a=document.querySelector('a[data-film]'); a.click(); const v=a.parentNode.querySelector('video'); v.muted=true; v.play(); const t0=Date.now(); while(Date.now()-t0<20000&&!(v.currentTime>0.3))await new Promise(r=>setTimeout(r,100)); return {t:v.currentTime,w:v.videoWidth,stay:location.pathname.endsWith('/days.html')}`);
+  check('a video plays in place on days.html', film.t > 0.3 && film.w === 1920 && film.stay, film);
   for (const l of links) check(`exists: ${l.slice(root.length)}`, await ev(`return (await fetch('${l}',{method:'HEAD'})).ok`));
 });
