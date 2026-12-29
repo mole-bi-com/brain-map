@@ -17,7 +17,7 @@
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">느린 모델을 쓰는 세 가지 방법</a></li><li class="l2"><a href="#s3">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s4">0부 큰 그림: 폐루프에서는 늦은 답이 틀린 답이다</a></li><li class="l2"><a href="#s5">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s15">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s20">3부 정리와 점검</a></li><li class="l2"><a href="#s24">부록</a></li></ul></details>
 <article class="note">
 <blockquote>
-<p><strong>위치</strong> 5부 체화 축(embodied axis) 챕터 50 (50.1 매 스텝이 프리필 / 50.2 식 ⑥ 마감 부등식과 행동 덩어리 = 상각 / 50.3 캐싱, 온보드 vs 클라우드) <strong>앞 챕터와의 연결</strong> 챕터 48은 행동을 내놓는 네 방식, 챕터 46은 손의 제어 주기(Revo 3 500 Hz)를 봤다. 이 챕터는 둘을 한 부등식으로 잇는다. 언어 모델 비용의 다섯 식(① 가중치 메모리 ② KV 캐시 ③ 파라미터 연산 ④ 어텐션 연산 ⑤ 디코드 시간)에, 체화 축의 <strong>식 ⑥ 마감 부등식</strong>을 더한다. <strong>목적</strong> "이 VLA를 로봇 손에 올리면 실시간이 되나", "로봇에서 돌려야 하나, 서버에서 돌려도 되나"라는 질문에 숫자로 답한다. <strong>기준</strong> 모델 수치는 원 논문과 공식 발표에서 확인한 값(R1~R3)이다. 계산은 파이썬으로 검산했다(부록 A).</p>
+<p><strong>위치</strong> 5부 체화 축(embodied axis) 로봇 6장 (로봇 6.1 매 스텝이 프리필 / 로봇 6.2 식 ⑥ 마감 부등식과 행동 덩어리 = 상각 / 로봇 6.3 캐싱, 온보드 vs 클라우드) <strong>앞 챕터와의 연결</strong> 로봇 4장은 행동을 내놓는 네 방식, 로봇 2장은 손의 제어 주기(Revo 3 500 Hz)를 봤다. 이 챕터는 둘을 한 부등식으로 잇는다. 언어 모델 비용의 다섯 식(① 가중치 메모리 ② KV 캐시 ③ 파라미터 연산 ④ 어텐션 연산 ⑤ 디코드 시간)에, 체화 축의 <strong>식 ⑥ 마감 부등식</strong>을 더한다. <strong>목적</strong> "이 VLA를 로봇 손에 올리면 실시간이 되나", "로봇에서 돌려야 하나, 서버에서 돌려도 되나"라는 질문에 숫자로 답한다. <strong>기준</strong> 모델 수치는 원 논문과 공식 발표에서 확인한 값(R1~R3)이다. 계산은 파이썬으로 검산했다(부록 A).</p>
 </blockquote>
 <hr />
 <h2 id="s1">용어 대조표</h2>
@@ -289,13 +289,13 @@
 <hr />
 <h2 id="s2">느린 모델을 쓰는 세 가지 방법</h2>
 <blockquote>
-<p><strong>그림 50.5-1</strong> — 세 가지 느림 <img src="../img/notes/vla-inference/vid505_01_slow-455.webp" width="1280" height="720" alt="50.5 캡처 1" loading="lazy"> (화면의 P14, P15, P20은 공부하며 논문에 매긴 번호다.) <strong>볼 것은</strong> RT-2 1~3 Hz, int8 1.2 Hz, 범용 모델 호출 17.9초(0.06 Hz)가 손의 2 ms와 같은 축에 놓이지 않는다는 점이다. int8 1.2 Hz는 그 데이터를 모은 제어기 5 Hz의 <strong>4.17분의 1</strong>이다(5 ÷ 1.2).</p>
+<p><strong>그림 6.5-1</strong> — 세 가지 느림 <img src="../img/notes/vla-inference/vid505_01_slow-455.webp" width="1280" height="720" alt="로봇 6.5 캡처 1" loading="lazy"> (화면의 P14, P15, P20은 공부하며 논문에 매긴 번호다.) <strong>볼 것은</strong> RT-2 1~3 Hz, int8 1.2 Hz, 범용 모델 호출 17.9초(0.06 Hz)가 손의 2 ms와 같은 축에 놓이지 않는다는 점이다. int8 1.2 Hz는 그 데이터를 모은 제어기 5 Hz의 <strong>4.17분의 1</strong>이다(5 ÷ 1.2).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.5-2</strong> — 덩어리로 내고 손이 따라간다 <img src="../img/notes/vla-inference/vid505_02_chunk-456.webp" width="1280" height="720" alt="50.5 캡처 2" loading="lazy"> <strong>볼 것은</strong> 행동 50개 × 2 ms = 마감 100 ms 안에 추론 73 ms가 들어가 27 ms가 남는다는 점이다.</p>
+<p><strong>그림 6.5-2</strong> — 덩어리로 내고 손이 따라간다 <img src="../img/notes/vla-inference/vid505_02_chunk-456.webp" width="1280" height="720" alt="로봇 6.5 캡처 2" loading="lazy"> <strong>볼 것은</strong> 행동 50개 × 2 ms = 마감 100 ms 안에 추론 73 ms가 들어가 27 ms가 남는다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.5-3</strong> — 아예 교사 자리로 보낸다 <img src="../img/notes/vla-inference/vid505_03_teacher-457.webp" width="1280" height="720" alt="50.5 캡처 3" loading="lazy"> <strong>볼 것은</strong> 느린 모델은 못 쓰는 게 아니라 <strong>다른 자리</strong>(데이터를 만드는 교사)에 쓴다는 결론이다.</p>
+<p><strong>그림 6.5-3</strong> — 아예 교사 자리로 보낸다 <img src="../img/notes/vla-inference/vid505_03_teacher-457.webp" width="1280" height="720" alt="로봇 6.5 캡처 3" loading="lazy"> <strong>볼 것은</strong> 느린 모델은 못 쓰는 게 아니라 <strong>다른 자리</strong>(데이터를 만드는 교사)에 쓴다는 결론이다.</p>
 </blockquote>
 <h2 id="s3">읽기 전에: 용어 없이 던지는 질문 다섯 개</h2>
 <ol type="1">
@@ -312,19 +312,19 @@
 <p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>는 한 번에 내놓는 행동 수(덩어리 길이(chunk length, 分块长度)), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math>는 제어 주파수(control frequency, 控制频率)다. 덩어리 하나가 실행되는 시간 안에 다음 덩어리의 추론이 끝나야 한다.</p>
 <hr />
 <h2 id="s5">1부 이야기 (첫 읽기)</h2>
-<h3 id="s6">1장. 매 스텝이 프리필이다 [챕터 50.1]</h3>
+<h3 id="s6">1장. 매 스텝이 프리필이다 [로봇 6.1]</h3>
 <p>언어 모델의 추론은 두 단계다. 입력 전체를 한 번에 읽어 KV 캐시(KV cache, KV缓存)를 만드는 <strong>프리필(prefill, 预填充)</strong>과, 토큰을 하나씩 내놓는 <strong>디코드(decode, 解码)</strong>다. 챗봇에서는 프리필이 한 번, 디코드가 수백 번이라 비용 대부분이 디코드(식 ⑤)다.</p>
 <p>1번 질문의 답은 VLA 쪽이 다르다는 것이다. 로봇은 매 제어 스텝마다 <strong>새 카메라 영상</strong>을 받는다. 영상은 이미지 토큰(image token, 图像词元) 수백 개가 되어 매번 프리필된다. 그리고 내놓는 것은 행동 몇 개뿐이라 디코드는 짧다(행동 머리(action head, 动作头) 방식은 디코드가 아예 없다). VLA에서는 <strong>매 스텝이 프리필</strong>이고, 비용의 중심이 디코드에서 프리필로 옮겨 간다.</p>
 <p>π0의 실측(RTX 4090, 카메라 3대, R2)이 이것을 보여 준다. 이미지 인코더(image encoder, 图像编码器) 14 ms + 관측 처리 32 ms = 46 ms가 프리필 쪽이고, 행동 흐름 10걸음이 27 ms다. 합 73 ms 중 프리필 쪽이 <strong>63 %</strong>다. 반대로 행동 토큰(action token, 动作词元) 방식(OpenVLA)은 프리필에 더해 행동 7개를 하나씩 디코드하므로(식 ⑤ 어림 7 × 14 ms = 98 ms) 약 6 Hz에 머문다(R1).</p>
-<h4 id="s7">그림: 50.1 매 스텝이 프리필</h4>
+<h4 id="s7">그림: 로봇 6.1 매 스텝이 프리필</h4>
 <blockquote>
-<p><strong>그림 50.1-1</strong> — 챗봇과 VLA의 시간표 <img src="../img/notes/vla-inference/vid501_01_timeline-458.webp" width="1280" height="720" alt="영상 50.1 캡처 1" loading="lazy"> <strong>볼 것은</strong> 챗봇은 프리필 한 번 뒤 디코드가 길게 이어지고, VLA는 스텝마다 "새 영상 프리필"이 반복된다는 모양이다(막대 길이는 설명용).</p>
+<p><strong>그림 6.1-1</strong> — 챗봇과 VLA의 시간표 <img src="../img/notes/vla-inference/vid501_01_timeline-458.webp" width="1280" height="720" alt="영상 로봇 6.1 캡처 1" loading="lazy"> <strong>볼 것은</strong> 챗봇은 프리필 한 번 뒤 디코드가 길게 이어지고, VLA는 스텝마다 "새 영상 프리필"이 반복된다는 모양이다(막대 길이는 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.1-2</strong> — π0 실측 내역 <img src="../img/notes/vla-inference/vid501_02_pi0-459.webp" width="1280" height="720" alt="영상 50.1 캡처 2" loading="lazy"> <strong>볼 것은</strong> 이미지 14 + 관측 32 = 46 ms가 73 ms의 63 %라는 계산과, OpenVLA는 여기에 행동 7개 디코드가 더해져 약 6 Hz라는 대비다.</p>
+<p><strong>그림 6.1-2</strong> — π0 실측 내역 <img src="../img/notes/vla-inference/vid501_02_pi0-459.webp" width="1280" height="720" alt="영상 로봇 6.1 캡처 2" loading="lazy"> <strong>볼 것은</strong> 이미지 14 + 관측 32 = 46 ms가 73 ms의 63 %라는 계산과, OpenVLA는 여기에 행동 7개 디코드가 더해져 약 6 Hz라는 대비다.</p>
 </blockquote>
-<h3 id="s8">2장. 식 ⑥과 행동 덩어리 = 상각 [챕터 50.2]</h3>
-<p>2번 질문을 식 ⑥으로 풀자. 제어 주파수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> = 500 Hz(Revo 3 통신 주파수, 챕터 46.2)에서 행동 덩어리(action chunk, 动作分块) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> = 50개는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">50 / 500 = 0.1</annotation></semantics></math>초 = <strong>100 ms</strong>치다. π0의 73 ms는 이 마감(deadline, 截止时间) 안에 들어온다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> = 25개면 마감은 50 ms라 73 ms가 넘친다. 73 ms 안에 들어오려면 500 Hz에서 덩어리가 최소 36.5개, 로봇 밖(off-board, 机外)에서 돌려 86 ms면 최소 43개여야 한다.</p>
+<h3 id="s8">2장. 식 ⑥과 행동 덩어리 = 상각 [로봇 6.2]</h3>
+<p>2번 질문을 식 ⑥으로 풀자. 제어 주파수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math> = 500 Hz(Revo 3 통신 주파수, 로봇 2.2)에서 행동 덩어리(action chunk, 动作分块) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> = 50개는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>50</mn><mi>/</mi><mn>500</mn><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">50 / 500 = 0.1</annotation></semantics></math>초 = <strong>100 ms</strong>치다. π0의 73 ms는 이 마감(deadline, 截止时间) 안에 들어온다. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> = 25개면 마감은 50 ms라 73 ms가 넘친다. 73 ms 안에 들어오려면 500 Hz에서 덩어리가 최소 36.5개, 로봇 밖(off-board, 机外)에서 돌려 86 ms면 최소 43개여야 한다.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -357,44 +357,44 @@
 </table></div>
 <p>(마감 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mi>/</mi><mi>f</mi></mrow><annotation encoding="application/x-tex">H/f</annotation></semantics></math>, ✓는 π0 73 ms가 들어옴. π0 지연(latency, 延迟)은 4090·카메라 3대·행동 18차원 기준이다.)</p>
 <p>3번 질문의 답이 <strong>상각(amortization, 摊销)</strong>이다. 추론 한 번이 73 ms라도 그 한 번으로 행동 25개를 실행하면, 행동 하나에 드는 추론 시간은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>73</mn><mi>/</mi><mn>25</mn><mo>≈</mo><mn>2.9</mn></mrow><annotation encoding="application/x-tex">73 / 25 \approx 2.9</annotation></semantics></math> ms다. OpenVLA처럼 추론 한 번에 행동 하나면 행동 하나에 약 167 ms다. 행동 덩어리는 비싼 프리필 한 번을 여러 행동에 나눠 내는 장치다. 서버에서 큰 배치(batch, 批处理)로 여러 요청을 묶어 GPU 비용을 나누는 것과 같은 계산을, 시간 축에서 하는 셈이다.</p>
-<p>다만 대가가 있다(챕터 48.2). 덩어리가 길수록 그동안 새 관측에 반응하지 못한다. 그래서 실제로는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>를 다 실행하지 않고 중간에 다시 추론한다(π0는 50개 중 25개 실행 후). 식 ⑥은 하한(최소 이만큼은 길어야 한다)을, 반응성(responsiveness, 响应性)은 상한(너무 길면 늦게 반응한다)을 준다.</p>
-<h4 id="s9">그림: 50.2 마감 부등식과 상각</h4>
+<p>다만 대가가 있다(로봇 4.2). 덩어리가 길수록 그동안 새 관측에 반응하지 못한다. 그래서 실제로는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>를 다 실행하지 않고 중간에 다시 추론한다(π0는 50개 중 25개 실행 후). 식 ⑥은 하한(최소 이만큼은 길어야 한다)을, 반응성(responsiveness, 响应性)은 상한(너무 길면 늦게 반응한다)을 준다.</p>
+<h4 id="s9">그림: 로봇 6.2 마감 부등식과 상각</h4>
 <blockquote>
-<p><strong>그림 50.2-1</strong> — 500 Hz에 π0를 대 보면 <img src="../img/notes/vla-inference/vid502_01_revo-460.webp" width="1280" height="720" alt="영상 50.2 캡처 1" loading="lazy"> <strong>볼 것은</strong> π0 추론 73 ms 막대가 H = 50 마감(100 ms, 초록) 안에 들고 H = 25 마감(50 ms, 빨강)을 넘는다는 점이다.</p>
+<p><strong>그림 6.2-1</strong> — 500 Hz에 π0를 대 보면 <img src="../img/notes/vla-inference/vid502_01_revo-460.webp" width="1280" height="720" alt="영상 로봇 6.2 캡처 1" loading="lazy"> <strong>볼 것은</strong> π0 추론 73 ms 막대가 H = 50 마감(100 ms, 초록) 안에 들고 H = 25 마감(50 ms, 빨강)을 넘는다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.2-2</strong> — 마감표 <img src="../img/notes/vla-inference/vid502_02_grid-461.webp" width="1280" height="720" alt="영상 50.2 캡처 2" loading="lazy"> <strong>볼 것은</strong> 50·200 Hz는 모두 들어오고 500 Hz에서는 H = 50부터 들어온다는 표다.</p>
+<p><strong>그림 6.2-2</strong> — 마감표 <img src="../img/notes/vla-inference/vid502_02_grid-461.webp" width="1280" height="720" alt="영상 로봇 6.2 캡처 2" loading="lazy"> <strong>볼 것은</strong> 50·200 Hz는 모두 들어오고 500 Hz에서는 H = 50부터 들어온다는 표다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.2-3</strong> — 상각 <img src="../img/notes/vla-inference/vid502_03_amortize-462.webp" width="1280" height="720" alt="영상 50.2 캡처 3" loading="lazy"> <strong>볼 것은</strong> 73 ms / 25개 = 2.9 ms/행동과 OpenVLA 약 167 ms/행동, 약 57배 차이다.</p>
+<p><strong>그림 6.2-3</strong> — 상각 <img src="../img/notes/vla-inference/vid502_03_amortize-462.webp" width="1280" height="720" alt="영상 로봇 6.2 캡처 3" loading="lazy"> <strong>볼 것은</strong> 73 ms / 25개 = 2.9 ms/행동과 OpenVLA 약 167 ms/행동, 약 57배 차이다.</p>
 </blockquote>
-<h3 id="s10">3장. 캐싱, 온보드 vs 클라우드 [챕터 50.3]</h3>
+<h3 id="s10">3장. 캐싱, 온보드 vs 클라우드 [로봇 6.3]</h3>
 <p>4번 질문: 지시문("컵을 집어")은 작업 내내 같다. 언어 모델의 <strong>프롬프트 캐싱(prompt caching, 提示词缓存)</strong>처럼, 변하지 않는 앞부분의 KV를 저장해 두면 매 스텝 다시 계산하지 않아도 된다. 다만 VLA의 입력에서 가장 큰 부분인 카메라 영상은 매 스텝 바뀐다. 그래서 캐싱으로 줄일 수 있는 것은 지시문과 고정된 앞부분뿐이고, 이미지 프리필은 남는다. 이미지 쪽을 줄이는 방법(토큰 수 줄이기, 이전 프레임과 겹치는 부분 재사용)은 연구 중인 주제다(이 노트에서는 확인하지 않음).</p>
 <p>5번 질문: 로봇 밖 서버에서 돌리면 GPU는 더 크지만 <strong>네트워크 왕복(network round trip, 网络往返时延)</strong>이 더해진다. π0는 같은 4090을 로봇 밖에 두면 13 ms가 더해져 86 ms였다(R2). 평균 13 ms보다 더 큰 문제는 흔들림(지터, jitter, 抖动)이다. 무선 네트워크가 한 번 100 ms 늦으면 그 순간 식 ⑥이 깨진다. 그래서 반사 신경 쪽은 로봇 안(on-board, 端侧)에 둔다. Figure Helix는 로봇에 달린 저전력 GPU(low-power GPU, 低功耗GPU) 두 개에 System 2(7B, 7–9 Hz)와 System 1(80M, 200 Hz)을 하나씩 올린다(R3). 느린 생각은 조금 늦어도 되지만, 200 Hz 반사(5 ms 주기)는 로봇 안에서만 지킬 수 있다.</p>
-<p>그리고 맨 아래에는 손 자체의 제어 루프(control loop, 控制回路)가 있다. Revo 3는 500 Hz로 통신하고(챕터 46.3), 식 ④의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>q</mi><mi>d</mi></msub><annotation encoding="application/x-tex">q_d</annotation></semantics></math>를 받아 손 안에서 추종(tracking, 跟踪)한다. VLA는 목표를 주고, 손은 2 ms마다 그 목표를 따라간다. 계층마다 주파수가 다르다: 생각(수 Hz) → 반사(수십~수백 Hz) → 관절 루프(joint loop, 关节控制环; 500 Hz).</p>
+<p>그리고 맨 아래에는 손 자체의 제어 루프(control loop, 控制回路)가 있다. Revo 3는 500 Hz로 통신하고(로봇 2.3), 식 ④의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>q</mi><mi>d</mi></msub><annotation encoding="application/x-tex">q_d</annotation></semantics></math>를 받아 손 안에서 추종(tracking, 跟踪)한다. VLA는 목표를 주고, 손은 2 ms마다 그 목표를 따라간다. 계층마다 주파수가 다르다: 생각(수 Hz) → 반사(수십~수백 Hz) → 관절 루프(joint loop, 关节控制环; 500 Hz).</p>
 <p><strong>한 번 프리필, 열 번 재사용 (Welch Labs 영상, <a href="https://youtu.be/2mrGMMmrVNE">https://youtu.be/2mrGMMmrVNE</a>).</strong> π0의 73 ms를 위 4번 질문과 이어서 읽으면 구조가 보인다. 이미지와 지시문은 언어 모델(Gemma 2B, 18블록)이 한 번 프리필해 블록마다 KV 캐시로 남긴다(이미지 14 ms + 관측 32 ms = 46 ms, 73 ms의 63.0 %). 그다음 행동 전문가가 흐름 정합 10걸음을 도는 동안, 매 걸음 자기 51줄(자세 1 + 행동 50)의 쿼리로 이 캐시를 다시 읽기만 한다(27 ms). 영상은 행동 전문가가 보는 키를 51 + 772 = 823개로 그렸다(실제 유효 입력으로는 51 + 774 = 825개). 그래서 덩어리 하나를 만드는 데 큰 모델의 프리필은 한 번이고, 반복되는 것은 작은 행동 전문가뿐이다. 언어 모델의 "프롬프트는 한 번, 디코드는 여러 번"과 같은 모양이다.</p>
-<h4 id="s11">그림: 50.3 온보드와 클라우드</h4>
+<h4 id="s11">그림: 로봇 6.3 온보드와 클라우드</h4>
 <blockquote>
-<p><strong>그림 50.3-1</strong> — 평균이 아니라 최악 <img src="../img/notes/vla-inference/vid503_01_jitter-463.webp" width="1280" height="720" alt="영상 50.3 캡처 1" loading="lazy"> <strong>볼 것은</strong> 추론 + 네트워크가 대부분 86 ms 근처(초록)인데 한 번 튀면(빨강, 150 ms 가정) 223 ms로 마감 100 ms를 넘는다는 점이다(지연 기록은 설명용).</p>
+<p><strong>그림 6.3-1</strong> — 평균이 아니라 최악 <img src="../img/notes/vla-inference/vid503_01_jitter-463.webp" width="1280" height="720" alt="영상 로봇 6.3 캡처 1" loading="lazy"> <strong>볼 것은</strong> 추론 + 네트워크가 대부분 86 ms 근처(초록)인데 한 번 튀면(빨강, 150 ms 가정) 223 ms로 마감 100 ms를 넘는다는 점이다(지연 기록은 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.3-2</strong> — 주파수의 사다리 <img src="../img/notes/vla-inference/vid503_02_ladder-464.webp" width="1280" height="720" alt="영상 50.3 캡처 2" loading="lazy"> <strong>볼 것은</strong> 생각 7–9 Hz(125 ms) → 반사 200 Hz(5 ms) → 관절 루프 500 Hz(2 ms)와, 각각을 어디에 두는지(밖·로봇 안 GPU·손 안)다.</p>
+<p><strong>그림 6.3-2</strong> — 주파수의 사다리 <img src="../img/notes/vla-inference/vid503_02_ladder-464.webp" width="1280" height="720" alt="영상 로봇 6.3 캡처 2" loading="lazy"> <strong>볼 것은</strong> 생각 7–9 Hz(125 ms) → 반사 200 Hz(5 ms) → 관절 루프 500 Hz(2 ms)와, 각각을 어디에 두는지(밖·로봇 안 GPU·손 안)다.</p>
 </blockquote>
-<h3 id="s12">4장. 생각하는 시간도 지연이다 [챕터 50.4]</h3>
+<h3 id="s12">4장. 생각하는 시간도 지연이다 [로봇 6.4]</h3>
 <p>1~3장은 VLA 한 번의 추론이 수십 ms일 때의 계산이었다. 큰 범용 모델이 로봇을 직접 움직이면 그 시간이 수십 초로 늘어난다. 근거는 CoRL 2026 반응을 모은 유튜브 영상(PrYdKRkxBs8)이다. 이 장의 이름과 수치는 그 영상을 AI가 보고 적은 기록에서 옮긴 것이고, 발표 원본과 대조하지 못했다. 발표자들의 <strong>발표 주장</strong>으로만 읽는다.</p>
 <p><strong>벤치마크는 생각하는 시간을 세지 않는다.</strong> 칭화대 Hang Zhao의 슬라이드에서 GPT-6 Astra는 RoboLab-120 시뮬레이션 벤치마크에서 직접 정책 66 %, 에이전트 방식 75 %로 π0.5의 28 %를 앞섰다(66 ÷ 28 = 2.36배, 75 ÷ 28 = 2.68배). 같은 발표자는 바로 "벤치마크는 생각하는 시간을 세지 않는다"고 덧붙였다.</p>
-<p><strong>호출 한 번 = 생각 18.6초 + 동작 5.2초 = 23.8초.</strong> 제어 주기로 바꾸면 1 ÷ 23.8 = 0.042 Hz이고, 한 판(약 4분)에 호출은 약 10번이다. 45장에서 어림한 7B(70억 개) 행동 토큰 VLA(팔 + Revo 2, 행동 13개 × 14 ms = 182 ms, 약 5.5 Hz, 추정)와 비교하면 약 131배 느리다. Dexmate의 Tianyu Li는 로봇 팔이 6.5 cm를 고치는 데 126초 멈춰 있었다고 보였다(초당 0.52 mm).</p>
+<p><strong>호출 한 번 = 생각 18.6초 + 동작 5.2초 = 23.8초.</strong> 제어 주기로 바꾸면 1 ÷ 23.8 = 0.042 Hz이고, 한 판(약 4분)에 호출은 약 10번이다. 로봇 1장에서 어림한 7B(70억 개) 행동 토큰 VLA(팔 + Revo 2, 행동 13개 × 14 ms = 182 ms, 약 5.5 Hz, 추정)와 비교하면 약 131배 느리다. Dexmate의 Tianyu Li는 로봇 팔이 6.5 cm를 고치는 데 126초 멈춰 있었다고 보였다(초당 0.52 mm).</p>
 <p><strong>78 %와 97 %는 섞지 않는다.</strong> 호출 한 번 안에서 생각의 비중은 18.6 ÷ 23.8 = 78 %다. 슬라이드는 "로봇 시간의 97 %를 모델을 기다린다"고 적었다. 97 %는 다른 방식으로 잰 값으로 보이지만 어떻게 쟀는지는 확인하지 못했다. 그래서 두 숫자를 같은 것으로 쓰지 않는다.</p>
-<p><strong>나누어 둔다.</strong> 발표에서 정리된 남은 벽은 시간·안전·신뢰성이다. 코딩 에이전트는 잘못하면 되돌리면 되지만 로봇은 되돌릴 수 없으므로, 큰 외력이 들어오면 모델 추론을 기다리지 않고 밀리초 안에 국소적으로 멈춰야 한다. Boston Dynamics의 해법은 클라우드의 System 2(추론 VLM·작업 관리)와 로봇에 실은 System 1·0(행동 모델·전신 제어기)을 나누는 구조였다(발표 내용). 48.4의 이중 체계와 3장의 온보드 대 클라우드, 그리고 생각(수 Hz) → 반사(수백 Hz) → 관절 루프(500 Hz)의 사다리에 "수십 초짜리 생각"이 맨 위에 한 칸 더 얹힌 모양이다. 식 ⑥의 마감은 이 맨 위 칸에 적용하지 않는다. 그 칸은 목표를 바꾸는 층이고, 마감을 지키는 일은 아래 칸이 맡는다.</p>
-<h4 id="s13">그림: 50.4 생각하는 시간도 지연이다</h4>
+<p><strong>나누어 둔다.</strong> 발표에서 정리된 남은 벽은 시간·안전·신뢰성이다. 코딩 에이전트는 잘못하면 되돌리면 되지만 로봇은 되돌릴 수 없으므로, 큰 외력이 들어오면 모델 추론을 기다리지 않고 밀리초 안에 국소적으로 멈춰야 한다. Boston Dynamics의 해법은 클라우드의 System 2(추론 VLM·작업 관리)와 로봇에 실은 System 1·0(행동 모델·전신 제어기)을 나누는 구조였다(발표 내용). 로봇 4.4의 이중 체계와 3장의 온보드 대 클라우드, 그리고 생각(수 Hz) → 반사(수백 Hz) → 관절 루프(500 Hz)의 사다리에 "수십 초짜리 생각"이 맨 위에 한 칸 더 얹힌 모양이다. 식 ⑥의 마감은 이 맨 위 칸에 적용하지 않는다. 그 칸은 목표를 바꾸는 층이고, 마감을 지키는 일은 아래 칸이 맡는다.</p>
+<h4 id="s13">그림: 로봇 6.4 생각하는 시간도 지연이다</h4>
 <blockquote>
-<p><strong>그림 50.4-1</strong> — 호출 한 번의 시간표 <img src="../img/notes/vla-inference/vid504_01_call-465.webp" width="1280" height="720" alt="영상 50.4 캡처 1" loading="lazy"> <strong>볼 것은</strong> 23.8초 = 0.042 Hz와, 45장 추정 5.5 Hz보다 약 131배 느리다는 계산이다.</p>
+<p><strong>그림 6.4-1</strong> — 호출 한 번의 시간표 <img src="../img/notes/vla-inference/vid504_01_call-465.webp" width="1280" height="720" alt="영상 로봇 6.4 캡처 1" loading="lazy"> <strong>볼 것은</strong> 23.8초 = 0.042 Hz와, 로봇 1장 추정 5.5 Hz보다 약 131배 느리다는 계산이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.4-2</strong> — 6.5 cm에 126초 <img src="../img/notes/vla-inference/vid504_02_correction-466.webp" width="1280" height="720" alt="영상 50.4 캡처 2" loading="lazy"> <strong>볼 것은</strong> 초당 0.52 mm와, 생각 비중 78 %가 슬라이드의 97 %와 다르다는 점이다.</p>
+<p><strong>그림 6.4-2</strong> — 6.5 cm에 126초 <img src="../img/notes/vla-inference/vid504_02_correction-466.webp" width="1280" height="720" alt="영상 로봇 6.4 캡처 2" loading="lazy"> <strong>볼 것은</strong> 초당 0.52 mm와, 생각 비중 78 %가 슬라이드의 97 %와 다르다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 50.4-3</strong> — 층을 나눈다 <img src="../img/notes/vla-inference/vid504_03_split-467.webp" width="1280" height="720" alt="영상 50.4 캡처 3" loading="lazy"> <strong>볼 것은</strong> 클라우드의 System 2와 로봇 안의 System 1 + 0, 그리고 밀리초 안의 국소 정지다.</p>
+<p><strong>그림 6.4-3</strong> — 층을 나눈다 <img src="../img/notes/vla-inference/vid504_03_split-467.webp" width="1280" height="720" alt="영상 로봇 6.4 캡처 3" loading="lazy"> <strong>볼 것은</strong> 클라우드의 System 2와 로봇 안의 System 1 + 0, 그리고 밀리초 안의 국소 정지다.</p>
 </blockquote>
 <h3 id="s14">직접 해 보기</h3>
 <ol type="1">
@@ -409,12 +409,12 @@
 <h3 id="s16">2.1 Revo 3 손에 대 보기</h3>
 <p>Revo 3 공식 통신 주파수 500 Hz(R4)를 제어 주파수로 쓰면, π0식 행동 머리는 덩어리 50개에서 마감 100 ms 안에 들어온다(73 ms, 18차원·4090 기준). 행동 토큰 방식은 28차원에서 디코드만 392 ms(식 ⑤ 어림)라 어떤 현실적인 덩어리로도 500 Hz 마감을 맞추기 어렵다. 그래서 VLA가 500 Hz 관절 목표를 직접 내기보다는, VLA는 수십 Hz로 목표를 내고 손의 500 Hz 루프가 그 사이를 보간(interpolation, 插值)·추종하는 구조가 자연스럽다. Revo 3에 실제로 어떤 구조가 쓰이는지는 확인 필요다. 2026-12-01 기준으로 BrainCo 공식 자료에서 Revo 3에 실제로 쓴 VLA 이름은 찾지 못했다. 공식 문서의 생태계 그림이 학습 단계에 "即将推出(곧 나옴) ACT / pi05 / FastWAM / LingbotVA 2.0"을 적었을 뿐이다(<code>https://www.brainco-hz.com/docs/revolimb-hand/ecology/showcase.html</code>). 공식 데모 모음(59개)의 모방학습 데모도 모델 이름을 밝히지 않는다.</p>
 <h3 id="s17">2.2 같은 놈의 다른 얼굴 (가가 가다)</h3>
-<p><strong>행동 덩어리 = 배치 처리</strong>다. 서버는 여러 사용자 요청을 묶어 가중치를 한 번 읽고 여러 답을 내 GPU 비용을 나눈다(챕터 3·16의 배치 경제학). 행동 덩어리는 한 사용자(로봇)의 미래 행동들을 묶어 프리필 한 번의 비용을 나눈다. 묶는 축이 사용자에서 시간으로 바뀌었을 뿐이다.</p>
+<p><strong>행동 덩어리 = 배치 처리</strong>다. 서버는 여러 사용자 요청을 묶어 가중치를 한 번 읽고 여러 답을 내 GPU 비용을 나눈다(LLM 3·16장의 배치 경제학). 행동 덩어리는 한 사용자(로봇)의 미래 행동들을 묶어 프리필 한 번의 비용을 나눈다. 묶는 축이 사용자에서 시간으로 바뀌었을 뿐이다.</p>
 <p><strong>식 ⑥ = 실시간 시스템(real-time system, 实时系统)의 마감</strong>이다. 동영상 재생이 프레임마다 33 ms 안에 다음 프레임을 디코드해야 끊기지 않듯, 로봇은 덩어리 하나가 끝나기 전에 다음 덩어리가 있어야 한다. 버퍼(buffer, 缓冲区; 덩어리)를 길게 잡으면 끊김은 줄지만 지연(반응)이 늘어나는 것도 동영상 스트리밍과 같다.</p>
 <p><strong>이중 체계(dual-system architecture, 双系统架构) = 캐시 계층(cache hierarchy, 缓存层次)</strong>이다. CPU가 느린 메모리와 빠른 캐시를 나누듯, 로봇은 느린 생각(System 2)과 빠른 반사(System 1)를 나눈다. 자주, 빨리 필요한 것은 가까이(로봇 안), 가끔 필요한 무거운 것은 멀리 둬도 된다.</p>
 <h3 id="s18">2.3 닮았지만 다른 놈</h3>
 <p><strong>지연과 처리량(throughput, 吞吐量)</strong>: 73 ms는 한 번의 지연, 행동 하나당 2.9 ms는 상각된 처리량이다. 마감을 지키는 데는 지연이, 비용 계산에는 처리량이 쓰인다.</p>
-<p><strong>추론 주파수(inference frequency, 推理频率)와 제어 주파수</strong>: π0는 0.5초마다(2 Hz) 추론하지만 50 Hz로 제어한다. "몇 Hz냐"에는 둘을 나눠 답한다(챕터 48.4와 같은 주의).</p>
+<p><strong>추론 주파수(inference frequency, 推理频率)와 제어 주파수</strong>: π0는 0.5초마다(2 Hz) 추론하지만 50 Hz로 제어한다. "몇 Hz냐"에는 둘을 나눠 답한다(로봇 4.4와 같은 주의).</p>
 <p><strong>프리필과 디코드</strong>: 챗봇은 디코드가, VLA는 프리필이 비용의 중심이다. 같은 GPU라도 병목이 다르다(프리필은 연산량(compute, 计算量), 디코드는 메모리 대역폭(memory bandwidth, 内存带宽)).</p>
 <p><strong>평균 지연과 최악 지연(worst-case latency, 最坏情况延迟)</strong>: 서버 추론의 평균이 마감 안이어도, 네트워크가 튀는 최악의 순간이 마감을 넘으면 그 순간 로봇은 멈춘다. 실시간 시스템은 평균이 아니라 최악으로 설계한다.</p>
 <h4 id="s19">그림: 2부 지연과 처리량은 다른 말이다</h4>
@@ -437,7 +437,7 @@
 </blockquote>
 <hr />
 <h2 id="s20">3부 정리와 점검</h2>
-<h3 id="s21">3.1 분류 지도 (챕터 50 하위 지도)</h3>
+<h3 id="s21">3.1 분류 지도 (로봇 6장 하위 지도)</h3>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -449,22 +449,22 @@
 </thead>
 <tbody>
 <tr>
-<td>50.1 프리필</td>
+<td>로봇 6.1 프리필</td>
 <td>매 스텝 새 영상 → 프리필 중심</td>
 <td>π0 73 ms 중 46 ms(63 %)</td>
-<td>식 ③·⑤, 48</td>
+<td>식 ③·⑤, 로봇 4장</td>
 </tr>
 <tr>
-<td>50.2 마감·상각</td>
+<td>로봇 6.2 마감·상각</td>
 <td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>≤</mo><mi>H</mi><mi>/</mi><mi>f</mi></mrow><annotation encoding="application/x-tex">t \le H/f</annotation></semantics></math>, 덩어리로 나눠 내기</td>
 <td>500 Hz·H = 50 → 100 ms, 행동당 2.9 ms</td>
-<td>46.2 제어 주기</td>
+<td>로봇 2.2 제어 주기</td>
 </tr>
 <tr>
-<td>50.3 캐싱·위치</td>
+<td>로봇 6.3 캐싱·위치</td>
 <td>지시문 KV 캐싱, 온보드 vs 클라우드</td>
 <td>오프보드 +13 ms(86 ms), Helix 온보드 GPU 2개</td>
-<td>46.3 통신</td>
+<td>로봇 2.3 통신</td>
 </tr>
 </tbody>
 </table></div>

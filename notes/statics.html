@@ -14,7 +14,7 @@
 <p class="crumb"><a href="../robot.html">로봇</a> / 몸: 손과 센서</p>
 <h1>속도 기구학과 정역학</h1>
 <p class="sub">자코비안 하나로 속도와 힘을 함께 보기</p>
-<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">읽기 전에: 질문 세 개</a></li><li class="l2"><a href="#s3">0부 큰 그림: 행렬 하나가 두 방향으로 일한다</a></li><li class="l2"><a href="#s5">0.5부 자코비안은 왜 생겼고, 왜 여기 나오나</a></li><li class="l2"><a href="#s9">1부 그림으로 읽는 교과서 5장</a></li><li class="l2"><a href="#s52">2부 챕터 45의 손가락 계산 풀어 읽기</a></li><li class="l2"><a href="#s62">한 줄 정리</a></li></ul></details>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">읽기 전에: 질문 세 개</a></li><li class="l2"><a href="#s3">0부 큰 그림: 행렬 하나가 두 방향으로 일한다</a></li><li class="l2"><a href="#s5">0.5부 자코비안은 왜 생겼고, 왜 여기 나오나</a></li><li class="l2"><a href="#s9">1부 그림으로 읽는 교과서 5장</a></li><li class="l2"><a href="#s52">2부 로봇 1장의 손가락 계산 풀어 읽기</a></li><li class="l2"><a href="#s62">한 줄 정리</a></li></ul></details>
 <article class="note">
 <blockquote>
 <p><strong>바탕</strong> Kevin Lynch, Frank Park, <em>Modern Robotics</em> (2019년 12월 프리프린트) 5장 도입부와 5.2절. 같은 제목의 공식 강의 영상이 아니라 책을 읽고 정리했으므로, 영상에만 나오는 예시는 빠져 있을 수 있다.</p>
@@ -22,7 +22,7 @@
 <li>관련 강의: 「Modern Robotics, Chapter 5: Velocity Kinematics and Statics」 <a href="https://youtu.be/6tj8QLF69Ok">https://youtu.be/6tj8QLF69Ok</a></li>
 <li>관련 강의: 「Modern Robotics, Chapter 5.2: Statics of Open Chains」 <a href="https://youtu.be/eBti6XIoR5U">https://youtu.be/eBti6XIoR5U</a></li>
 </ul>
-<p><strong>그림</strong> 번호가 붙은 그림은 이 노트의 계산으로 만든 설명 영상의 장면이다. 교과서 그림은 싣지 않고 번호만 적었다. <strong>연결</strong> 챕터 45 노트 2장의 손가락 토크 계산을 이 노트 2부에서 풀어 설명한다.</p>
+<p><strong>그림</strong> 번호가 붙은 그림은 이 노트의 계산으로 만든 설명 영상의 장면이다. 교과서 그림은 싣지 않고 번호만 적었다. <strong>연결</strong> 로봇 1장 노트 2장의 손가락 토크 계산을 이 노트 2부에서 풀어 설명한다.</p>
 </blockquote>
 <hr />
 <h2 id="s1">용어 대조표</h2>
@@ -293,43 +293,43 @@
 <td>MCP 관절(손허리손가락 관절)</td>
 <td>metacarpophalangeal joint</td>
 <td>掌指关节</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기</td>
 </tr>
 <tr>
 <td>PIP 관절(몸쪽 손가락뼈사이 관절)</td>
 <td>proximal interphalangeal joint</td>
 <td>近端指间关节</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기</td>
 </tr>
 <tr>
 <td>DIP 관절(먼쪽 손가락뼈사이 관절)</td>
 <td>distal interphalangeal joint</td>
 <td>远端指间关节</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기</td>
 </tr>
 <tr>
 <td>힘줄</td>
 <td>tendon</td>
 <td>腱绳</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기 · 3단계</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기 · 3단계</td>
 </tr>
 <tr>
 <td>사양서</td>
 <td>datasheet</td>
 <td>规格书</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기 · 3단계</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기 · 3단계</td>
 </tr>
 <tr>
 <td>오른손 법칙</td>
 <td>right-hand rule</td>
 <td>右手定则</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기 · 3단계</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기 · 3단계</td>
 </tr>
 <tr>
 <td>회전 관절</td>
 <td>revolute joint</td>
 <td>转动关节</td>
-<td>2부 챕터 45의 손가락 계산 풀어 읽기 · 3단계</td>
+<td>2부 로봇 1장의 손가락 계산 풀어 읽기 · 3단계</td>
 </tr>
 </tbody>
 </table></div>
@@ -416,10 +416,10 @@
 </table></div>
 <p>핵심은 <strong>위치는 구부러진 문제지만, 지금 자세 근처의 속도와 힘은 직선 문제</strong>라는 점이다. 자코비안이 그 직선 문제의 행렬이다. 속도와 힘 모두에 같은 행렬이 나오는 이유는 "관절이 한 일 = 손끝이 한 일"(1부 3장)이다. 속도를 바꾸는 표를 전치해 쓰면 그대로 힘을 바꾸는 표가 된다.</p>
 <h3 id="s8">손가락 노트에서: 꼭 필요하지는 않지만 미리 꺼낸 이유</h3>
-<p>2D 손가락 하나의 토크 세 개는 자코비안 없이도 구해진다. 2부 4단계의 표처럼 "마디의 그림자 길이 × 20 N"만으로 0.86 / 0.66 / 0.30 N·m가 그대로 나온다. 그래도 챕터 45가 자코비안을 꺼낸 것은 뒤에서 지렛대(moment arm, 力臂) 방법으로는 풀리지 않는 문제가 이어지기 때문이다.</p>
+<p>2D 손가락 하나의 토크 세 개는 자코비안 없이도 구해진다. 2부 4단계의 표처럼 "마디의 그림자 길이 × 20 N"만으로 0.86 / 0.66 / 0.30 N·m가 그대로 나온다. 그래도 로봇 1장이 자코비안을 꺼낸 것은 뒤에서 지렛대(moment arm, 力臂) 방법으로는 풀리지 않는 문제가 이어지기 때문이다.</p>
 <ol type="1">
 <li><strong>3D와 관절 수 증가.</strong> 진짜 손은 엄지가 옆으로도 벌어지고, 팔까지 붙이면 관절이 수십 개다. 힘선(line of action, 作用线)까지 수직 거리를 손으로 따지는 방법은 금방 무너지지만, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau = J^{\mathsf T}F</annotation></semantics></math>는 관절이 몇 개든 같은 한 줄이다.</li>
-<li><strong>결합 관절(coupled joints, 耦合关节).</strong> Revo 손은 모터 하나가 관절 여러 개를 같이 굽힌다. 이때 모터 토크는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>c</mi><mi mathvariant="sans-serif">𝖳</mi></msup><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">c^{\mathsf T}J^{\mathsf T}F</annotation></semantics></math>이고, 챕터 45 노트 2부는 여기서 "이 방향으로 미는 힘에는 모터 토크가 0"이라는 결론을 낸다. 1부 5장의 문 예시(경첩(hinge, 铰链)이 버티는 방향)와 같은 이야기다.</li>
+<li><strong>결합 관절(coupled joints, 耦合关节).</strong> Revo 손은 모터 하나가 관절 여러 개를 같이 굽힌다. 이때 모터 토크는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>c</mi><mi mathvariant="sans-serif">𝖳</mi></msup><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">c^{\mathsf T}J^{\mathsf T}F</annotation></semantics></math>이고, 로봇 1장 노트 2부는 여기서 "이 방향으로 미는 힘에는 모터 토크가 0"이라는 결론을 낸다. 1부 5장의 문 예시(경첩(hinge, 铰链)이 버티는 방향)와 같은 이야기다.</li>
 <li><strong>역전파(backpropagation, 反向传播)와의 연결.</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">J^{\mathsf T}F</annotation></semantics></math>는 VJP(vector-Jacobian product, 向量-雅可比积)이고, VJP는 역전파가 하는 계산 그 자체다. 출력 쪽 기울기를 거꾸로 흘려 가중치(weight, 权重)별 기울기를 구하는 과정이 "자코비안의 전치 × 벡터(vector, 向量)"다.</li>
 </ol>
 <pre class="text"><code>로봇:   손끝 힘 F         ──Jᵀ──▶  관절 토크 τ
@@ -787,7 +787,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>두 반지름의 곱이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">det</mi><mo>&#8289;</mo></mrow><mi>J</mi><mo>=</mo><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><msub><mi>θ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\det J = \sin\theta_2</annotation></semantics></math>와 같고, 다 편 팔에서 짧은 반지름이 0이 된다. 그 방향으로는 관절을 아무리 돌려도 손끝이 움직이지 않는 특이점이다. 45장 2.2의 쭉 편 손가락도 같은 이유로 특이 자세다.</p>
+<p>두 반지름의 곱이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">det</mi><mo>&#8289;</mo></mrow><mi>J</mi><mo>=</mo><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><msub><mi>θ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\det J = \sin\theta_2</annotation></semantics></math>와 같고, 다 편 팔에서 짧은 반지름이 0이 된다. 그 방향으로는 관절을 아무리 돌려도 손끝이 움직이지 않는 특이점이다. 로봇 1장 2.2의 쭉 편 손가락도 같은 이유로 특이 자세다.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -1817,8 +1817,8 @@
 <p><strong>다음으로</strong>: 이 도구를 관절 셋짜리 손가락에 적용한 것이 2부다.</p>
 </blockquote>
 <hr />
-<h2 id="s52">2부 챕터 45의 손가락 계산 풀어 읽기</h2>
-<p>챕터 45 노트 2장의 다음 문단을 한 단계씩 푼다.</p>
+<h2 id="s52">2부 로봇 1장의 손가락 계산 풀어 읽기</h2>
+<p>로봇 1장 노트 2장의 다음 문단을 한 단계씩 푼다.</p>
 <blockquote>
 <p>MCP(metacarpophalangeal joint, 掌指关节) 30°, PIP(proximal interphalangeal joint, 近端指间关节) 45°, DIP(distal interphalangeal joint, 远端指间关节) 30°로 굽혀(끝마디 방향 합 105°) 끝마디에 수직으로 20 N을 누르면, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mi>J</mi><mi mathvariant="sans-serif">𝖳</mi></msup><mi>F</mi></mrow><annotation encoding="application/x-tex">\tau = J^{\mathsf T}F</annotation></semantics></math>로 계산한 관절 토크는 MCP 0.86 N·m, PIP 0.66 N·m, DIP 0.30 N·m다. 편 자세의 MCP 1.48 N·m가 0.86 N·m로 줄었다. 손가락을 굽히면 힘이 지나가는 선이 MCP에 가까워져 "렌치가 짧아지는" 효과가 생기기 때문이다.</p>
 </blockquote>
@@ -1955,7 +1955,7 @@
 </table></div>
 <p>실제 접촉은 비스듬한 힘과 마찰이 섞이므로 관절마다 다시 따져야 한다.</p>
 <h3 id="s59">4단계. 편 손가락과 굽은 손가락</h3>
-<p>검지 마디 길이는 38 mm, 21 mm, 15 mm다(챕터 45 R6, 사람 뼈 실측값 반올림).</p>
+<p>검지 마디 길이는 38 mm, 21 mm, 15 mm다(로봇 1장 R6, 사람 뼈 실측값 반올림).</p>
 <p><strong>편 손가락</strong>에 손끝 20 N을 수직으로 누르면 지렛대 길이는 관절에서 손끝까지의 거리다.</p>
 <pre class="text"><code>MCP ━━━━━━━━━━ PIP ━━━━━ DIP ━━━ 손끝 ↓20N
  |←────── 74 mm ──────────────→|      MCP: 20 × 0.074 = 1.48 N·m
@@ -1996,7 +1996,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>챕터 45 부록 A의 값과 같다. 뿌리 마디(38 mm)는 끝마디와 75° 틀어져 있어 그림자가 9.8 mm뿐이다. 그래서 MCP 부담이 1.48 → 0.86 N·m로 줄고, 감소율은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1.48</mn><mo>−</mo><mn>0.86</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>1.48</mn><mo>≈</mo><mn>42</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">(1.48 - 0.86)/1.48 \approx 42\,\%</annotation></semantics></math></span>다.</p>
+<p>로봇 1장 부록 A의 값과 같다. 뿌리 마디(38 mm)는 끝마디와 75° 틀어져 있어 그림자가 9.8 mm뿐이다. 그래서 MCP 부담이 1.48 → 0.86 N·m로 줄고, 감소율은 <span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1.48</mn><mo>−</mo><mn>0.86</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>1.48</mn><mo>≈</mo><mn>42</mn><mspace width="0.167em"></mspace><mi>%</mi></mrow><annotation encoding="application/x-tex">(1.48 - 0.86)/1.48 \approx 42\,\%</annotation></semantics></math></span>다.</p>
 <p><img src="../img/notes/statics/vidp2_05_bent-366.webp" width="1280" height="720" alt="영상 캡처: 그림자의 합" loading="lazy"></p>
 <blockquote>
 <p><strong>그림 44</strong> 손가락 오른쪽의 색 막대 셋이 각 마디를 끝마디 방향(105°)으로 비춘 그림자다. <strong>볼 것은</strong> 아래쪽 하늘색 막대(뿌리 마디)가 9.8 mm로 짧다는 점이다. 노란 상자처럼 MCP의 지렛대는 9.8 + 18.2 + 15.0 = 43.0 mm다.</p>
@@ -2008,9 +2008,9 @@
 <blockquote>
 <p><strong>용어 주의</strong> 원문의 "렌치가 짧아진다"는 <strong>공구 스패너</strong>를 뜻한다. 손잡이가 짧으면 같은 힘으로도 볼트를 덜 돌린다. 그런데 로봇공학의 "렌치(wrench)"는 힘과 모멘트를 묶은 6개짜리 숫자(1부 5장)라서 혼동된다. 여기서는 "지렛대가 짧아지는"으로 읽으면 된다.</p>
 </blockquote>
-<p><img src="../img/notes/statics/vidp2_07_ch45-368.webp" width="1280" height="720" alt="영상 캡처: 챕터 45 그림과 대조" loading="lazy"></p>
+<p><img src="../img/notes/statics/vidp2_07_ch45-368.webp" width="1280" height="720" alt="영상 캡처: 로봇 1장 그림과 대조" loading="lazy"></p>
 <blockquote>
-<p><strong>그림 46</strong> 챕터 45 노트의 그림 2다. 손가락을 아래로 향하게 그렸을 뿐 숫자는 영상과 같다(편 1.48 / 0.72 / 0.30, 굽힘 0.86 / 0.66 / 0.30 N·m).</p>
+<p><strong>그림 46</strong> 로봇 1장 노트의 그림 2다. 손가락을 아래로 향하게 그렸을 뿐 숫자는 영상과 같다(편 1.48 / 0.72 / 0.30, 굽힘 0.86 / 0.66 / 0.30 N·m).</p>
 </blockquote>
 <h3 id="s60">5단계. 사양서 숫자를 읽는 법</h3>
 <p>같은 손, 같은 20 N인데 자세에 따라 MCP 토크가 1.48과 0.86으로 거의 두 배 차이 난다. 거꾸로 말하면 모터 토크가 정해져 있을 때 <strong>손끝에서 낼 수 있는 힘도 자세에 따라 바뀐다.</strong> 그래서 "집는 힘 ≥25 N" 같은 사양은 어떤 자세에서 잰 값인지 알아야 비교할 수 있다.</p>

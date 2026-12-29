@@ -16,7 +16,7 @@
 <p class="sub">전문가 여럿으로 나눈 모델 만들기</p>
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s9">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s13">3부. 정리와 점검</a></li></ul></details>
 <article class="note">
-<p>21장 microgpt의 MLP 자리를 전문가(MLP) 4개와 라우터로 바꿔 끼우고, 라우터가 한쪽으로 쏠리는 붕괴를 직접 본 뒤, 부하 균형 손실과 공유 전문가로 고친다. 값은 모두 직접 쟀다(seed 42, 1,000스텝).</p>
+<p>LLM 20장 microgpt의 MLP 자리를 전문가(MLP) 4개와 라우터로 바꿔 끼우고, 라우터가 한쪽으로 쏠리는 붕괴를 직접 본 뒤, 부하 균형 손실과 공유 전문가로 고친다. 값은 모두 직접 쟀다(seed 42, 1,000스텝).</p>
 <blockquote>
 <p>파라미터는 2.5배로 늘었는데 계산은 왜 그대로인가? 라우터를 그냥 두면 왜 전문가 하나가 굶어 죽나?</p>
 </blockquote>
@@ -305,7 +305,7 @@
 <li>균형 손실 없는 실험에서 held-out 손실이 거의 그대로였는데도 붕괴가 문제인 이유는? (죽은 전문가의 파라미터는 저장만 하고 쓰지 않는다)</li>
 </ol>
 <h3 id="s16">부록 A. 측정 조건</h3>
-<p>각 1,000스텝, seed 42. top-2와 공유 전문가 실험에는 α = 0.01의 균형 손실을 함께 썼다. 여섯 개를 동시에 돌렸다. Dense의 마지막 100스텝 평균 2.2761은 18·21장 기준과 같다. 걸음당 시간 Dense 0.055초, MoE 0.061초.</p>
+<p>각 1,000스텝, seed 42. top-2와 공유 전문가 실험에는 α = 0.01의 균형 손실을 함께 썼다. 여섯 개를 동시에 돌렸다. Dense의 마지막 100스텝 평균 2.2761은 LLM 17·20장 기준과 같다. 걸음당 시간 Dense 0.055초, MoE 0.061초.</p>
 
 </article>
 <section class="src"><h2>참고한 자료</h2><ul><li>microgpt (Andrej Karpathy)</li><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li></ul></section>

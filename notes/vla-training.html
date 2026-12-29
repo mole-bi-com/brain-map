@@ -17,7 +17,7 @@
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s3">0부 큰 그림: 언어 모델의 학습 순서와 같은 모양</a></li><li class="l2"><a href="#s4">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s17">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s22">3부 정리와 점검</a></li><li class="l2"><a href="#s26">부록</a></li></ul></details>
 <article class="note">
 <blockquote>
-<p><strong>앞 챕터와의 연결</strong> 챕터 47은 사람 시연을 로봇 데이터로 바꾸는 법을, 챕터 48은 행동을 내놓는 모델 구조를 봤다. 이 챕터는 그 모델을 <strong>무엇으로, 얼마나, 어떻게</strong> 학습하는지를 원 논문 숫자로 본다. 챕터 45 5장의 "마찰원뿔 = 보상"이 49.3에서 쓰인다. 모든 수치는 따로 적지 않으면 원 논문(R1~R7)의 값이다. 계산은 파이썬으로 검산했다(부록 A).</p>
+<p><strong>앞 챕터와의 연결</strong> 로봇 3장은 사람 시연을 로봇 데이터로 바꾸는 법을, 로봇 4장은 행동을 내놓는 모델 구조를 봤다. 이 챕터는 그 모델을 <strong>무엇으로, 얼마나, 어떻게</strong> 학습하는지를 원 논문 숫자로 본다. 로봇 1장의 5장의 "마찰원뿔 = 보상"이 로봇 5.3에서 쓰인다. 모든 수치는 따로 적지 않으면 원 논문(R1~R7)의 값이다. 계산은 파이썬으로 검산했다(부록 A).</p>
 </blockquote>
 <hr />
 <h2 id="s1">용어 대조표</h2>
@@ -228,7 +228,7 @@
 <td>프레임</td>
 <td>frame</td>
 <td>帧</td>
-<td>그림: 49.2 데이터와 스케일링</td>
+<td>그림: 로봇 5.2 데이터와 스케일링</td>
 </tr>
 <tr>
 <td>롤아웃</td>
@@ -258,7 +258,7 @@
 <td>보상 해킹</td>
 <td>reward hacking</td>
 <td>奖励黑客 (reward hacking)</td>
-<td>그림: 49.3 보상과 강화학습</td>
+<td>그림: 로봇 5.3 보상과 강화학습</td>
 </tr>
 <tr>
 <td>sim2real (시뮬레이션→현실 전이)</td>
@@ -339,74 +339,74 @@
 </ol>
 <hr />
 <h2 id="s3">0부 큰 그림: 언어 모델의 학습 순서와 같은 모양</h2>
-<p>언어 모델은 사전학습(pre-training, 预训练; 많은 글) → 지도 미세조정(supervised fine-tuning, SFT, 监督微调, 좋은 답 따라 하기) → 강화학습(채점기 보상(reward, 奖励)으로 다듬기) 순으로 학습한다(챕터 5~7). VLA도 같은 모양이다. 여러 로봇의 많은 데이터로 <strong>사전학습</strong>하고(49.2), 특정 작업의 시연을 <strong>따라 하도록 미세조정</strong>하고(49.1), 보상으로 <strong>강화학습</strong>해 다듬는다(49.3). 다른 점은 로봇 데이터가 비싸다는 것이고, 그래서 시뮬레이션이 중요해진다(49.4).</p>
+<p>언어 모델은 사전학습(pre-training, 预训练; 많은 글) → 지도 미세조정(supervised fine-tuning, SFT, 监督微调, 좋은 답 따라 하기) → 강화학습(채점기 보상(reward, 奖励)으로 다듬기) 순으로 학습한다(LLM 5~7장). VLA도 같은 모양이다. 여러 로봇의 많은 데이터로 <strong>사전학습</strong>하고(로봇 5.2), 특정 작업의 시연을 <strong>따라 하도록 미세조정</strong>하고(로봇 5.1), 보상으로 <strong>강화학습</strong>해 다듬는다(로봇 5.3). 다른 점은 로봇 데이터가 비싸다는 것이고, 그래서 시뮬레이션이 중요해진다(로봇 5.4).</p>
 <ul>
-<li>모방학습(imitation learning, 模仿学习)의 손실(loss, 损失): 시연의 (관측(observation, 观测), 행동) 쌍에서 행동을 맞히는 지도학습(supervised learning, 监督学习). 행동 토큰(action token, 动作词元)이면 교차 엔트로피(cross-entropy, 交叉熵), 행동 머리(action head, 动作头)면 회귀(regression, 回归)나 흐름 정합(flow matching, 流匹配) 손실(챕터 48).</li>
+<li>모방학습(imitation learning, 模仿学习)의 손실(loss, 损失): 시연의 (관측(observation, 观测), 행동) 쌍에서 행동을 맞히는 지도학습(supervised learning, 监督学习). 행동 토큰(action token, 动作词元)이면 교차 엔트로피(cross-entropy, 交叉熵), 행동 머리(action head, 动作头)면 회귀(regression, 回归)나 흐름 정합(flow matching, 流匹配) 손실(로봇 4장).</li>
 <li>데이터 스케일링(data scaling, 数据规模扩展): 성능 격차(1 − 점수)가 환경·물체 다양성(diversity, 多样性)의 거듭제곱(power law, 幂律)으로 준다.</li>
-<li>강화학습 보상: 성공 판정(success indicator, 成功判定) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>∈</mo><mo stretchy="false" form="prefix">{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">r \in \{0, 1\}</annotation></semantics></math>, 손에서는 "들어 올린 뒤 모든 접촉이 마찰원뿔(friction cone, 摩擦锥) 안에 머물렀나"(챕터 45 5장).</li>
+<li>강화학습 보상: 성공 판정(success indicator, 成功判定) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>∈</mo><mo stretchy="false" form="prefix">{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">r \in \{0, 1\}</annotation></semantics></math>, 손에서는 "들어 올린 뒤 모든 접촉이 마찰원뿔(friction cone, 摩擦锥) 안에 머물렀나"(로봇 1장의 5장).</li>
 </ul>
 <hr />
 <h2 id="s4">1부 이야기 (첫 읽기)</h2>
-<h3 id="s5">1장. 따라 하기: 모방학습은 로봇의 SFT다 [챕터 49.1]</h3>
+<h3 id="s5">1장. 따라 하기: 모방학습은 로봇의 SFT다 [로봇 5.1]</h3>
 <p><strong>모방학습(imitation learning)</strong>은 사람의 시연을 (관측, 행동) 쌍으로 모아, 관측을 넣으면 그 행동이 나오도록 지도학습하는 것이다. 가장 단순한 형태를 <strong>행동 복제(behavior cloning, 行为克隆)</strong>라고 한다. 언어 모델의 SFT가 "좋은 답의 다음 토큰을 맞히기"라면, 모방학습은 "시연자의 다음 행동을 맞히기"다.</p>
 <p>1번 질문의 답을 <strong>ACT</strong>(ALOHA 논문, R1)가 보여 줬다. 작업마다 시연을 <strong>50개</strong>(실 꿰기만 100개) 모았고, 작업당 10~20분 분량이다. 원격조종(teleoperation, 遥操作)과 기록은 모두 50 Hz다. 이것만으로 반투명 양념통 뚜껑 열기, 배터리 끼우기 같은 정밀 작업 6가지 가운데 넷을 <strong>84~96 %</strong> 성공률(success rate, 成功率)로 배웠다(지퍼백 밀기 88 %, 배터리 96 %, 뚜껑 84 %, 신발 신기기 92 %, 테이프 64 %, 실 꿰기 20 %).</p>
-<p>비결 중 하나가 챕터 48.2에서 본 <strong>행동 덩어리(action chunk, 动作分块)</strong>다. ACT는 한 번에 미래 행동 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">k = 100</annotation></semantics></math>개(50 Hz에서 2초치)를 내놓는다. 논문의 비교에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">k = 1</annotation></semantics></math>(매번 하나)이면 성공률 1 %, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">k = 100</annotation></semantics></math>이면 44 %로 올라갔다. 한 스텝씩 예측하면 작은 오차가 쌓여 시연에 없던 상태로 흘러가는데(복합 오차(compounding error, 累积误差)), 덩어리로 내면 예측 횟수 자체가 줄어 오차가 덜 쌓인다.</p>
-<p><strong>Diffusion Policy</strong>(R2)는 행동을 확산 모델(diffusion model, 扩散模型)로 낸다. 같은 상황에 정답이 여럿(왼쪽으로 돌아가기, 오른쪽으로 돌아가기)이어도 그 분포를 그대로 배운다. 4개 벤치마크(benchmark, 基准测试) 15개 작업에서 기존 방법보다 평균 <strong>46.9 %</strong> 나았다. 챕터 48.2의 흐름 정합이 이 계열이다.</p>
-<h4 id="s6">그림: 49.1 모방학습</h4>
+<p>비결 중 하나가 로봇 4.2에서 본 <strong>행동 덩어리(action chunk, 动作分块)</strong>다. ACT는 한 번에 미래 행동 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">k = 100</annotation></semantics></math>개(50 Hz에서 2초치)를 내놓는다. 논문의 비교에서 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">k = 1</annotation></semantics></math>(매번 하나)이면 성공률 1 %, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">k = 100</annotation></semantics></math>이면 44 %로 올라갔다. 한 스텝씩 예측하면 작은 오차가 쌓여 시연에 없던 상태로 흘러가는데(복합 오차(compounding error, 累积误差)), 덩어리로 내면 예측 횟수 자체가 줄어 오차가 덜 쌓인다.</p>
+<p><strong>Diffusion Policy</strong>(R2)는 행동을 확산 모델(diffusion model, 扩散模型)로 낸다. 같은 상황에 정답이 여럿(왼쪽으로 돌아가기, 오른쪽으로 돌아가기)이어도 그 분포를 그대로 배운다. 4개 벤치마크(benchmark, 基准测试) 15개 작업에서 기존 방법보다 평균 <strong>46.9 %</strong> 나았다. 로봇 4.2의 흐름 정합이 이 계열이다.</p>
+<h4 id="s6">그림: 로봇 5.1 모방학습</h4>
 <blockquote>
-<p><strong>그림 49.1-1</strong> — ACT 결과 <img src="../img/notes/vla-training/vid491_01_act-433.webp" width="1280" height="720" alt="ACT 결과" loading="lazy"> <strong>볼 것은</strong> 작업당 시연 50개(10~20분)로 여섯 작업 중 넷이 84~96 %라는 막대다. 화면 제목의 80~90 %는 어림으로 적은 값이다.</p>
+<p><strong>그림 5.1-1</strong> — ACT 결과 <img src="../img/notes/vla-training/vid491_01_act-433.webp" width="1280" height="720" alt="ACT 결과" loading="lazy"> <strong>볼 것은</strong> 작업당 시연 50개(10~20분)로 여섯 작업 중 넷이 84~96 %라는 막대다. 화면 제목의 80~90 %는 어림으로 적은 값이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.1-2</strong> — 복합 오차와 덩어리 <img src="../img/notes/vla-training/vid491_02_chunk-434.webp" width="1280" height="720" alt="복합 오차와 덩어리" loading="lazy"> <strong>볼 것은</strong> 한 스텝씩 예측하면 차이가 계속 쌓이고(빨강), 덩어리마다 다시 맞추면 쌓이지 않는다(초록)는 모양이다(곡선은 설명용). 논문에서는 k = 1이 1 %, k = 100이 44 %였다.</p>
+<p><strong>그림 5.1-2</strong> — 복합 오차와 덩어리 <img src="../img/notes/vla-training/vid491_02_chunk-434.webp" width="1280" height="720" alt="복합 오차와 덩어리" loading="lazy"> <strong>볼 것은</strong> 한 스텝씩 예측하면 차이가 계속 쌓이고(빨강), 덩어리마다 다시 맞추면 쌓이지 않는다(초록)는 모양이다(곡선은 설명용). 논문에서는 k = 1이 1 %, k = 100이 44 %였다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.1-3</strong> — 정답이 여럿일 때 <img src="../img/notes/vla-training/vid491_03_diffusion-435.webp" width="1280" height="720" alt="정답이 여럿일 때" loading="lazy"> <strong>볼 것은</strong> 두 갈래 길의 평균(빨간 점선)이 장애물을 지난다는 점과, 분포를 배우는 Diffusion Policy가 15개 작업 평균 +46.9 %였다는 점이다.</p>
+<p><strong>그림 5.1-3</strong> — 정답이 여럿일 때 <img src="../img/notes/vla-training/vid491_03_diffusion-435.webp" width="1280" height="720" alt="정답이 여럿일 때" loading="lazy"> <strong>볼 것은</strong> 두 갈래 길의 평균(빨간 점선)이 장애물을 지난다는 점과, 분포를 배우는 Diffusion Policy가 15개 작업 평균 +46.9 %였다는 점이다.</p>
 </blockquote>
-<h3 id="s7">2장. 많이 모으기: 데이터와 스케일링 [챕터 49.2]</h3>
+<h3 id="s7">2장. 많이 모으기: 데이터와 스케일링 [로봇 5.2]</h3>
 <p>언어 모델이 인터넷 글로 사전학습하듯, 로봇도 여러 로봇의 데이터를 모아 사전학습한다. <strong>Open X-Embodiment</strong>(R3)는 21개 기관이 <strong>22종 로봇</strong>의 데이터 60개를 모아 <strong>100만 개 넘는</strong> 실제 궤적(trajectory, 轨迹), 527가지 기술(16만 266개 작업)로 만든 데이터셋(dataset, 数据集)이다. 이것으로 학습한 RT-1-X는 각 기관의 원래 방법이나 RT-1보다 평균 성공률이 50 % 높았고, 큰 모델 RT-2-X는 평가 로봇 데이터만으로 학습한 모델보다 일반화(generalization, 泛化)가 약 3배 좋았다. 다른 로봇의 데이터가 내 로봇에 도움이 된다는 뜻이다.</p>
 <p><strong>π0</strong>(R4)는 더 크다. 7가지 로봇 구성, 68개 작업에서 약 <strong>10,000시간</strong>의 시연으로 사전학습했다. 자체 데이터가 9억 300만 스텝(한 팔 1억 600만, 두 팔 7억 9,700만)이고, 공개 데이터(OXE, Bridge v2, DROID)는 전체의 9.1 %다. 쉬운 작업은 5시간, 어려운 작업은 100시간 넘게 썼다.</p>
 <p>2번 질문의 답은 <strong>다양성</strong>이다. 「모방학습의 데이터 스케일링 법칙」(R5)은 4만 개 넘는 시연과 1만 5천 번 넘는 실제 실행으로 이것을 쟀다. 결론은 "환경과 물체의 다양성이 시연의 절대 수보다 훨씬 중요하다"이고, 성능 격차는 환경·물체 수의 <strong>거듭제곱</strong>으로 준다. 물 붓기 작업에서 환경-물체 쌍의 수 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>에 대한 맞춤식은 대략</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">격차</mtext><mo>≈</mo><mn>1.068</mn><mspace width="0.167em"></mspace><msup><mi>x</mi><mrow><mi>−</mi><mn>0.579</mn></mrow></msup></mrow><annotation encoding="application/x-tex"> \text{격차} \approx 1.068\, x^{-0.579} </annotation></semantics></math></p>
 <p>이다(그림 5에서 읽음). 쌍을 두 배로 늘리면 격차가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><mi>−</mi><mn>0.579</mn></mrow></msup><mo>≈</mo><mn>0.67</mn></mrow><annotation encoding="application/x-tex">2^{-0.579} \approx 0.67</annotation></semantics></math>배가 된다. 32쌍이면 격차 0.144, 점수 약 0.86으로, 논문이 잰 물 붓기 85.0 %와 맞는다. 실제로 서로 다른 환경 32곳에서 물체 하나씩, 시연 50개씩 모으면 처음 보는 환경과 물체에서 약 <strong>90 %</strong> 성공률이 나왔다. 네 명이 오후 한나절 모은 양이다.</p>
-<p><strong>보충: 1인칭 사람 영상 100만 시간.</strong> Dyna Robotics 대표(팟캐스트, YouTube NC2LLlzCqTk)는 작년까지 "데이터는 원격조종이 답"이라고 믿었다고 한다. 1인칭 영상은 품질이 낮고 로봇 몸의 정보가 없으니 수만 시간으로는 안 된다고 봤는데, 수천 시간에서 수만 시간으로 늘린 스케일링 곡선과 평가를 보고 생각을 바꿨다는 것이다. Dyna 2는 최대 100만 시간의 1인칭 사람 영상(egocentric human video, 第一人称人类视频)으로 사전학습했다(발언). π0 사전학습 약 1만 시간과 비교하면 100배다. 그 결과 <strong>사후 학습(post-training, 后训练)</strong> 데이터가 줄었다: 작년에 조립 작업 하나에 100~200시간 들던 것이 올해는 약 2시간, 50~100배 감소다(발언). 언어 모델에서 사전학습이 커질수록 SFT 데이터가 적게 드는 것(24장)과 같은 모양이다.</p>
-<h4 id="s8">그림: 49.2 데이터와 스케일링</h4>
+<p><strong>보충: 1인칭 사람 영상 100만 시간.</strong> Dyna Robotics 대표(팟캐스트, YouTube NC2LLlzCqTk)는 작년까지 "데이터는 원격조종이 답"이라고 믿었다고 한다. 1인칭 영상은 품질이 낮고 로봇 몸의 정보가 없으니 수만 시간으로는 안 된다고 봤는데, 수천 시간에서 수만 시간으로 늘린 스케일링 곡선과 평가를 보고 생각을 바꿨다는 것이다. Dyna 2는 최대 100만 시간의 1인칭 사람 영상(egocentric human video, 第一人称人类视频)으로 사전학습했다(발언). π0 사전학습 약 1만 시간과 비교하면 100배다. 그 결과 <strong>사후 학습(post-training, 后训练)</strong> 데이터가 줄었다: 작년에 조립 작업 하나에 100~200시간 들던 것이 올해는 약 2시간, 50~100배 감소다(발언). 언어 모델에서 사전학습이 커질수록 SFT 데이터가 적게 드는 것(LLM 23장)과 같은 모양이다.</p>
+<h4 id="s8">그림: 로봇 5.2 데이터와 스케일링</h4>
 <blockquote>
-<p><strong>그림 49.2-1</strong> — Open X-Embodiment와 π0 사전학습 <img src="../img/notes/vla-training/vid492_01_oxe-436.webp" width="1280" height="720" alt="Open X-Embodiment와 π0 사전학습" loading="lazy"> <strong>볼 것은</strong> 22종 로봇·100만+ 궤적, RT-1-X +50 %·RT-2-X 약 3배, π0 약 10,000시간이다.</p>
+<p><strong>그림 5.2-1</strong> — Open X-Embodiment와 π0 사전학습 <img src="../img/notes/vla-training/vid492_01_oxe-436.webp" width="1280" height="720" alt="Open X-Embodiment와 π0 사전학습" loading="lazy"> <strong>볼 것은</strong> 22종 로봇·100만+ 궤적, RT-1-X +50 %·RT-2-X 약 3배, π0 약 10,000시간이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.2-2</strong> — 데이터 스케일링 곡선 <img src="../img/notes/vla-training/vid492_02_law-437.webp" width="1280" height="720" alt="데이터 스케일링 곡선" loading="lazy"> <strong>볼 것은</strong> 쌍 수를 두 배로 늘릴 때마다 격차가 0.67배가 되고, 32쌍에서 맞춤식 0.86이 실측 0.85와 맞는다는 점이다(지수 부호는 그림 기울기로 읽음).</p>
+<p><strong>그림 5.2-2</strong> — 데이터 스케일링 곡선 <img src="../img/notes/vla-training/vid492_02_law-437.webp" width="1280" height="720" alt="데이터 스케일링 곡선" loading="lazy"> <strong>볼 것은</strong> 쌍 수를 두 배로 늘릴 때마다 격차가 0.67배가 되고, 32쌍에서 맞춤식 0.86이 실측 0.85와 맞는다는 점이다(지수 부호는 그림 기울기로 읽음).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.2-3</strong> — RevoHuman으로 모은다면 <img src="../img/notes/vla-training/vid492_03_glove-438.webp" width="1280" height="720" alt="RevoHuman으로 모은다면" loading="lazy"> <strong>볼 것은</strong> 시연 20초(가정) × 200 Hz = 4,000 프레임(frame, 帧), 50개 약 17분, 32곳 × 50개 약 8.9시간과 π0 사전학습 10,000시간의 자릿수 차이다.</p>
+<p><strong>그림 5.2-3</strong> — RevoHuman으로 모은다면 <img src="../img/notes/vla-training/vid492_03_glove-438.webp" width="1280" height="720" alt="RevoHuman으로 모은다면" loading="lazy"> <strong>볼 것은</strong> 시연 20초(가정) × 200 Hz = 4,000 프레임(frame, 帧), 50개 약 17분, 32곳 × 50개 약 8.9시간과 π0 사전학습 10,000시간의 자릿수 차이다.</p>
 </blockquote>
-<h3 id="s9">3장. 스스로 다듬기: 보상과 강화학습 [챕터 49.3]</h3>
+<h3 id="s9">3장. 스스로 다듬기: 보상과 강화학습 [로봇 5.3]</h3>
 <p>모방학습은 시연자보다 잘할 수 없고, 시연에 없던 상황에서 약하다. 언어 모델이 SFT 뒤에 강화학습으로 다듬듯, VLA도 시뮬레이션이나 실제에서 직접 해 보고(롤아웃(rollout, 展开)) 성공하면 그 행동을 강화한다.</p>
-<p>3번 질문의 답이 챕터 45 5장이다. 로봇의 채점기는 성공 판정 함수이고, 손으로 물건을 집는 작업이라면</p>
+<p>3번 질문의 답이 로봇 1장의 5장이다. 로봇의 채점기는 성공 판정 함수이고, 손으로 물건을 집는 작업이라면</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn mathvariant="double-struck">𝟙</mn><mo minsize="180%" maxsize="180%" stretchy="true" form="prefix">[</mo><mspace width="0.167em"></mspace><mi>h</mi><mo>≥</mo><msub><mi>h</mi><mn>0</mn></msub><mspace width="0.278em"></mspace><mspace width="0.278em"></mspace><mtext mathvariant="normal">그리고</mtext><mspace width="0.278em"></mspace><mspace width="0.278em"></mspace><mrow><mo stretchy="true" form="prefix">‖</mo><msub><mi>F</mi><mrow><mi>t</mi><mo>,</mo><mi>i</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">‖</mo></mrow><mo>≤</mo><mi>μ</mi><msub><mi>F</mi><mrow><mi>n</mi><mo>,</mo><mi>i</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.222em"></mspace><mspace width="0.222em"></mspace><mrow><mtext mathvariant="normal">모든 접촉 </mtext><mspace width="0.333em"></mspace></mrow><mi>i</mi><mo>,</mo><mspace width="0.222em"></mspace><mi>t</mi><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><msub><mi>t</mi><mn>0</mn></msub><mo>,</mo><msub><mi>t</mi><mn>0</mn></msub><mo>+</mo><mi>T</mi><mo stretchy="false" form="postfix">]</mo><mspace width="0.167em"></mspace><mo minsize="180%" maxsize="180%" stretchy="true" form="postfix">]</mo></mrow><annotation encoding="application/x-tex"> r = \mathbb{1}\Big[\, h \ge h_0 \;\;\text{그리고}\;\; \lVert F_{t,i}(t)\rVert \le \mu F_{n,i}(t)\ \ \text{모든 접촉 } i,\ t \in [t_0, t_0 + T] \,\Big] </annotation></semantics></math></p>
-<p>이다. 높이만 보면 미끄러지며 겨우 걸린 쥐기도 성공으로 세어, 정책(policy, 策略)이 불안정한 쥐기를 배운다. 시뮬레이션은 접촉 힘을 바로 알려 주고, 실제 손에서는 촉각(tactile sensing, 触觉)의 미끄럼 감지(slip detection, 滑移检测; 챕터 47.1)가 이 조건을 대신 잰다.</p>
+<p>이다. 높이만 보면 미끄러지며 겨우 걸린 쥐기도 성공으로 세어, 정책(policy, 策略)이 불안정한 쥐기를 배운다. 시뮬레이션은 접촉 힘을 바로 알려 주고, 실제 손에서는 촉각(tactile sensing, 触觉)의 미끄럼 감지(slip detection, 滑移检测; 로봇 3.1)가 이 조건을 대신 잰다.</p>
 <p>4번 질문의 답을 <strong>SimpleVLA-RL</strong>(R6)이 숫자로 보였다. OpenVLA-OFT에 강화학습을 걸었더니, 작업당 시연이 <strong>단 하나</strong>인 LIBERO-Long에서 성공률이 <strong>17.1 % → 91.7 %</strong>로 올랐다. 시연이 충분한 경우에도 LIBERO 평균 91.0 → 99.1 %, 두 팔 RoboTwin 2.0의 12개 작업에서 38.3 → 68.8 %(π0 49.2 %보다 높음)였다. 학습 중에 시연에는 없던 "밀어서 옮기기" 같은 새 방법을 스스로 찾아내는 현상(논문은 pushcut이라 부른다)도 관찰됐다. 언어 모델 강화학습에서 새로운 풀이를 찾아내는 것과 같은 모양이다.</p>
-<h4 id="s10">그림: 49.3 보상과 강화학습</h4>
+<h4 id="s10">그림: 로봇 5.3 보상과 강화학습</h4>
 <blockquote>
-<p><strong>그림 49.3-1</strong> — 마찰원뿔로 쓴 성공 판정 <img src="../img/notes/vla-training/vid493_01_reward-439.webp" width="1280" height="720" alt="마찰원뿔로 쓴 성공 판정" loading="lazy"> <strong>볼 것은</strong> 판정 구간 T 동안 초록 쥐기는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>t</mi></msub><mi>/</mi><msub><mi>F</mi><mi>n</mi></msub></mrow><annotation encoding="application/x-tex">F_t/F_n</annotation></semantics></math>이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math> = 0.5 아래에 머물러 1점, 노란 쥐기는 경계를 넘어 0점이라는 대비다(곡선은 설명용). 높이만 보는 보상은 둘 다 1점을 줘서 보상 해킹(reward hacking, 奖励黑客)이 생긴다.</p>
+<p><strong>그림 5.3-1</strong> — 마찰원뿔로 쓴 성공 판정 <img src="../img/notes/vla-training/vid493_01_reward-439.webp" width="1280" height="720" alt="마찰원뿔로 쓴 성공 판정" loading="lazy"> <strong>볼 것은</strong> 판정 구간 T 동안 초록 쥐기는 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>t</mi></msub><mi>/</mi><msub><mi>F</mi><mi>n</mi></msub></mrow><annotation encoding="application/x-tex">F_t/F_n</annotation></semantics></math>이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi><annotation encoding="application/x-tex">\mu</annotation></semantics></math> = 0.5 아래에 머물러 1점, 노란 쥐기는 경계를 넘어 0점이라는 대비다(곡선은 설명용). 높이만 보는 보상은 둘 다 1점을 줘서 보상 해킹(reward hacking, 奖励黑客)이 생긴다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.3-2</strong> — SimpleVLA-RL 전후 <img src="../img/notes/vla-training/vid493_02_results-440.webp" width="1280" height="720" alt="SimpleVLA-RL 전후" loading="lazy"> <strong>볼 것은</strong> 시연 1개 17.1 → 91.7 %, LIBERO 평균 91.0 → 99.1 %, 두 팔 12작업 38.3 → 68.8 %(π0 49.2 %), 그리고 시연에 없던 방법(pushcut)의 발견이다.</p>
+<p><strong>그림 5.3-2</strong> — SimpleVLA-RL 전후 <img src="../img/notes/vla-training/vid493_02_results-440.webp" width="1280" height="720" alt="SimpleVLA-RL 전후" loading="lazy"> <strong>볼 것은</strong> 시연 1개 17.1 → 91.7 %, LIBERO 평균 91.0 → 99.1 %, 두 팔 12작업 38.3 → 68.8 %(π0 49.2 %), 그리고 시연에 없던 방법(pushcut)의 발견이다.</p>
 </blockquote>
-<h3 id="s11">4장. 시뮬레이션에서 건너오기: sim2real [챕터 49.4]</h3>
+<h3 id="s11">4장. 시뮬레이션에서 건너오기: sim2real [로봇 5.4]</h3>
 <p>강화학습은 수많은 시도가 필요하다. 실제 로봇으로는 느리고 위험하고 비싸서, 대개 <strong>시뮬레이션</strong>에서 학습하고 실제로 옮긴다. 이것이 <strong>sim2real(sim-to-real transfer, 仿真到现实迁移)</strong>이다. 문제는 시뮬레이션과 현실의 차이(마찰, 질량, 지연, 카메라 색)다.</p>
 <p>5번 질문의 고전적인 답이 OpenAI의 루빅스 큐브 손이다(R7). Shadow 손이 시뮬레이션에서만 배웠다. 핵심은 <strong>자동 도메인 무작위화(automatic domain randomization, ADR, 自动域随机化)</strong>로, 마찰·크기·질량 같은 시뮬레이션 조건을 점점 더 넓게 흔들어서, 정책이 "어떤 세계에서도 되는" 방법을 배우게 한다. 현실은 그 넓은 분포 안의 한 점이 된다. 학습에 쓴 시뮬레이션 경험은 대략 <strong>1만 3천 년</strong>이다. 결과는 큐브 회전 15번이 필요한 섞음을 60 %, 26번이 필요한 섞음을 20 % 풀었다. 수동으로 정한 무작위화는 0 %였다.</p>
 <p>강화학습한 VLA도 시뮬레이션에서 현실로 건너간다. SimpleVLA-RL은 시뮬레이션에서만 강화학습한 정책을 실제 두 팔 로봇(AgileX Piper)에 올려, 네 작업 평균 성공률을 <strong>17.5 % → 38.5 %</strong>로 올렸다(실제 로봇 데이터는 강화학습에 쓰지 않음, R6 표 6).</p>
-<h4 id="s12">그림: 49.4 sim2real</h4>
+<h4 id="s12">그림: 로봇 5.4 sim2real</h4>
 <blockquote>
-<p><strong>그림 49.4-1</strong> — 자동 도메인 무작위화 <img src="../img/notes/vla-training/vid494_01_adr-441.webp" width="1280" height="720" alt="자동 도메인 무작위화" loading="lazy"> <strong>볼 것은</strong> 단계가 오를수록 시뮬레이션 마찰 범위가 넓어지고, 현실(초록 점선)이 그 범위 안의 한 점이 된다는 그림이다(범위는 설명용).</p>
+<p><strong>그림 5.4-1</strong> — 자동 도메인 무작위화 <img src="../img/notes/vla-training/vid494_01_adr-441.webp" width="1280" height="720" alt="자동 도메인 무작위화" loading="lazy"> <strong>볼 것은</strong> 단계가 오를수록 시뮬레이션 마찰 범위가 넓어지고, 현실(초록 점선)이 그 범위 안의 한 점이 된다는 그림이다(범위는 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.4-2</strong> — 루빅스 큐브 결과 <img src="../img/notes/vla-training/vid494_02_rubik-442.webp" width="1280" height="720" alt="루빅스 큐브 결과" loading="lazy"> <strong>볼 것은</strong> 시뮬레이션 경험 약 1만 3천 년, 15회전 60 %·26회전 20 %, 수동 무작위화 0 %다.</p>
+<p><strong>그림 5.4-2</strong> — 루빅스 큐브 결과 <img src="../img/notes/vla-training/vid494_02_rubik-442.webp" width="1280" height="720" alt="루빅스 큐브 결과" loading="lazy"> <strong>볼 것은</strong> 시뮬레이션 경험 약 1만 3천 년, 15회전 60 %·26회전 20 %, 수동 무작위화 0 %다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.4-3</strong> — VLA의 sim2real <img src="../img/notes/vla-training/vid494_03_vla-443.webp" width="1280" height="720" alt="VLA의 sim2real" loading="lazy"> <strong>볼 것은</strong> 실제 로봇 데이터 없이 시뮬레이션 강화학습만으로 네 작업 평균이 17.5 → 38.5 %가 됐다는 점이다(R6 표 6).</p>
+<p><strong>그림 5.4-3</strong> — VLA의 sim2real <img src="../img/notes/vla-training/vid494_03_vla-443.webp" width="1280" height="720" alt="VLA의 sim2real" loading="lazy"> <strong>볼 것은</strong> 실제 로봇 데이터 없이 시뮬레이션 강화학습만으로 네 작업 평균이 17.5 → 38.5 %가 됐다는 점이다(R6 표 6).</p>
 </blockquote>
-<h3 id="s13">5장. 성공률 99 %는 출발선 [챕터 49.5]</h3>
+<h3 id="s13">5장. 성공률 99 %는 출발선 [로봇 5.5]</h3>
 <p>1~4장은 성공률을 올리는 방법이었다. 이 장은 성공률 다음을 본다. 근거는 Dyna Robotics 대표의 팟캐스트(YouTube NC2LLlzCqTk)이고, 대표가 말한 수치는 모두 <strong>발언</strong>이다.</p>
 <p><strong>성공, 품질, 처리량은 다른 숫자다.</strong> Dyna 1은 성공률 99 %, 하루 냅킨 850장을 접었다(발언). 배포하자 고객은 "품질이 별로"라고 했다. 99 %는 "접기 동작을 끝냈다"는 뜻이었지 고객 기준을 넘었다는 뜻이 아니었다. 고객 요구는 사람이 8시간 접는 양인 하루 1,500장이었다(발언). 1,500 ÷ 850 = 1.76배를 더 접어야 하고, 한 장 33.9초를 19.2초로 줄여야 한다(같은 8시간 가정). 성공(success, 成功), 품질(quality, 质量), <strong>처리량(throughput, 吞吐量)</strong>은 서로 맞바뀐다. 빨리 움직이면 품질 통과율이 떨어진다(발언).</p>
 <p><strong>하위 단계로 나누면 어디가 약한지 보인다.</strong> Dyna는 냅킨 접기를 <strong>하위 단계(sub-step, 子步骤)</strong> 11개로 나눠 단계마다 "좋은 것과 아닌 것"을 정의해 평가한다(발언). 단계마다 99 %여도 전체는 0.99¹¹ = 89.5 %다. 전체를 99 %로 만들려면 단계마다 0.99^(1/11) = 99.909 %가 필요하다. 전체 숫자 하나로는 어느 단계를 고칠지 알 수 없다.</p>
@@ -454,21 +454,21 @@
 </table></div>
 <p>들었느냐만 재면 228/400 = 57.0 %가 성공이지만, 여섯 단계를 모두 통과한 것은 129/400 = 32.25 %다. 들고 나서 떨어진 대부분은 내려놓기에서 손 안에서 10° 넘게 기운 경우(86번)다. "바로 섰다"는 품질 숫자도 따로 세면 297번인데, 들지도 못하고 제자리에 서 있던 경우가 섞여 있다. 품질은 성공한 시도 안에서 재야 의미가 있다. 가장 좋은 조건(squeeze 1.1, 쥐는 시간 1.2초 또는 2.4초)은 20번 중 17번이었고, squeeze 0.3은 한 번도 들지 못했다. 이 결과는 위치 서보 받침에 붙인 시뮬레이션 손이고, 실제 로봇 수치가 아니다.</p>
 <p><strong>사람 개입과 실패 데이터.</strong> 고객은 <strong>사람 개입(human intervention, 人工干预)</strong>마다 벌점을 매기고, 사람이 늦게 와 로봇이 2시간 놀면 생산성이 날아간다고 한다(발언). 그래서 대표의 결론은 사람을 루프에서 완전히 빼야 ROI가 나온다는 것이다. 또 성공한 시연보다 실패한 시도가 더 값지다고 말한다(발언). 위 실험에서 실패는 내려놓기에서 세어졌지만, 단계마다 기울기를 다시 재 보니 약하게 쥔 조건(쥐는 시간 1.2초, squeeze 0.7)에서 내려놓기에 실패한 8개는 감싸기가 끝난 순간 이미 6.8~26.5° 기울어 있었고, 내려놓는 시간을 0.75초에서 6초까지 바꿔도 통과 수가 6·5·5·5로 거의 같았다. 실패가 세어지는 단계와 원인이 생기는 단계는 다를 수 있고, 하위 단계 평가는 "어디서 떨어졌나" 다음에 "언제부터 틀어졌나"를 함께 재야 한다.</p>
-<p>LLM 쪽과 대 보면 27장에서 정답률과 판정 모델 점수가 다른 것을 재는 장면과 같다. 로봇의 "성공"은 정답 여부, 고객의 "품질"은 사람 기준의 판정이다.</p>
-<h4 id="s14">그림: 49.5 성공률 99 %는 출발선</h4>
+<p>LLM 쪽과 대 보면 LLM 26장에서 정답률과 판정 모델 점수가 다른 것을 재는 장면과 같다. 로봇의 "성공"은 정답 여부, 고객의 "품질"은 사람 기준의 판정이다.</p>
+<h4 id="s14">그림: 로봇 5.5 성공률 99 %는 출발선</h4>
 <blockquote>
-<p><strong>그림 49.5-1</strong> — 850장 대 1,500장 <img src="../img/notes/vla-training/vid495_01_hook-444.webp" width="1280" height="720" alt="850장 대 1,500장" loading="lazy"> <strong>볼 것은</strong> 1,500 ÷ 850 = 1.76배, 한 장 33.9초 → 19.2초다(대표 발언으로 계산).</p>
+<p><strong>그림 5.5-1</strong> — 850장 대 1,500장 <img src="../img/notes/vla-training/vid495_01_hook-444.webp" width="1280" height="720" alt="850장 대 1,500장" loading="lazy"> <strong>볼 것은</strong> 1,500 ÷ 850 = 1.76배, 한 장 33.9초 → 19.2초다(대표 발언으로 계산).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5-2</strong> — 하위 단계 11개 <img src="../img/notes/vla-training/vid495_02_substeps-445.webp" width="1280" height="720" alt="하위 단계 11개" loading="lazy"> <strong>볼 것은</strong> 0.99를 단계 수만큼 곱하면 89.5 %까지 내려가고, 거꾸로 단계마다 99.909 %가 필요하다는 점이다.</p>
+<p><strong>그림 5.5-2</strong> — 하위 단계 11개 <img src="../img/notes/vla-training/vid495_02_substeps-445.webp" width="1280" height="720" alt="하위 단계 11개" loading="lazy"> <strong>볼 것은</strong> 0.99를 단계 수만큼 곱하면 89.5 %까지 내려가고, 거꾸로 단계마다 99.909 %가 필요하다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5-3</strong> — 양손 집기 400번의 깔때기 <img src="../img/notes/vla-training/vid495_03_sim-446.webp" width="1280" height="720" alt="양손 집기 400번의 깔때기" loading="lazy"> <strong>볼 것은</strong> 들기까지는 224가 남지만 내려놓기에서 131로 줄어 들림 57.0 %가 6단계 32.25 %가 된다는 점이다.</p>
+<p><strong>그림 5.5-3</strong> — 양손 집기 400번의 깔때기 <img src="../img/notes/vla-training/vid495_03_sim-446.webp" width="1280" height="720" alt="양손 집기 400번의 깔때기" loading="lazy"> <strong>볼 것은</strong> 들기까지는 224가 남지만 내려놓기에서 131로 줄어 들림 57.0 %가 6단계 32.25 %가 된다는 점이다.</p>
 </blockquote>
-<h4 id="s15">보충 49.5a: 떨어진 단계와 원인이 생긴 단계</h4>
+<h4 id="s15">보충 로봇 5.5a: 떨어진 단계와 원인이 생긴 단계</h4>
 <p>위 측정에서 들고 나서 가장 많이 떨어진 단계는 내려놓기(86번)였다. 내려놓는 시간을 0.75·1.5·3·6초로 바꿔 보니, 버티기까지 통과한 것 중 내려놓기 통과는 약하게 쥔 조건(쥐는 시간 1.2초, squeeze 0.7) 13개 중 6·5·5·5, 세게 쥔 조건(2.4초, 1.1) 18개 중 17·17·17·17로 거의 변하지 않았다. 단계마다 기울기를 함께 기록하니, 약하게 쥔 조건에서 내려놓기에 실패한 8개는 감싸기가 끝난 순간 이미 6.8~26.5°(중앙값 13.6°) 기울어 있었고 그 뒤로 거의 변하지 않았다. 내려놓기는 기울기 10°를 처음 검사하는 단계라서 거기서 세어졌을 뿐이다.</p>
 <p>감싸기를 바꾸면 결과가 움직인다. 세게 쥔 조건에서 엄지를 먼저 닫으면(엄지가 닫는 시간의 앞 절반, 나머지가 뒤 절반) 6단계 모두 통과가 20 → 10(위치 흔들림 0), 17 → 12(±1 cm)로 줄었다. 물체 위치가 ±2 cm까지 흔들리면 모두 함께 닫아도 10/20이다. 흔들림 0은 seed가 달라도 같은 실행이라 표본 하나와 같다.</p>
-<p>하위 단계 평가에서 "어디서 떨어졌나"만 세면 원인을 다음 단계에서 찾게 된다. 단계마다 상태(여기서는 기울기)를 함께 남겨야 "언제부터 틀어졌나"를 볼 수 있다. 51장 3.5의 SmolVLA 재집계에서도 마지막 단계에서 떨어진 11판의 원인을 그 단계에 있다고 단정하지 않는다(나중에 그 마지막 단계의 이름부터 틀렸음을 확인했다. 이 과제에는 내려놓기가 없다).</p>
+<p>하위 단계 평가에서 "어디서 떨어졌나"만 세면 원인을 다음 단계에서 찾게 된다. 단계마다 상태(여기서는 기울기)를 함께 남겨야 "언제부터 틀어졌나"를 볼 수 있다. 로봇 7장 3.5의 SmolVLA 재집계에서도 마지막 단계에서 떨어진 11판의 원인을 그 단계에 있다고 단정하지 않는다(나중에 그 마지막 단계의 이름부터 틀렸음을 확인했다. 이 과제에는 내려놓기가 없다).</p>
 <p><strong>세게 쥐고 천천히 내릴 때만 생긴 놓기 실패.</strong> 세게 쥔 조건에서는 내려놓기 통과가 시간과 무관했지만, 그다음 단계인 놓기에서 3초일 때 1개, 6초일 때 3개가 떨어졌고 0.75초·1.5초에서는 0개였다. 이 4개와 같은 seed의 0.75초 실행을 다시 돌리면서 놓은 뒤 기울기가 처음 30°를 넘는 순간, 그때 손의 어느 부분이 닿아 있었는지를 기록했다(기록을 켜도 16개 단계 결과가 원래 실행과 모두 같음). 원인은 둘로 갈렸다.</p>
 <div class="scroll"><table>
 <thead>
@@ -502,16 +502,16 @@
 <p><strong>시뮬레이션 장면</strong> — 세게 쥐고 6초에 걸쳐 내린 뒤 손을 빼는 순간(seed 7). 왼쪽부터 손을 빼기 직전, 0.55초 뒤, 1.0초 뒤. <img src="../img/notes/vla-training/vid495a_r32_tip-447.webp" width="1260" height="360" alt="손을 빼면서 상자가 굴러감" loading="lazy"> <strong>볼 것은</strong> 가운데 장면에서 새끼손가락 쪽 손바닥에 걸린 상자가 들리며 넘어가는 것이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5a-1</strong> — 내려놓는 시간을 바꿔도 <img src="../img/notes/vla-training/vid495a_01_lower-448.webp" width="1280" height="720" alt="내려놓는 시간을 바꿔도" loading="lazy"> <strong>볼 것은</strong> 0.75초에서 6초까지 바꿔도 통과 수가 거의 같다는 점이다.</p>
+<p><strong>그림 5.5a-1</strong> — 내려놓는 시간을 바꿔도 <img src="../img/notes/vla-training/vid495a_01_lower-448.webp" width="1280" height="720" alt="내려놓는 시간을 바꿔도" loading="lazy"> <strong>볼 것은</strong> 0.75초에서 6초까지 바꿔도 통과 수가 거의 같다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5a-2</strong> — 기울기는 감싸기에서 <img src="../img/notes/vla-training/vid495a_02_tilt-449.webp" width="1280" height="720" alt="기울기는 감싸기에서" loading="lazy"> <strong>볼 것은</strong> 감싸기 끝의 기울기 중앙값 13.6°가 내려놓기 끝(13.8°)까지 그대로라는 점이다.</p>
+<p><strong>그림 5.5a-2</strong> — 기울기는 감싸기에서 <img src="../img/notes/vla-training/vid495a_02_tilt-449.webp" width="1280" height="720" alt="기울기는 감싸기에서" loading="lazy"> <strong>볼 것은</strong> 감싸기 끝의 기울기 중앙값 13.6°가 내려놓기 끝(13.8°)까지 그대로라는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5a-3</strong> — 닫는 순서와 위치 오차 <img src="../img/notes/vla-training/vid495a_03_order-450.webp" width="1280" height="720" alt="닫는 순서와 위치 오차" loading="lazy"> <strong>볼 것은</strong> 엄지 먼저 닫기 20 → 10, 위치 ±2 cm 20 → 10이다.</p>
+<p><strong>그림 5.5a-3</strong> — 닫는 순서와 위치 오차 <img src="../img/notes/vla-training/vid495a_03_order-450.webp" width="1280" height="720" alt="닫는 순서와 위치 오차" loading="lazy"> <strong>볼 것은</strong> 엄지 먼저 닫기 20 → 10, 위치 ±2 cm 20 → 10이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 49.5a-4</strong> — 세게 쥐고 천천히 내릴 때만 생긴 놓기 실패 <img src="../img/notes/vla-training/vid495a_04_slow-451.webp" width="1280" height="720" alt="세게 쥐고 천천히 내릴 때만 생긴 놓기 실패" loading="lazy"> <strong>볼 것은</strong> 컵은 빨리 내린 같은 시도와 기울기가 0.1°밖에 다르지 않고, 상자는 4 mm 넘게 눌린 뒤에 넘어졌다는 점이다.</p>
+<p><strong>그림 5.5a-4</strong> — 세게 쥐고 천천히 내릴 때만 생긴 놓기 실패 <img src="../img/notes/vla-training/vid495a_04_slow-451.webp" width="1280" height="720" alt="세게 쥐고 천천히 내릴 때만 생긴 놓기 실패" loading="lazy"> <strong>볼 것은</strong> 컵은 빨리 내린 같은 시도와 기울기가 0.1°밖에 다르지 않고, 상자는 4 mm 넘게 눌린 뒤에 넘어졌다는 점이다.</p>
 </blockquote>
 <h3 id="s16">직접 해 보기</h3>
 <ol type="1">
@@ -524,12 +524,12 @@
 <hr />
 <h2 id="s17">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</h2>
 <h3 id="s18">2.1 BrainCo 데이터 수집 장치에 대 보기</h3>
-<p>챕터 47.2의 RevoHuman(200 Hz)으로 시연 하나를 20초 찍으면 4,000 프레임이다. ACT식으로 작업당 50개면 약 17분, 데이터 스케일링 법칙(scaling law, 缩放定律)식으로 환경 32곳 × 50개 = 1,600개면 약 8.9시간 분량이다. π0 사전학습 10,000시간과 비교하면 한 작업의 미세조정 데이터는 그 1,000분의 1 수준이다(10,000 ÷ 8.9 ≈ <strong>1,125배</strong>, 우리 계산). 사전학습된 모델 위에서는 작은 데이터로 미세조정이 된다는 것이 π0와 OXE의 결과다. 그래서 시연 수를 늘리는 것보다 환경과 물체를 다양하게 모으는 것이 먼저다.</p>
+<p>로봇 3.2의 RevoHuman(200 Hz)으로 시연 하나를 20초 찍으면 4,000 프레임이다. ACT식으로 작업당 50개면 약 17분, 데이터 스케일링 법칙(scaling law, 缩放定律)식으로 환경 32곳 × 50개 = 1,600개면 약 8.9시간 분량이다. π0 사전학습 10,000시간과 비교하면 한 작업의 미세조정 데이터는 그 1,000분의 1 수준이다(10,000 ÷ 8.9 ≈ <strong>1,125배</strong>, 우리 계산). 사전학습된 모델 위에서는 작은 데이터로 미세조정이 된다는 것이 π0와 OXE의 결과다. 그래서 시연 수를 늘리는 것보다 환경과 물체를 다양하게 모으는 것이 먼저다.</p>
 <h3 id="s19">2.2 같은 놈의 다른 얼굴 (가가 가다)</h3>
 <p><strong>모방학습 = SFT, 로봇 RL = RLVR(reinforcement learning with verifiable rewards, 可验证奖励强化学习)</strong>이다. 시연 따라 하기는 좋은 답 따라 하기와 같은 손실이고, 성공 판정 함수로 하는 강화학습은 언어 모델의 "검증 가능한 보상"(정답 채점) 강화학습과 같은 모양이다. 시연 하나로 17 % → 92 %가 되는 것은, SFT가 약한 수학 문제를 RL이 끌어올리는 것과 같은 현상이다.</p>
 <p><strong>데이터 스케일링 법칙 = 언어 모델의 스케일링 법칙</strong>이다. 둘 다 손실이나 격차가 데이터의 거듭제곱으로 준다. 다만 로봇에서는 "토큰 수"보다 "환경·물체의 다양성"이 축이다.</p>
-<p><strong>ADR = 데이터 증강(data augmentation, 数据增强)</strong>이다. 이미지 분류에서 사진을 뒤집고 색을 바꿔 다양성을 늘리듯, 시뮬레이션의 물리 조건을 흔들어 다양성을 늘린다. 49.2의 "다양성이 수보다 중요하다"와 같은 원리가 시뮬레이션에서 나타난 것이다.</p>
-<p><strong>행동 덩어리</strong>는 학습과 추론 양쪽에 있다. ACT는 복합 오차를 줄이려고(학습 쪽 이유), π0는 큰 모델로 빠른 제어를 하려고(추론 쪽 이유, 챕터 48.2) 같은 장치를 쓴다.</p>
+<p><strong>ADR = 데이터 증강(data augmentation, 数据增强)</strong>이다. 이미지 분류에서 사진을 뒤집고 색을 바꿔 다양성을 늘리듯, 시뮬레이션의 물리 조건을 흔들어 다양성을 늘린다. 로봇 5.2의 "다양성이 수보다 중요하다"와 같은 원리가 시뮬레이션에서 나타난 것이다.</p>
+<p><strong>행동 덩어리</strong>는 학습과 추론 양쪽에 있다. ACT는 복합 오차를 줄이려고(학습 쪽 이유), π0는 큰 모델로 빠른 제어를 하려고(추론 쪽 이유, 로봇 4.2) 같은 장치를 쓴다.</p>
 <h3 id="s20">2.3 닮았지만 다른 놈</h3>
 <p><strong>시연 수와 다양성</strong>: 같은 1,600개라도 한 환경에 몰면 처음 보는 환경에서 약하고, 32곳에 나누면 약 90 %가 된다.</p>
 <p><strong>보상과 성공률</strong>: 보상은 학습 중 한 번의 시도에 주는 신호, 성공률은 평가에서 잰 비율이다.</p>
@@ -556,7 +556,7 @@
 </blockquote>
 <hr />
 <h2 id="s22">3부 정리와 점검</h2>
-<h3 id="s23">3.1 분류 지도 (챕터 49 하위 지도)</h3>
+<h3 id="s23">3.1 분류 지도 (로봇 5장 하위 지도)</h3>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -568,28 +568,28 @@
 </thead>
 <tbody>
 <tr>
-<td>49.1 모방학습</td>
+<td>로봇 5.1 모방학습</td>
 <td>ACT, Diffusion Policy</td>
 <td>시연 50개(10~20분), 50 Hz, k = 100, 여섯 작업 중 넷이 84~96 % / +46.9 %</td>
-<td>48.2 덩어리</td>
+<td>로봇 4.2 덩어리</td>
 </tr>
 <tr>
-<td>49.2 데이터</td>
+<td>로봇 5.2 데이터</td>
 <td>OXE, π0, 스케일링 법칙</td>
 <td>22종 로봇·100만+ 궤적 / 10,000시간 / 32환경 × 50개 → 약 90 %</td>
-<td>47.2 수집</td>
+<td>로봇 3.2 수집</td>
 </tr>
 <tr>
-<td>49.3 강화학습</td>
+<td>로봇 5.3 강화학습</td>
 <td>SimpleVLA-RL</td>
 <td>시연 1개 17.1 → 91.7 %, RoboTwin 2.0 38.3 → 68.8 %</td>
-<td>45 5장 보상</td>
+<td>로봇 1장의 5장 보상</td>
 </tr>
 <tr>
-<td>49.4 sim2real</td>
+<td>로봇 5.4 sim2real</td>
 <td>OpenAI 큐브, SimpleVLA-RL</td>
 <td>ADR, 1만 3천 년, 15회전 60 % / 실제 17.5 → 38.5 %</td>
-<td>50</td>
+<td>로봇 6장</td>
 </tr>
 </tbody>
 </table></div>

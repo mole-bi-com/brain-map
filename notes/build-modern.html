@@ -16,7 +16,7 @@
 <p class="sub">SwiGLU, RoPE, GQA를 하나씩 바꿔 끼우기</p>
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s12">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s14">3부. 정리와 점검</a></li></ul></details>
 <article class="note">
-<p>18장 microgpt는 GPT-2 방식(ReLU MLP, 학습형 위치표, 헤드마다 따로인 K·V)이다. 3장에서 본 요즘 모델의 부품 넷(SwiGLU, RoPE, NoPE, GQA)을 하나씩 넣어 같은 조건으로 학습하고, 각 개조가 성능을 올렸는지 비용을 줄였는지 판정한다. 값은 모두 직접 쟀다.</p>
+<p>LLM 17장 microgpt는 GPT-2 방식(ReLU MLP, 학습형 위치표, 헤드마다 따로인 K·V)이다. 3장에서 본 요즘 모델의 부품 넷(SwiGLU, RoPE, NoPE, GQA)을 하나씩 넣어 같은 조건으로 학습하고, 각 개조가 성능을 올렸는지 비용을 줄였는지 판정한다. 값은 모두 직접 쟀다.</p>
 <blockquote>
 <p>새 부품은 모델을 더 똑똑하게 하나, 더 싸게 하나? 처음 보는 길이에서 무너지지 않는 위치 표현은?</p>
 </blockquote>
@@ -328,7 +328,7 @@
 <li>창 폭 8, 6층이면 마지막 토큰은 몇 칸 앞까지 닿나? 그 먼 칸의 영향이 작은 이유는? (답: 43칸)</li>
 </ol>
 <h3 id="s17">부록 A. 측정 조건</h3>
-<p>각 1,000스텝, seed 42. held-out은 seed 42로 섞은 뒤 마지막 이름 500개. 기준 실험의 마지막 100스텝 평균 2.2761은 18·19장과 같다.</p>
+<p>각 1,000스텝, seed 42. held-out은 seed 42로 섞은 뒤 마지막 이름 500개. 기준 실험의 마지막 100스텝 평균 2.2761은 LLM 17·18장과 같다.</p>
 
 </article>
 <section class="src"><h2>참고한 자료</h2><ul><li>Stanford CME 295 강의 (Afshine Amidi, Shervine Amidi)</li><li>Andrej Karpathy, microgpt</li><li>Welch Labs, How Models Learn 시리즈 (식 장면)</li></ul></section>

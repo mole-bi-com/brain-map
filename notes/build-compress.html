@@ -122,7 +122,7 @@
 <p>추론의 시간은 두 덩어리다. 프롬프트 전체를 한 번에 계산하는 prefill(행렬 곱이 커서 연산이 병목)과, 토큰을 하나씩 내는 decode(토큰마다 가중치 전체를 메모리에서 읽어야 해서 대역폭이 병목)다. 그래서 decode는 "가중치 바이트 수 ÷ 대역폭"이 속도의 상한이 되고, 가중치를 줄이는 양자화가 곧 속도가 된다.</p>
 <h2 id="s3">1부. 이야기</h2>
 <h3 id="s4">1장. 양자화</h3>
-<p>24장 덧셈 모델(가중치 799,488개, 평가 정답률 100%)의 모든 가중치를 정해진 비트 수의 정수 칸에 반올림해 넣었다가 다시 실수로 돌려(모의 양자화) 같은 평가를 했다. 눈금은 행마다 하나 또는 32개마다 하나(16비트로 저장한다고 보고 크기에 더함)다.</p>
+<p>LLM 23장 덧셈 모델(가중치 799,488개, 평가 정답률 100%)의 모든 가중치를 정해진 비트 수의 정수 칸에 반올림해 넣었다가 다시 실수로 돌려(모의 양자화) 같은 평가를 했다. 눈금은 행마다 하나 또는 32개마다 하나(16비트로 저장한다고 보고 크기에 더함)다.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -239,7 +239,7 @@
 <p>prefill 시간(fp32): 32토큰 8 ms · 64토큰 9 ms · 128토큰 13 ms · 256토큰 22 ms · 512토큰 40 ms · 1024토큰 97 ms. 프롬프트가 길수록 늘어난다. KV cache가 없으면 새 토큰 하나를 낼 때마다 앞 문맥 전체를 다시 계산해야 하므로, 1,024토큰 문맥에서는 토큰 하나에 97 ms가 든다. cache가 있으면 6.1 ms다.</p>
 <p>KV cache 크기는 토큰마다 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mi>L</mi><mo>×</mo><mi>d</mi><mo>×</mo></mrow><annotation encoding="application/x-tex">2 \times L \times d \times</annotation></semantics></math> 바이트 = 2 × 12 × 1,024 × 4 = 98,304바이트씩 늘고, 실측(텐서 크기 합)과 정확히 같다: 64토큰 6.3 MB · 160토큰 15.7 MB · 256토큰 25.2 MB.</p>
 <h3 id="s7">4장. 추측 디코딩</h3>
-<p>목표 모델 = 23장 글자 언어모델(가중치 103,808개, 이름으로 2,000스텝), 초안 모델 = 학습용 이름의 글자 쌍 빈도표(바이그램). 규칙(CME295 5강 [1:36~1:43]): 초안이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∼</mo><mi>D</mi></mrow><annotation encoding="application/x-tex">x \sim D</annotation></semantics></math>를 내면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>,</mo><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\min(1, T(x)/D(x))</annotation></semantics></math> 확률로 받고, 거절하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\max(0, T - D)</annotation></semantics></math>를 정규화한 분포에서 다시 뽑는다.</p>
+<p>목표 모델 = LLM 22장 글자 언어모델(가중치 103,808개, 이름으로 2,000스텝), 초안 모델 = 학습용 이름의 글자 쌍 빈도표(바이그램). 규칙(CME295 5강 [1:36~1:43]): 초안이 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∼</mo><mi>D</mi></mrow><annotation encoding="application/x-tex">x \sim D</annotation></semantics></math>를 내면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>,</mo><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>D</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\min(1, T(x)/D(x))</annotation></semantics></math> 확률로 받고, 거절하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">max</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>T</mi><mo>−</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\max(0, T - D)</annotation></semantics></math>를 정규화한 분포에서 다시 뽑는다.</p>
 <p>평가용 이름 300개의 문맥 2,121곳에서 받을 확률의 평균 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><msub><mo>∑</mo><mi>x</mi></msub><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>,</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha = \sum_x \min(T, D)</annotation></semantics></math> = 0.676이었다.</p>
 <p>세 문맥에서 이 규칙으로 20,000번 뽑아 목표 분포와 비교했다.</p>
 <div class="scroll"><table>
@@ -469,7 +469,7 @@
 <p>블록이 작으면 빈칸은 없지만 위치표가 커진다(B = 1이면 토큰마다 한 칸, 89,512칸). 크면 표는 작지만 빈칸이 다시 늘어 B = 256에서는 58%다. 강의가 말한 보통 값 B = 16(강의 주장)에서는 빈칸 5.5%, 표 5,917칸이다.</p>
 <h2 id="s10">2부. 두 번째 읽기</h2>
 <h3 id="s11">4-3장. 디퓨전 LLM: 모델 호출 수를 글자 수에서 떼어 내기</h3>
-<p>Stanford CME295 2025판 9강 [64:37~83:40]은 자기회귀 모델이 학습은 병렬이지만 생성은 토큰 수만큼 순차라는 점을 짚고, 텍스트 디퓨전을 소개한다. 가우시안 잡음 대신 <code>[MASK]</code>로 가리는 것이 잡음이고, 생성은 모두 가린 상태에서 몇 걸음에 나눠 연다. 강의는 출력 속도 10배를 말했다(강의 주장). 걸음 수를 줄이면 품질이 어떻게 되는지 18장 이름 데이터로 장난감 크기에서 쟀다(CPU).</p>
+<p>Stanford CME295 2025판 9강 [64:37~83:40]은 자기회귀 모델이 학습은 병렬이지만 생성은 토큰 수만큼 순차라는 점을 짚고, 텍스트 디퓨전을 소개한다. 가우시안 잡음 대신 <code>[MASK]</code>로 가리는 것이 잡음이고, 생성은 모두 가린 상태에서 몇 걸음에 나눠 연다. 강의는 출력 속도 10배를 말했다(강의 주장). 걸음 수를 줄이면 품질이 어떻게 되는지 LLM 17장 이름 데이터로 장난감 크기에서 쟀다(CPU).</p>
 <ul>
 <li>두 모델은 같은 크기(층 4, 폭 64, 파라미터 204,893개)이고 각각 3,000걸음 학습했다. 자기회귀는 인과 마스크, 디퓨전은 양방향 어텐션에 칸마다 확률 t(0.05~1)로 가리고 가린 칸만 맞힌다. 길이는 16칸, 이름 뒤는 마침표로 채워 끝 위치도 맞히게 했다.</li>
 <li>생성은 1,000개씩. 디퓨전은 걸음마다 아직 가린 칸 중 확률이 높은 칸부터 연다. 품질 판정은 학습한 자기회귀 모델의 글자당 음의 로그우도(낮을수록 이름답다)다. 실제 이름(검증 2,000개)은 2.04다.</li>
@@ -539,7 +539,7 @@
 <ul>
 <li>걸음을 줄이면 형식부터 깨진다. 한 번에 다 채우면 63 %만 "글자 뒤에 마침표만" 꼴이고, 나온 글자도 aaeiyy·drmehe처럼 이름 같지 않다. 걸음을 늘릴수록 판정값이 내려가 16걸음에서 2.16으로 실제 이름 2.04에 가까워진다.</li>
 <li>걸음을 늘리면 다른 쪽이 깨진다. 16걸음 디퓨전의 평균 길이는 4.6글자로 실제 6.1글자보다 짧고, 서로 다른 이름이 87.6%로 줄었다. 자신 있는 칸부터 여는 규칙이 흔하고 짧은 이름으로 몬다.</li>
-<li>판정자가 자기회귀 모델이라 자기 글에 후하다(자기회귀 1.86 &lt; 실제 2.04). 그래서 자기회귀와 디퓨전의 차이는 이 숫자로 읽지 않고 디퓨전 걸음 수끼리만 비교한다(27장 6-6장의 판정 편향).
+<li>판정자가 자기회귀 모델이라 자기 글에 후하다(자기회귀 1.86 &lt; 실제 2.04). 그래서 자기회귀와 디퓨전의 차이는 이 숫자로 읽지 않고 디퓨전 걸음 수끼리만 비교한다(LLM 26장 6-6장의 판정 편향).
 <ul>
 <li>얼마나 후한지 쟀다. 같은 크기 자기회귀 모델을 다른 seed로 따로 학습해 두 번째 판정자로 썼다. 실제 이름은 두 판정자가 2.038·2.037로 같은데, 자기회귀가 만든 이름은 1.86 → 2.03으로 0.17 나빠져 실제 이름 수준이 됐다. 자기가 만든 글을 자기가 매기면 그만큼 후하다. 디퓨전 16걸음은 세 규칙 모두 두 판정자 차이가 0.05 안(2.16→2.16, 2.65→2.63, 2.56→2.55)이고, 새 이름만의 순위(자신 있는 칸부터 2.38 &lt; 왼쪽부터 2.64 &lt; 무작위 2.71)도 그대로다. 독립된 판정자로 보면 자기회귀(2.03)와 디퓨전 16걸음(2.16)의 차이는 0.12다.</li>
 </ul></li>
@@ -620,7 +620,7 @@
 <li>한 토큰씩이 느리면: decode 문제다. 가중치 바이트를 줄이거나(양자화), 한 번에 여러 토큰을 검증한다(추측 디코딩).</li>
 <li>요청이 많은데 GPU가 놀면: 한 번에 곱하는 행 수가 꺾이는 점보다 작다. 요청을 모아 배치로 디코드한다(4-1장).</li>
 <li>KV 자리가 모자라면: 최대 길이로 미리 잡지 말고 블록 단위로 붙인다(4-2장).</li>
-<li>긴 대화가 메모리를 먹으면: KV cache = 2 × 층 × 폭 × 바이트 × 토큰 수. GQA(21장)와 MLA(2장)가 이 칸을 줄인다.</li>
+<li>긴 대화가 메모리를 먹으면: KV cache = 2 × 층 × 폭 × 바이트 × 토큰 수. GQA(LLM 20장)와 MLA(2장)가 이 칸을 줄인다.</li>
 </ul>
 <h2 id="s13">3부. 정리와 점검</h2>
 <h3 id="s14">확인문제</h3>

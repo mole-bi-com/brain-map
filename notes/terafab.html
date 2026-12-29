@@ -17,7 +17,7 @@
 <details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 영상의 말과 원문</a></li><li class="l2"><a href="#s5">3. 지도: 그 GW는 무엇의 GW인가</a></li><li class="l2"><a href="#s6">4. 카드 1. 20 GW와 1 TW: 계산을 왜 와트로 세나</a></li><li class="l2"><a href="#s10">5. 카드 2. 1 TW를 장비와 웨이퍼로 되짚기</a></li><li class="l2"><a href="#s15">6. 카드 3. 1억 제곱피트와 168억 달러: 땅과 돈</a></li><li class="l2"><a href="#s19">7. 카드 4. 우주 75 %와 &quot;5배&quot;: 전기를 얻고 무게를 치른다</a></li><li class="l2"><a href="#s25">8. 카드 5. 로봇 10억 대와 250 W</a></li><li class="l2"><a href="#s30">9. 다섯 카드를 한 줄로: 병목은 옮겨 다닌다</a></li><li class="l2"><a href="#s31">10. 로봇 대수를 부품 수로 바꾸기</a></li><li class="l2"><a href="#s32">11. 가가 가인 줄 알기, 그리고 다른 놈</a></li><li class="l2"><a href="#s33">12. 확실히 이해했나</a></li><li class="l2"><a href="#s34">13. 확인하지 못한 것</a></li><li class="l2"><a href="#s35">부록. 계산 전제</a></li><li class="l2"><a href="#s36">출처 (모두 2026-12-27에 읽음)</a></li></ul></details>
 <article class="note">
 <blockquote>
-<p>35장(AI 데이터센터와 팹)의 읽을거리. 출발점: 쇼츠 <a href="https://youtube.com/shorts/jO7YQrUWQcU">Why does Elon Musk want to build the biggest building in human history?</a> (speedy, 2026-11-28, 92초). 영상의 말은 자동 자막과 화면 글자로 읽었다. <strong>[전력]</strong> 뒤의 숫자는 28~38장 「전력 산업 한눈에」의 절 번호다 (예: 7.5는 35장의 7.5절).</p>
+<p>LLM 37장(AI 데이터센터와 팹)의 읽을거리. 출발점: 쇼츠 <a href="https://youtube.com/shorts/jO7YQrUWQcU">Why does Elon Musk want to build the biggest building in human history?</a> (speedy, 2026-11-28, 92초). 영상의 말은 자동 자막과 화면 글자로 읽었다. <strong>[전력]</strong> 뒤의 숫자는 LLM 30~39장 「전력 산업 한눈에」의 절 번호다 (예: 7.5는 LLM 37장의 7.5절).</p>
 <p>표시: ✅ 공식 문서나 논문, 녹취에서 확인 / 🟡 기사나 다른 사람의 정리 / 🗣️ 영상의 말 / 💭 우리 계산이나 해석 / ❓ 확인 못 함 ✅는 "그 문서에 그렇게 적혀 있다"는 뜻이다. <strong>목표가 이루어진다는 뜻이 아니다.</strong></p>
 </blockquote>
 <p><strong>읽는 순서:</strong> 1절을 먼저 풀고 → 2절에서 영상을 바로잡고 → 4~8절 카드 다섯 장이 본론이다. 9절은 카드를 한 줄로 꿰고, 10절은 로봇 대수를 부품 수로 바꿔 본다.</p>
@@ -535,7 +535,7 @@
 <blockquote>
 <p><strong>한 문장:</strong> 로봇의 계산은 데이터센터처럼 전기를 꽂아 쓰는 것이 아니라 <strong>배터리를 몸과 나눠 쓰는 것</strong>이라, 칩의 W가 곧 일하는 시간이다.</p>
 </blockquote>
-<p><strong>📍 분류.</strong> 추론(inference) &gt; 기기 안에서(edge). 형제는 데이터센터 추론. → 로봇 50장(마감 부등식), 46장</p>
+<p><strong>📍 분류.</strong> 추론(inference) &gt; 기기 안에서(edge). 형제는 데이터센터 추론. → 로봇 6장(마감 부등식), 로봇 2장</p>
 <h3 id="s26">🔢 10억 대는 얼마나 먼가</h3>
 <div class="scroll"><table>
 <thead>
@@ -616,7 +616,7 @@
 </tr>
 <tr>
 <td>칩이 셀수록 좋은 로봇이다</td>
-<td>50장의 마감 부등식(추론 시간 ≤ 덩어리 길이 ÷ 제어 주파수)을 <strong>지킬 만큼만</strong> 세면 된다. 남는 W는 버리는 시간이다</td>
+<td>로봇 6장의 마감 부등식(추론 시간 ≤ 덩어리 길이 ÷ 제어 주파수)을 <strong>지킬 만큼만</strong> 세면 된다. 남는 W는 버리는 시간이다</td>
 </tr>
 <tr>
 <td>TOPS로 견주면 된다</td>
@@ -634,7 +634,7 @@
 
 <hr />
 <h2 id="s30">9. 다섯 카드를 한 줄로: 병목은 옮겨 다닌다</h2>
-<p>38장에 나온 반도체와 전력의 두 사슬을 이으면 이렇다.</p>
+<p>LLM 39장에 나온 반도체와 전력의 두 사슬을 이으면 이렇다.</p>
 <blockquote>
 <p>노광 → 팹 → HBM → <strong>전력</strong>(발전 → 저장 → 송전망과 줄 서기) → 자본 → 정치</p>
 </blockquote>

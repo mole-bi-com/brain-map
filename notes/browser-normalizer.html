@@ -16,7 +16,7 @@
 <p class="sub">브라우저에 올릴 작은 모델의 크기와 속도 계산하기</p>
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s2">0부. 큰 그림</a></li><li class="l2"><a href="#s3">1부. 이야기</a></li><li class="l2"><a href="#s8">2부. 두 번째 읽기</a></li><li class="l2"><a href="#s10">3부. 정리와 점검</a></li></ul></details>
 <article class="note">
-<p>41장의 목표는 상품명을 표준 형식으로 바꾸는 작은 모델을 만들어 브라우저에서 돌리는 것이다(교사 라벨 → Qwen3.5-0.8B LoRA → GGUF → wllama). 이 노트는 그중 <strong>실제 모델을 받아 다섯 식 ①②⑤를 검산하는 부분</strong>만 다룬다. 교사 라벨 만들기, LoRA 학습, GGUF 변환, 브라우저 실행은 아직 하지 않았다. 값은 모두 직접 쟀다.</p>
+<p>LLM 27장의 목표는 상품명을 표준 형식으로 바꾸는 작은 모델을 만들어 브라우저에서 돌리는 것이다(교사 라벨 → Qwen3.5-0.8B LoRA → GGUF → wllama). 이 노트는 그중 <strong>실제 모델을 받아 다섯 식 ①②⑤를 검산하는 부분</strong>만 다룬다. 교사 라벨 만들기, LoRA 학습, GGUF 변환, 브라우저 실행은 아직 하지 않았다. 값은 모두 직접 쟀다.</p>
 <blockquote>
 <p>모델 파일 크기는 계산으로 맞힐 수 있나? 이 모델의 KV cache는 왜 이렇게 작은가? 메모리 대역폭으로 계산한 속도는 실제와 맞나?</p>
 </blockquote>
@@ -137,7 +137,7 @@
 <p><span class="mx"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>6</mn><mtext mathvariant="normal">층</mtext><mo>×</mo><mn>2</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> KV 헤드</mtext></mrow><mo>×</mo><mn>256</mn><mtext mathvariant="normal">차원</mtext><mo>×</mo><mn>2</mn><mtext mathvariant="normal">바이트</mtext><mo>=</mo><mn>12</mn><mo>,</mo><mn>288</mn></mrow><annotation encoding="application/x-tex">2 \times 6\text{층} \times 2\text{ KV 헤드} \times 256\text{차원} \times 2\text{바이트} = 12,288</annotation></semantics></math></span>바이트/토큰.</p>
 <p>생성 뒤 cache 객체의 텐서 크기를 33토큰과 161토큰에서 재니 차이가 토큰당 12,288바이트로 식과 정확히 같았다. 길이와 무관한 고정 상태는 약 10.3 MB였다. 24층이 모두 전체 어텐션이었다면 토큰당 49,152바이트, 즉 4배였다.</p>
 <h3 id="s6">3장. 식 ⑤: 속도</h3>
-<p>토큰 하나를 낼 때 읽는 가중치는 텍스트 층과, 출력층으로 다시 쓰이는 임베딩 전체(묶인 임베딩)다: 1,504,786,048바이트. 애플이 밝힌 M4 Pro 대역폭 273 GB/s(회사 발표)로 나누면 이론 상한은 181 토큰/초다. Hugging Face <code>generate</code>로 MPS에서 배치 1, bf16으로 잰 값은 24.5 토큰/초로 상한의 13.5%였다. 26장의 직접 만든 모델(상한의 23~36%)보다 더 낮다. 파이썬 쪽 생성 루프와, 선형 어텐션처럼 MPS 전용 커널이 없는 연산이 시간을 먹는 것으로 보이지만 어느 쪽이 얼마인지는 나눠 재지 않았다. 44장 측정의 실행 기록에 "fast path is not available ... Falling back to torch implementation"(flash-linear-attention, causal-conv1d 미설치)이 찍혀, 선형 어텐션이 전용 커널 없이 돈다는 것은 확인했다. TTFT: 32토큰 132 ms · 128토큰 156 ms · 256토큰 204 ms · 512토큰 294 ms · 1024토큰 512 ms.</p>
+<p>토큰 하나를 낼 때 읽는 가중치는 텍스트 층과, 출력층으로 다시 쓰이는 임베딩 전체(묶인 임베딩)다: 1,504,786,048바이트. 애플이 밝힌 M4 Pro 대역폭 273 GB/s(회사 발표)로 나누면 이론 상한은 181 토큰/초다. Hugging Face <code>generate</code>로 MPS에서 배치 1, bf16으로 잰 값은 24.5 토큰/초로 상한의 13.5%였다. LLM 25장의 직접 만든 모델(상한의 23~36%)보다 더 낮다. 파이썬 쪽 생성 루프와, 선형 어텐션처럼 MPS 전용 커널이 없는 연산이 시간을 먹는 것으로 보이지만 어느 쪽이 얼마인지는 나눠 재지 않았다. LLM 29장 측정의 실행 기록에 "fast path is not available ... Falling back to torch implementation"(flash-linear-attention, causal-conv1d 미설치)이 찍혀, 선형 어텐션이 전용 커널 없이 돈다는 것은 확인했다. TTFT: 32토큰 132 ms · 128토큰 156 ms · 256토큰 204 ms · 512토큰 294 ms · 1024토큰 512 ms.</p>
 <h3 id="s7">4장. 미세조정 전 모델은 무엇을 하나</h3>
 <p><code>삼성 갤럭시 S25 울트라 256GB 티타늄블랙 자급제 -&gt; 브랜드:</code> 뒤를 탐욕으로 이어 쓰게 했더니 <code>삼성, 모델: 갤럭시 S25 울트라, 가격: 1,200,000 원</code>이 나왔다(모델 출력). 입력에 없는 가격을 지어냈다. 이 프로젝트에 "근거 검사"(출력의 모든 값이 입력에 있는지 확인)가 필요한 이유를 미세조정 전부터 볼 수 있다.</p>
 <h2 id="s8">2부. 두 번째 읽기</h2>

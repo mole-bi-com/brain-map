@@ -17,7 +17,7 @@
 <details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">용어 대조표</a></li><li class="l2"><a href="#s2">읽기 전에: 용어 없이 던지는 질문 다섯 개</a></li><li class="l2"><a href="#s3">0부 큰 그림: 행동은 숫자의 묶음이고, 묶음을 내놓는 방식이 넷이다</a></li><li class="l2"><a href="#s6">1부 이야기 (첫 읽기)</a></li><li class="l2"><a href="#s17">2부 두 번째 읽기: 공식 사양으로 다시 계산하고, 다른 얼굴을 알아보기</a></li><li class="l2"><a href="#s22">3부 정리와 점검</a></li><li class="l2"><a href="#s26">부록</a></li></ul></details>
 <article class="note">
 <blockquote>
-<p><strong>앞 챕터와의 연결</strong> 챕터 45 2.3에서 "능동 자유도 = VLA가 매 순간 내놓는 숫자 수"이고, 행동을 토큰 하나씩 내놓으면 21 능동 손은 느려진다는 결론이 나왔다. 챕터 47에서는 그 숫자들의 학습 데이터를 모으는 법을 봤다. 이 챕터는 <strong>모델이 행동 숫자를 내놓는 네 가지 방식</strong>을 원 논문의 숫자로 비교한다. 모든 모델 수치는 원 논문·공식 페이지(R1~R5)의 값이다. 계산은 파이썬으로 검산했다(부록 A).</p>
+<p><strong>앞 챕터와의 연결</strong> 로봇 1장 2.3에서 "능동 자유도 = VLA가 매 순간 내놓는 숫자 수"이고, 행동을 토큰 하나씩 내놓으면 21 능동 손은 느려진다는 결론이 나왔다. 로봇 3장에서는 그 숫자들의 학습 데이터를 모으는 법을 봤다. 이 챕터는 <strong>모델이 행동 숫자를 내놓는 네 가지 방식</strong>을 원 논문의 숫자로 비교한다. 모든 모델 수치는 원 논문·공식 페이지(R1~R5)의 값이다. 계산은 파이썬으로 검산했다(부록 A).</p>
 </blockquote>
 <hr />
 <h2 id="s1">용어 대조표</h2>
@@ -162,13 +162,13 @@
 <td>어휘</td>
 <td>vocabulary</td>
 <td>词表</td>
-<td>그림: 48.1 행동 토큰</td>
+<td>그림: 로봇 4.1 행동 토큰</td>
 </tr>
 <tr>
 <td>실시간</td>
 <td>real-time</td>
 <td>实时</td>
-<td>그림: 48.1 행동 토큰</td>
+<td>그림: 로봇 4.1 행동 토큰</td>
 </tr>
 <tr>
 <td>행동 전문가</td>
@@ -270,7 +270,7 @@
 <td>압축비</td>
 <td>compression ratio</td>
 <td>压缩比</td>
-<td>그림: 48.3 FAST 압축 토큰</td>
+<td>그림: 로봇 4.3 FAST 압축 토큰</td>
 </tr>
 <tr>
 <td>느린 생각 (System 2)</td>
@@ -408,89 +408,89 @@
 <h3 id="s4">이 챕터가 하는 일</h3>
 <p><strong>VLA(vision-language-action, 视觉-语言-动作模型) 모델</strong>은 카메라 영상과 말로 된 지시를 입력받아 로봇의 다음 행동을 출력한다. 몸통(backbone, 主干网络)은 대개 이미 학습(training, 训练)된 시각-언어 모델(vision-language model, VLM, 视觉-语言模型)이다. 문제는 출력이다. 언어 모델은 글자 토큰을 내놓는데, 로봇은 관절 각도 같은 <strong>연속된 실수</strong>를 원한다. 이 간극을 메우는 방법이 네 가지다.</p>
 <ol type="1">
-<li>행동 숫자를 잘게 나눠 <strong>글자처럼 토큰</strong>으로 만든다(48.1, OpenVLA).</li>
-<li>언어 모델 옆에 <strong>연속 행동을 바로 내놓는 작은 머리</strong>를 붙인다(48.2, π0).</li>
-<li>행동을 토큰으로 내되, <strong>압축해서 토큰 수를 줄인다</strong>(48.3, FAST(Frequency-space Action Sequence Tokenization, FAST 动作分词器)).</li>
-<li>느리게 생각하는 큰 모델과 빠르게 움직이는 작은 모델로 <strong>나눈다</strong>(48.4, Helix·GR00T N1).</li>
+<li>행동 숫자를 잘게 나눠 <strong>글자처럼 토큰</strong>으로 만든다(로봇 4.1, OpenVLA).</li>
+<li>언어 모델 옆에 <strong>연속 행동을 바로 내놓는 작은 머리</strong>를 붙인다(로봇 4.2, π0).</li>
+<li>행동을 토큰으로 내되, <strong>압축해서 토큰 수를 줄인다</strong>(로봇 4.3, FAST(Frequency-space Action Sequence Tokenization, FAST 动作分词器)).</li>
+<li>느리게 생각하는 큰 모델과 빠르게 움직이는 작은 모델로 <strong>나눈다</strong>(로봇 4.4, Helix·GR00T N1).</li>
 </ol>
 <h3 id="s5">이 챕터의 숫자 기준과 비용 식</h3>
 <ul>
-<li>식 ⑤(디코드(decode, 解码) 한 스텝 ≈ 가중치(weights, 权重) 전체를 메모리에서 한 번 읽는 시간): 7B, bf16 14 GB, 1 TB/s → 약 14 ms/토큰(추정, 챕터 45 2.3).</li>
+<li>식 ⑤(디코드(decode, 解码) 한 스텝 ≈ 가중치(weights, 权重) 전체를 메모리에서 한 번 읽는 시간): 7B, bf16 14 GB, 1 TB/s → 약 14 ms/토큰(추정, 로봇 1장 2.3).</li>
 <li>필요 토큰 수 = 행동 차원(action dimension, 动作维度) × 제어 주파수(control frequency, 控制频率; 토큰 하나에 숫자 하나일 때).</li>
 <li>행동 덩어리(action chunk, 动作分块) <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>개를 한 번에 내면, 추론(inference, 推理)은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math> 스텝에 한 번(또는 그보다 자주)만 하면 된다.</li>
 </ul>
 <hr />
 <h2 id="s6">1부 이야기 (첫 읽기)</h2>
-<h3 id="s7">1장. 행동을 글자처럼: 행동 토큰 [챕터 48.1]</h3>
+<h3 id="s7">1장. 행동을 글자처럼: 행동 토큰 [로봇 4.1]</h3>
 <p>1번 질문의 답은 "그렇다"이고, 그 대표가 <strong>OpenVLA</strong>다(R1). 7B 파라미터(parameters, 参数) 모델이고, 몸통은 Prismatic-7B VLM(600M 시각 인코더(vision encoder, 视觉编码器) + Llama 2 7B 언어 모델)이다. 로봇 데모(demonstration, 示范) 97만 개로 학습했다.</p>
 <p>방법은 이렇다. 행동의 각 차원(예: 팔 끝의 x, y, z 이동, 세 회전, 집게(gripper, 夹爪) 개폐로 7차원)을 따로따로 <strong>256개 구간(bin, 分箱)</strong>으로 나눈다. 구간 폭은 학습 데이터에서 그 차원 값의 하위 1 %와 상위 1 % 사이를 256등분해 정한다(극단값을 무시하려고 최솟값·최댓값 대신 분위수(quantile, 分位数)를 쓴다). 그러면 각 차원의 값은 0~255 중 한 정수가 되고, 이것을 Llama 토크나이저(tokenizer, 分词器)에서 <strong>가장 덜 쓰이는 256개 토큰 자리에 덮어써서</strong> 행동 토큰(action token, 动作词元)으로 쓴다. 모델 입장에서는 "글자 7개를 이어 쓰는" 것과 같다.</p>
 <p>256 구간이 얼마나 촘촘한지 보자. 어떤 관절의 움직임 범위가 2 rad라면 구간 폭은 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>/</mi><mn>256</mn><mo>=</mo><mn>7.8</mn></mrow><annotation encoding="application/x-tex">2/256 = 7.8</annotation></semantics></math> mrad, 약 0.45°다(설명용). 정밀 작업에는 거칠 수 있지만, 매 순간 다시 고쳐 내놓으므로 대개는 괜찮다.</p>
 <p>비용은 디코드에서 나온다. 언어 모델은 토큰을 하나씩 순서대로 내놓으므로, 7차원이면 매 행동마다 7번 디코드한다. 식 ⑤로 어림하면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>7</mn><mo>×</mo><mn>14</mn><mo>=</mo><mn>98</mn></mrow><annotation encoding="application/x-tex">7 \times 14 = 98</annotation></semantics></math> ms다. 논문이 직접 잰 값은 RTX 4090 한 장, bf16, 별도 가속 없이 <strong>약 6 Hz</strong>(한 행동에 약 167 ms)다(R1). 어림값과 같은 자릿수다.</p>
-<p>2번 질문을 계산해 보자. 7축 팔 + Revo 3 21 = <strong>28차원</strong>을 50 Hz로 움직이려면 1초에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>28</mn><mo>×</mo><mn>50</mn><mo>=</mo><mn>1</mn><mo>,</mo><mn>400</mn></mrow><annotation encoding="application/x-tex">28 \times 50 = 1{,}400</annotation></semantics></math>개 토큰이 필요하다. 한 토큰에 14 ms면 1초치 행동을 내는 데 <strong>19.6초</strong>가 걸린다. 행동 토큰 방식은 21 능동 손에 맞지 않는다. 챕터 45 2.3의 결론(28차원 → 약 2.6 Hz)이 여기서 다시 나온다.</p>
-<h4 id="s8">그림: 48.1 행동 토큰</h4>
+<p>2번 질문을 계산해 보자. 7축 팔 + Revo 3 21 = <strong>28차원</strong>을 50 Hz로 움직이려면 1초에 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>28</mn><mo>×</mo><mn>50</mn><mo>=</mo><mn>1</mn><mo>,</mo><mn>400</mn></mrow><annotation encoding="application/x-tex">28 \times 50 = 1{,}400</annotation></semantics></math>개 토큰이 필요하다. 한 토큰에 14 ms면 1초치 행동을 내는 데 <strong>19.6초</strong>가 걸린다. 행동 토큰 방식은 21 능동 손에 맞지 않는다. 로봇 1장 2.3의 결론(28차원 → 약 2.6 Hz)이 여기서 다시 나온다.</p>
+<h4 id="s8">그림: 로봇 4.1 행동 토큰</h4>
 <blockquote>
-<p><strong>그림 48.1-1</strong> — 한 차원을 256칸으로 <img src="../img/notes/vla/vid481_01_bins-415.webp" width="1280" height="720" alt="한 차원을 256칸으로" loading="lazy"> <strong>볼 것은</strong> 하위 1 %와 상위 1 % 사이를 256등분한 눈금과, 범위 2 rad 관절이면 한 칸이 약 0.45°라는 점이다(범위는 설명용).</p>
+<p><strong>그림 4.1-1</strong> — 한 차원을 256칸으로 <img src="../img/notes/vla/vid481_01_bins-415.webp" width="1280" height="720" alt="한 차원을 256칸으로" loading="lazy"> <strong>볼 것은</strong> 하위 1 %와 상위 1 % 사이를 256등분한 눈금과, 범위 2 rad 관절이면 한 칸이 약 0.45°라는 점이다(범위는 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.1-2</strong> — 가장 안 쓰는 256개 토큰 자리 <img src="../img/notes/vla/vid481_02_vocab-416.webp" width="1280" height="720" alt="가장 안 쓰는 256개 토큰 자리" loading="lazy"> <strong>볼 것은</strong> 어휘(vocabulary, 词表) 끝 256자리를 행동 토큰으로 덮어쓰고, 한 행동이 토큰 7개가 된다는 점이다.</p>
+<p><strong>그림 4.1-2</strong> — 가장 안 쓰는 256개 토큰 자리 <img src="../img/notes/vla/vid481_02_vocab-416.webp" width="1280" height="720" alt="가장 안 쓰는 256개 토큰 자리" loading="lazy"> <strong>볼 것은</strong> 어휘(vocabulary, 词表) 끝 256자리를 행동 토큰으로 덮어쓰고, 한 행동이 토큰 7개가 된다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.1-3</strong> — 디코드는 하나씩 <img src="../img/notes/vla/vid481_03_decode-417.webp" width="1280" height="720" alt="디코드는 하나씩" loading="lazy"> <strong>볼 것은</strong> 식 ⑤ 어림 7 × 14 ms = 98 ms와 실측 약 6 Hz(167 ms)가 같은 자릿수라는 점이다.</p>
+<p><strong>그림 4.1-3</strong> — 디코드는 하나씩 <img src="../img/notes/vla/vid481_03_decode-417.webp" width="1280" height="720" alt="디코드는 하나씩" loading="lazy"> <strong>볼 것은</strong> 식 ⑤ 어림 7 × 14 ms = 98 ms와 실측 약 6 Hz(167 ms)가 같은 자릿수라는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.1-4</strong> — 28차원이면 <img src="../img/notes/vla/vid481_04_hand-418.webp" width="1280" height="720" alt="28차원이면" loading="lazy"> <strong>볼 것은</strong> 1초에 1,400 토큰, 14 ms면 19.6초라 실시간(real-time, 实时)이 안 된다는 계산이다.</p>
+<p><strong>그림 4.1-4</strong> — 28차원이면 <img src="../img/notes/vla/vid481_04_hand-418.webp" width="1280" height="720" alt="28차원이면" loading="lazy"> <strong>볼 것은</strong> 1초에 1,400 토큰, 14 ms면 19.6초라 실시간(real-time, 实时)이 안 된다는 계산이다.</p>
 </blockquote>
-<h3 id="s9">2장. 연속 행동을 바로: 행동 머리와 행동 덩어리 [챕터 48.2]</h3>
+<h3 id="s9">2장. 연속 행동을 바로: 행동 머리와 행동 덩어리 [로봇 4.2]</h3>
 <p><strong>π0</strong>(Physical Intelligence)는 다른 길을 택했다(R2). 몸통은 PaliGemma 3B VLM이고, 여기에 <strong>행동 전문가(action expert, 动作专家)</strong>라는 300M 파라미터짜리 작은 트랜스포머(Transformer, Transformer模型)를 붙였다(합 3.3B). 행동 전문가는 토큰을 고르지 않고 <strong>연속된 실수 벡터</strong>를 바로 내놓는다.</p>
 <p>어떻게 실수를 내놓는가? <strong>흐름 정합(flow matching, 流匹配)</strong>이라는, 확산 모델(diffusion, 扩散模型)의 한 변형을 쓴다. 무작위 잡음에서 출발해, "잡음을 행동 쪽으로 미는 방향"을 모델이 예측하고 그 방향으로 조금씩 움직이기를 10번(적분 단계(integration step, 积分步数) 10, 간격 0.1) 반복하면 행동이 된다. 이미지 생성 모델이 잡음에서 그림을 만드는 것과 같은 원리다.</p>
 <p>3번 질문의 답이 <strong>행동 덩어리(action chunk)</strong>다. π0는 한 번에 미래 행동 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">H = 50</annotation></semantics></math>개를 내놓는다. 50 Hz 로봇이면 1초치다. 실제로는 0.5초(25개)를 실행한 뒤 다시 추론하고, 20 Hz 로봇은 16개(0.8초)를 실행한 뒤 다시 추론한다(R2 부록 D). 추론 시간은 RTX 4090, 카메라 3대 기준으로 이미지 인코더(image encoder, 图像编码器) 14 ms + 관측(observation, 观测) 처리 32 ms + 행동 흐름 10스텝 27 ms = <strong>73 ms</strong>다. 0.5초마다 73 ms면 시간의 약 15 %만 추론에 쓰고, 나머지 동안 로봇은 미리 받은 행동을 50 Hz로 매끄럽게 실행한다. 덕분에 빨래 개기 같은 정밀 작업을 50 Hz로 제어한다.</p>
 <p>행동 덩어리는 두 가지를 해결한다. 첫째, 매 스텝 추론할 필요가 없어 느린 큰 모델로도 빠른 제어를 한다. 둘째, 1초치 궤적(trajectory, 轨迹)을 한꺼번에 내므로 행동이 덜 떨린다. 대가는 반응성(responsiveness, 响应性)이다. 덩어리를 실행하는 동안 새로 보이는 것에 바로 반응하지 못한다.</p>
 <p><strong>행동 전문가가 실제로 받는 것 (Welch Labs 영상).</strong> Welch Labs 「Inside the World's Smartest Robot Brain」은 공개된 π0 가중치를 직접 돌려 숫자를 보여 준다. 양팔 로봇 알로하(ALOHA)는 팔 2개 × 관절 7개 = 매 스텝 숫자 14개를 쓰고, 행동 덩어리는 50스텝이라 행동 행렬이 14 × 50 = 700칸이다. 행동 전문가의 입력은 현재 자세(state, 状态) 1줄 + 미래 행동 50줄 = 51줄이고, 줄마다 1,024칸 벡터로 바뀐다. 흐름 정합은 이 50줄짜리 잡음을 10번 밀어 행동으로 만든다(저장소 노트북 <code>num_steps = 10</code>, 위 적분 단계 10과 같음). 위의 73 ms는 논문 기준 18차원이고 영상은 14차원이라 숫자를 직접 비교하지는 않는다.</p>
-<h4 id="s10">그림: 48.2 행동 머리와 행동 덩어리</h4>
+<h4 id="s10">그림: 로봇 4.2 행동 머리와 행동 덩어리</h4>
 <blockquote>
-<p><strong>그림 48.2-1</strong> — 3B VLM + 0.3B 행동 전문가 <img src="../img/notes/vla/vid482_01_expert-419.webp" width="1280" height="720" alt="3B VLM + 0.3B 행동 전문가" loading="lazy"> <strong>볼 것은</strong> 큰 몸통 옆의 작은 행동 전문가가 토큰을 고르지 않고 실수 벡터를 낸다는 점이다.</p>
+<p><strong>그림 4.2-1</strong> — 3B VLM + 0.3B 행동 전문가 <img src="../img/notes/vla/vid482_01_expert-419.webp" width="1280" height="720" alt="3B VLM + 0.3B 행동 전문가" loading="lazy"> <strong>볼 것은</strong> 큰 몸통 옆의 작은 행동 전문가가 토큰을 고르지 않고 실수 벡터를 낸다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.2-2</strong> — 흐름 정합 10걸음 <img src="../img/notes/vla/vid482_02_flow-420.webp" width="1280" height="720" alt="흐름 정합 10걸음" loading="lazy"> <strong>볼 것은</strong> 회색 잡음 점들이 10걸음 만에 노란 궤적이 되는 과정이다(1차원 궤적·잡음은 설명용).</p>
+<p><strong>그림 4.2-2</strong> — 흐름 정합 10걸음 <img src="../img/notes/vla/vid482_02_flow-420.webp" width="1280" height="720" alt="흐름 정합 10걸음" loading="lazy"> <strong>볼 것은</strong> 회색 잡음 점들이 10걸음 만에 노란 궤적이 되는 과정이다(1차원 궤적·잡음은 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.2-3</strong> — 0.5초마다 다시 생각한다 <img src="../img/notes/vla/vid482_03_chunk-421.webp" width="1280" height="720" alt="0.5초마다 다시 생각한다" loading="lazy"> <strong>볼 것은</strong> 덩어리 50개 중 앞 25개(초록)만 실행하고 0.5초에 다시 추론(빨간 73 ms)한다는 시간표다.</p>
+<p><strong>그림 4.2-3</strong> — 0.5초마다 다시 생각한다 <img src="../img/notes/vla/vid482_03_chunk-421.webp" width="1280" height="720" alt="0.5초마다 다시 생각한다" loading="lazy"> <strong>볼 것은</strong> 덩어리 50개 중 앞 25개(초록)만 실행하고 0.5초에 다시 추론(빨간 73 ms)한다는 시간표다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.2-4</strong> — 73 ms의 내역 <img src="../img/notes/vla/vid482_04_latency-422.webp" width="1280" height="720" alt="73 ms의 내역" loading="lazy"> <strong>볼 것은</strong> 이미지 인코더 14 + 관측 처리 32 + 행동 흐름 10걸음 27 = 73 ms, 로봇 밖에서 돌리면 86 ms라는 점이다.</p>
+<p><strong>그림 4.2-4</strong> — 73 ms의 내역 <img src="../img/notes/vla/vid482_04_latency-422.webp" width="1280" height="720" alt="73 ms의 내역" loading="lazy"> <strong>볼 것은</strong> 이미지 인코더 14 + 관측 처리 32 + 행동 흐름 10걸음 27 = 73 ms, 로봇 밖에서 돌리면 86 ms라는 점이다.</p>
 </blockquote>
-<h3 id="s11">3장. 행동을 압축해 토큰으로: FAST [챕터 48.3]</h3>
+<h3 id="s11">3장. 행동을 압축해 토큰으로: FAST [로봇 4.3]</h3>
 <p>4번 질문에 대한 답이 <strong>FAST</strong>다(R3). 행동 토큰 방식은 학습이 쉽고(그냥 언어 모델 학습) 빠르게 수렴하지만, 고주파(high-frequency, 高频) 정밀 행동에서 토큰이 너무 많아지는 것이 문제였다. FAST는 행동 덩어리를 <strong>소리나 사진을 압축하듯</strong> 줄인다.</p>
 <p>순서는 이렇다. 각 행동 차원을 정규화(normalization, 归一化)한 뒤(하위 1 %·상위 1 %를 −1~1로), 1초치 시계열(time series, 时间序列)에 <strong>이산 코사인 변환(discrete cosine transform, DCT, 离散余弦变换)</strong>을 건다. DCT는 JPEG가 쓰는 변환으로, 신호를 "느린 변화 성분"과 "빠른 떨림 성분"으로 나눈다. 로봇 궤적은 대부분 매끄러워서 느린 성분 몇 개에 정보가 몰리고 빠른 성분은 거의 0이다. 작은 계수(coefficient, 系数)를 반올림(rounding, 取整)으로 지우고(배율 10), 남은 정수를 느린 성분부터 차원을 섞어 일렬로 늘어놓은 뒤, <strong>BPE</strong>(바이트 쌍 부호화, byte-pair encoding, 字节对编码, 언어 모델 토크나이저가 쓰는 방법, 어휘 1,024개)로 손실 없이 압축한다.</p>
 <p>효과는 크다(R3 표 I). 두 팔 14차원을 50 Hz로 움직이는 셔츠 개기의 1초치 행동은, 차원마다 한 토큰씩이면 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>14</mn><mo>×</mo><mn>50</mn><mo>=</mo><mn>700</mn></mrow><annotation encoding="application/x-tex">14 \times 50 = 700</annotation></semantics></math>개인데 FAST로는 <strong>53개</strong>, 13.2배 줄었다. 논문은 "덩어리 하나에 팔 하나당 대략 30개 토큰"이라고 적는다. 이렇게 하면 행동 토큰 방식으로도 고주파 정밀 작업을 학습할 수 있고, 같은 성능에 확산 π0보다 <strong>학습 GPU 시간이 5배 적게</strong> 든다.</p>
 <p>다만 추론은 여전히 디코드다. 확산 π0는 1초 덩어리를 4090에서 100 ms 안에 내는데, FAST π0는 덩어리 하나에 약 <strong>750 ms</strong>가 걸린다(R3). 학습은 빠르고 추론은 느린 쪽, 학습은 느리고 추론은 빠른 쪽의 선택이다.</p>
-<h4 id="s12">그림: 48.3 FAST 압축 토큰</h4>
+<h4 id="s12">그림: 로봇 4.3 FAST 압축 토큰</h4>
 <blockquote>
-<p><strong>그림 48.3-1</strong> — DCT <img src="../img/notes/vla/vid483_01_dct-423.webp" width="1280" height="720" alt="DCT" loading="lazy"> <strong>볼 것은</strong> 매끄러운 1초치 궤적(왼쪽)의 DCT 계수(오른쪽)가 왼쪽 몇 개에 몰린다는 점이다(궤적은 설명용).</p>
+<p><strong>그림 4.3-1</strong> — DCT <img src="../img/notes/vla/vid483_01_dct-423.webp" width="1280" height="720" alt="DCT" loading="lazy"> <strong>볼 것은</strong> 매끄러운 1초치 궤적(왼쪽)의 DCT 계수(오른쪽)가 왼쪽 몇 개에 몰린다는 점이다(궤적은 설명용).</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.3-2</strong> — 반올림과 BPE <img src="../img/notes/vla/vid483_02_round-424.webp" width="1280" height="720" alt="반올림과 BPE" loading="lazy"> <strong>볼 것은</strong> 배율 10으로 반올림하면 50개 중 9개만 남고, 되돌린 궤적의 최대 오차가 0.05(범위 ±1)라는 점이다. 그 뒤 BPE(어휘 1,024)는 손실이 없다.</p>
+<p><strong>그림 4.3-2</strong> — 반올림과 BPE <img src="../img/notes/vla/vid483_02_round-424.webp" width="1280" height="720" alt="반올림과 BPE" loading="lazy"> <strong>볼 것은</strong> 배율 10으로 반올림하면 50개 중 9개만 남고, 되돌린 궤적의 최대 오차가 0.05(범위 ±1)라는 점이다. 그 뒤 BPE(어휘 1,024)는 손실이 없다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.3-3</strong> — 논문 표 I <img src="../img/notes/vla/vid483_03_table-425.webp" width="1280" height="720" alt="논문 표 I" loading="lazy"> <strong>볼 것은</strong> 압축비(compression ratio, 压缩比)가 5 Hz 1.75배에서 50 Hz 13.2배로, 주파수와 차원이 클수록 커진다는 점이다.</p>
+<p><strong>그림 4.3-3</strong> — 논문 표 I <img src="../img/notes/vla/vid483_03_table-425.webp" width="1280" height="720" alt="논문 표 I" loading="lazy"> <strong>볼 것은</strong> 압축비(compression ratio, 压缩比)가 5 Hz 1.75배에서 50 Hz 13.2배로, 주파수와 차원이 클수록 커진다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.3-4</strong> — 학습과 추론의 맞바꿈 <img src="../img/notes/vla/vid483_04_trade-426.webp" width="1280" height="720" alt="학습과 추론의 맞바꿈" loading="lazy"> <strong>볼 것은</strong> 학습 GPU 시간 5배 절약과, 추론 약 750 ms 대 100 ms의 대비다.</p>
+<p><strong>그림 4.3-4</strong> — 학습과 추론의 맞바꿈 <img src="../img/notes/vla/vid483_04_trade-426.webp" width="1280" height="720" alt="학습과 추론의 맞바꿈" loading="lazy"> <strong>볼 것은</strong> 학습 GPU 시간 5배 절약과, 추론 약 750 ms 대 100 ms의 대비다.</p>
 </blockquote>
-<h3 id="s13">4장. 생각하는 뇌와 반사 신경: 이중 체계 [챕터 48.4]</h3>
+<h3 id="s13">4장. 생각하는 뇌와 반사 신경: 이중 체계 [로봇 4.4]</h3>
 <p>5번 질문의 답을 두 회사가 숫자로 내놓았다. 사람의 "느린 생각(System 2, 系统2)"과 "빠른 반사(System 1, 系统1)"에서 이름을 빌렸다.</p>
 <p><strong>Figure Helix</strong>(R4): System 2는 7B 오픈 VLM으로 <strong>7–9 Hz</strong>로 돈다. 장면을 이해하고 말을 알아듣고, 그 결과를 잠재 벡터(latent vector, 潜在向量) 하나로 요약해 공유 메모리에 계속 덮어쓴다. System 1은 80M 파라미터의 작은 트랜스포머로 <strong>200 Hz</strong>로 돈다. 최신 카메라 관측과 가장 최근의 System 2 벡터를 받아 손목 자세, 손가락 굽힘·벌림, 몸통·머리 방향까지 <strong>35 자유도(degrees of freedom, 自由度)</strong>를 직접 내놓는다. System 2가 한 번 생각하는 동안 System 1은 22~29번 움직인다(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>200</mn><mi>/</mi><mn>9</mn></mrow><annotation encoding="application/x-tex">200/9</annotation></semantics></math>~<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>200</mn><mi>/</mi><mn>7</mn></mrow><annotation encoding="application/x-tex">200/7</annotation></semantics></math>). 둘은 로봇에 달린 저전력 GPU 두 개에 하나씩 올라가 비동기(asynchronous, 异步)로 돌고, System 1의 기울기(gradient, 梯度)가 잠재 벡터를 통해 System 2까지 흘러 함께 학습된다. 두 주파수를 나누면 <strong>S2가 한 번 생각하는 사이 S1은 22.2~28.6회 움직인다</strong>(200 ÷ 9 = 22.2, 200 ÷ 7 = 28.6) — "이 모델은 몇 Hz냐"는 질문에 숫자 하나로 답할 수 없는 이유다.</p>
 <p><strong>NVIDIA GR00T N1</strong>(R5): System 2는 VLM(Eagle-2, 1.34B)으로 L40 GPU에서 <strong>10 Hz</strong>, System 1은 흐름 정합으로 학습한 확산 트랜스포머(diffusion transformer, 扩散Transformer)로 <strong>120 Hz</strong>로 행동을 낸다. 전체 2.2B다. 한 번에 16개 행동(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>=</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">H = 16</annotation></semantics></math>)을 4단계 잡음 제거(denoising, 去噪)로 내며, 덩어리 하나에 L40에서 63.9 ms가 걸린다. 16개는 120 Hz에서 133 ms치다.</p>
 <p>이중 체계(dual-system architecture, 双系统架构)는 2장의 행동 덩어리와 같은 문제를 다르게 푼다. 행동 덩어리는 "느린 모델이 미래를 한꺼번에 내놓는다"이고, 이중 체계는 "느린 모델은 의도만, 빠른 모델이 매 순간의 행동을"이다. 이중 체계는 덩어리를 실행하는 동안 반응하지 못하는 약점을, 빠른 System 1이 최신 관측을 매번 보는 것으로 메운다.</p>
-<h4 id="s14">그림: 48.4 이중 체계</h4>
+<h4 id="s14">그림: 로봇 4.4 이중 체계</h4>
 <blockquote>
-<p><strong>그림 48.4-1</strong> — Helix 시간표 <img src="../img/notes/vla/vid484_01_helix-427.webp" width="1280" height="720" alt="Helix 시간표" loading="lazy"> <strong>볼 것은</strong> 파란 System 2(7B, 7–9 Hz) 상자 하나 동안 노란 System 1(80M, 200 Hz, 35 DoF) 눈금이 22~29개 지나간다는 점이다.</p>
+<p><strong>그림 4.4-1</strong> — Helix 시간표 <img src="../img/notes/vla/vid484_01_helix-427.webp" width="1280" height="720" alt="Helix 시간표" loading="lazy"> <strong>볼 것은</strong> 파란 System 2(7B, 7–9 Hz) 상자 하나 동안 노란 System 1(80M, 200 Hz, 35 DoF) 눈금이 22~29개 지나간다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.4-2</strong> — GR00T N1 <img src="../img/notes/vla/vid484_02_groot-428.webp" width="1280" height="720" alt="GR00T N1" loading="lazy"> <strong>볼 것은</strong> System 2 10 Hz / System 1 120 Hz, 덩어리 16개(133 ms치)를 4걸음에 63.9 ms로 낸다는 점이다.</p>
+<p><strong>그림 4.4-2</strong> — GR00T N1 <img src="../img/notes/vla/vid484_02_groot-428.webp" width="1280" height="720" alt="GR00T N1" loading="lazy"> <strong>볼 것은</strong> System 2 10 Hz / System 1 120 Hz, 덩어리 16개(133 ms치)를 4걸음에 63.9 ms로 낸다는 점이다.</p>
 </blockquote>
 <blockquote>
-<p><strong>그림 48.4-3</strong> — 덩어리 vs 이중 체계 <img src="../img/notes/vla/vid484_03_compare-429.webp" width="1280" height="720" alt="덩어리 vs 이중 체계" loading="lazy"> <strong>볼 것은</strong> "몇 Hz냐"는 질문에 생각하는 속도와 행동하는 속도를 나눠 답한다는 정리다.</p>
+<p><strong>그림 4.4-3</strong> — 덩어리 vs 이중 체계 <img src="../img/notes/vla/vid484_03_compare-429.webp" width="1280" height="720" alt="덩어리 vs 이중 체계" loading="lazy"> <strong>볼 것은</strong> "몇 Hz냐"는 질문에 생각하는 속도와 행동하는 속도를 나눠 답한다는 정리다.</p>
 </blockquote>
 <h4 id="s15">보충: 언어를 따르는 힘</h4>
 <p>행동을 어떻게 표현하든(1~3장), 모델이 언어 지시를 따라야 여러 단계 작업이 된다. Dyna Robotics 대표(팟캐스트, YouTube NC2LLlzCqTk)는 예전 VLA 구조가 사후 학습을 해도 <strong>언어 지시 준수(instruction following, 指令遵循)</strong>가 60~70 %에 그쳐 작년에는 공개하지 않았다고 말한다(발언). 그는 언어 능력을 두 층으로 나눈다. 사후 학습에서 라벨을 붙여 가르친 행동을 지시대로 하는 층과, 가르치지 않은 지시를 처음 보고도 따르는 층이다.</p>
@@ -518,7 +518,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>단계마다 독립이라는 가정은 단순화다. 그래도 60~70 %로는 여러 단계 작업이 사실상 안 된다는 점, 그리고 49.5의 하위 단계 곱셈과 같은 구조라는 점은 그대로 남는다.</p>
+<p>단계마다 독립이라는 가정은 단순화다. 그래도 60~70 %로는 여러 단계 작업이 사실상 안 된다는 점, 그리고 로봇 5.5의 하위 단계 곱셈과 같은 구조라는 점은 그대로 남는다.</p>
 <h3 id="s16">직접 해 보기</h3>
 <ol type="1">
 <li>OpenVLA 방식으로 7축 팔 + Revo 2 능동 6 = 13차원을 10 Hz로 움직이려면 1초에 토큰 몇 개인가? 14 ms/토큰이면? (130개, 1.82초)</li>
@@ -563,10 +563,10 @@
 </table></div>
 <p>손이 영리해질수록(능동 자유도(active DoF, 主动自由度)가 늘수록) 행동 토큰 방식은 맞지 않고, 연속 행동 머리(action head, 动作头)나 이중 체계가 자연스럽다. Helix가 이미 손가락 굽힘·벌림을 포함한 35 DoF를 200 Hz로 다룬다는 것은 21 능동 손에도 길이 있다는 증거다. 다만 π0의 73 ms는 18차원 기준이고, 28차원에서의 실제 지연은 확인하지 못했다. Revo 3에 BrainCo가 실제로 쓰는 VLA도 공식 자료에 이름이 없다(2026-12-01 기준. 공식 문서는 "곧 나옴" 목록에 ACT·pi05·FastWAM·LingbotVA 2.0만 적었다).</p>
 <h3 id="s19">2.2 같은 놈의 다른 얼굴 (가가 가다)</h3>
-<p><strong>행동 토큰 = 글자 토큰</strong>이다. 256 구간은 어휘의 일부이고, 행동 생성은 문장 생성과 같은 자기회귀(autoregressive, 自回归) 디코드다. 그래서 비용도 식 ⑤ 그대로다. 챕터 3·50의 "디코드는 메모리 대역폭(memory bandwidth, 内存带宽)에 묶인다"가 로봇 제어 주기의 상한이 된다.</p>
+<p><strong>행동 토큰 = 글자 토큰</strong>이다. 256 구간은 어휘의 일부이고, 행동 생성은 문장 생성과 같은 자기회귀(autoregressive, 自回归) 디코드다. 그래서 비용도 식 ⑤ 그대로다. LLM 3장·로봇 6장의 "디코드는 메모리 대역폭(memory bandwidth, 内存带宽)에 묶인다"가 로봇 제어 주기의 상한이 된다.</p>
 <p><strong>흐름 정합 = 이미지 생성의 확산</strong>이다. 잡음에서 출발해 조금씩 미는 것은 Stable Diffusion이 그림을 만드는 방식과 같고, 적분 단계 수(π0 10, GR00T 4)는 이미지 생성의 샘플링 스텝(sampling step, 采样步数) 수와 같은 손잡이다. 단계가 적을수록 빠르고 거칠다.</p>
 <p><strong>FAST의 DCT = JPEG의 DCT</strong>다. 매끄러운 신호는 저주파(low-frequency, 低频)에 정보가 몰린다는 같은 사실을, 사진에서는 8×8 블록에, 행동에서는 1초치 시계열에 쓴다. 그리고 그 뒤의 BPE는 언어 모델 토크나이저 그 자체다.</p>
-<p><strong>이중 체계 = 챕터 46.2의 제어 계층(control hierarchy, 控制层级)</strong>이다. 느린 VLM이 "목표"를 정하고 빠른 정책이 "추종"하는 구조는, 상위 제어기가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>q</mi><mi>d</mi></msub><annotation encoding="application/x-tex">q_d</annotation></semantics></math>를 주고 하위 루프가 식 ④로 500 Hz 추종하는 구조와 같은 모양이다. 계층이 하나 더 위로 올라갔을 뿐이다.</p>
+<p><strong>이중 체계 = 로봇 2.2의 제어 계층(control hierarchy, 控制层级)</strong>이다. 느린 VLM이 "목표"를 정하고 빠른 정책이 "추종"하는 구조는, 상위 제어기가 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>q</mi><mi>d</mi></msub><annotation encoding="application/x-tex">q_d</annotation></semantics></math>를 주고 하위 루프가 식 ④로 500 Hz 추종하는 구조와 같은 모양이다. 계층이 하나 더 위로 올라갔을 뿐이다.</p>
 <h3 id="s20">2.3 닮았지만 다른 놈</h3>
 <p><strong>행동 차원과 토큰 수</strong>: 행동 차원은 한 순간에 정할 숫자 수, 토큰 수는 모델이 실제로 내놓는 기호 수다. OpenVLA에서는 같고, FAST에서는 압축 때문에 훨씬 적다.</p>
 <p><strong>덩어리 길이와 제어 주파수</strong>: π0의 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>=</mo><mn>50</mn></mrow><annotation encoding="application/x-tex">H = 50</annotation></semantics></math>은 한 번에 내놓는 행동 수, 50 Hz는 그 행동을 실행하는 속도다. 덩어리 길이 / 주파수 = 덩어리가 덮는 시간(1초)이다.</p>
@@ -593,7 +593,7 @@
 </blockquote>
 <hr />
 <h2 id="s22">3부 정리와 점검</h2>
-<h3 id="s23">3.1 분류 지도 (챕터 48 하위 지도)</h3>
+<h3 id="s23">3.1 분류 지도 (로봇 4장 하위 지도)</h3>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -605,28 +605,28 @@
 </thead>
 <tbody>
 <tr>
-<td>48.1 행동 토큰</td>
+<td>로봇 4.1 행동 토큰</td>
 <td>OpenVLA</td>
 <td>7B, 256 구간, 7차원, 4090 약 6 Hz</td>
-<td>식 ⑤, 50</td>
+<td>식 ⑤, 로봇 6장</td>
 </tr>
 <tr>
-<td>48.2 연속 행동 머리</td>
+<td>로봇 4.2 연속 행동 머리</td>
 <td>π0</td>
 <td>3.3B(3B + 300M), 흐름 정합 10단계, H = 50, 50 Hz, 73 ms</td>
-<td>49 학습</td>
+<td>로봇 5장 학습</td>
 </tr>
 <tr>
-<td>48.3 압축 토큰</td>
+<td>로봇 4.3 압축 토큰</td>
 <td>FAST</td>
 <td>DCT + BPE(1,024), 700 → 53 토큰(13.2배), 학습 5배 절약, 추론 750 ms</td>
-<td>50</td>
+<td>로봇 6장</td>
 </tr>
 <tr>
-<td>48.4 이중 체계</td>
+<td>로봇 4.4 이중 체계</td>
 <td>Helix / GR00T N1</td>
 <td>7B 7–9 Hz + 80M 200 Hz, 35 DoF / 10 Hz + 120 Hz, 2.2B, H = 16</td>
-<td>46.2 제어 계층</td>
+<td>로봇 2.2 제어 계층</td>
 </tr>
 </tbody>
 </table></div>
@@ -757,7 +757,7 @@
 </table></div>
 <h3 id="s28">부록 B. 추정과 가정</h3>
 <ul>
-<li>식 ⑤의 14 ms/토큰은 7B bf16 14 GB, 대역폭 1 TB/s 가정의 어림이다(챕터 45 2.3). 실제 측정은 OpenVLA 약 6 Hz(R1)뿐이다.</li>
+<li>식 ⑤의 14 ms/토큰은 7B bf16 14 GB, 대역폭 1 TB/s 가정의 어림이다(로봇 1장 2.3). 실제 측정은 OpenVLA 약 6 Hz(R1)뿐이다.</li>
 <li>2 rad 범위의 256 구간 폭은 설명용 예다. OpenVLA의 7차원은 팔 끝 이동·회전·집게이고 관절각이 아니다.</li>
 <li>FAST 압축비 13.2를 28차원 손에 그대로 적용한 106 토큰은 가정이다. 손가락 궤적의 매끄러움은 팔과 다를 수 있다.</li>
 <li>π0의 73 ms는 카메라 3대, 행동 18차원 기준이다. 28차원·다른 GPU에서의 지연은 확인하지 못했다.</li>
