@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공부과제: 신경망 없이 코드로 배우는 로봇 · 공부 노트</title>
+<meta name="description" content="1 mm 꽂기를 깨뜨리고 고치는 문제와 실습">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 실습</p>
+<h1>공부과제: 신경망 없이 코드로 배우는 로봇</h1>
+<p class="sub">1 mm 꽂기를 깨뜨리고 고치는 문제와 실습</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">가. 진단: 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s2">나. 손으로 푸는 셈</a></li><li class="l2"><a href="#s8">다. 실습: 1 mm 꽂기를 깨뜨리고 고치기</a></li><li class="l2"><a href="#s9">라. 답을 적지 않은 물음 둘</a></li><li class="l2"><a href="#s10">마. 회사에 물어볼 것</a></li><li class="l2"><a href="#s11">다 했나 점검</a></li><li class="l2"><a href="#s12">셈의 전제와 출처</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>로봇 7장(옛 51장). 2026-12-30. 먼저 읽을 것: <a href="heuristic-robot.html">노트 7-7</a> <strong>하고 나면 할 수 있는 것:</strong> "코드만으로 99 %"라는 말을 들었을 때 물을 것 넷을 바로 말하고, 1 mm 꽂기가 왜 실패하는지 기록을 보고 짚는다. 표시: ✅ 원문에서 확인 / 🧮 이 과제에서 직접 셈하거나 돌린 값 / 💭 해석이나 가정 <strong>차례:</strong> 가. O/X 여섯 → 나. 셈 문제 다섯 → 다. 실습(1 mm 꽂기) → 라. 답 없는 물음 둘 → 마. 회사에 물어볼 것 짧게 하려면 <strong>가, 나-1, 나-2, 다의 1~5걸음</strong>만 해도 된다.</p>
+</blockquote>
+<hr />
+<h2 id="s1">가. 진단: 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>5 KB짜리 코드가 실제 로봇팔로 1 mm 틈에 막대를 꽂았다.</li>
+<li>휴리스틱 학습은 데이터에서 아무것도 배우지 않는다.</li>
+<li>30번 중 30번 성공이면 성공률이 99 %라고 말해도 된다.</li>
+<li>"JEPA 작업"을 풀었다는 것은 JEPA 세계 모델을 만들었다는 뜻이다.</li>
+<li>관절을 더 정밀하게 읽는 엔코더로 바꾸면 이 팔은 1 mm를 바로 맞춘다.</li>
+<li>둘을 함께 넣으면 크게 좋아지는 고침이라면, 어느 하나만 넣어도 조금은 나아진다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 5 KB는 시뮬레이션이다. 실물 쪽은 여러 과제를 합쳐 약 11,000줄이다 ✅.</li>
+<li><strong>X.</strong> 실행할 때 신경망이 없다는 뜻이다. ImageNet 프로그램은 사진 128만 장에서 푼 숫자 62 MiB를 쓴다 ✅.</li>
+<li><strong>X.</strong> 95 % 구간의 아래 끝은 88 %다. → 나-1</li>
+<li><strong>X.</strong> 나무 글자 J, E, P, A를 늘어놓는 일이다 ✅.</li>
+<li><strong>X.</strong> 엔코더 한 칸은 손끝에서 0.46 mm로 이미 틈보다 작다. 문제는 헐거움과 마찰, 카메라다. → 나-2, 나-3</li>
+<li><strong>X.</strong> 글자 순서 시험에서 처음은 89번. 한쪽만 넣으면 156번으로 올랐지만, 다른 쪽만 넣으면 46번으로 떨어졌다. 둘이면 378번이다(384번 중) ✅. → 나-4</li>
+</ol>
+</details>
+
+<hr />
+<h2 id="s2">나. 손으로 푸는 셈</h2>
+<h3 id="s3">나-1. 30/30과 31/36은 무엇을 말하나</h3>
+<p>실물 SO-101의 기록은 막대 왕복 30/30, 고리 쌓기 31/36이다 ✅. ① 진짜 성공률이 90 %여도 30번 모두 성공할 확률은? ② 31/36의 95 % 구간은 어림으로 어디인가? ③ "99 % 이상"이라고 95 % 믿음으로 말하려면 몇 번을 연달아 성공해야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 0.90³⁰ = <strong>0.042</strong>, 4.2 %. 스물네 번에 한 번은 운으로 나온다. 95 %짜리면 0.95³⁰ = 21 %다. ② 31 ÷ 36 = 86.1 %, 정확한 구간은 <strong>70.5~95.3 %</strong>. 30/30의 구간은 88.4~100 %다. 두 띠가 겹치니 어느 과제가 더 쉬운지는 아직 모른다. ③ 0.99ⁿ ≤ 0.05 → n ≥ ln 0.05 ÷ ln 0.99 = 298.07 → <strong>299번</strong>. (아래쪽만 보는 한쪽 셈이다. ②처럼 양쪽 구간으로 셈하면 0.025를 넣어 368번) <strong>걸리기 쉬운 착각:</strong> 이 셈은 판마다 서로 독립이고 조건이 같을 때만 맞다. 한 자리에서 이어 돌린 30번은 새로 차린 30번보다 말해 주는 것이 적다.</p>
+</details>
+
+<h3 id="s4">나-2. 1 mm는 관절에서 몇 도인가</h3>
+<p>어깨에서 손끝까지 300 mm로 놓는다 💭. 서보 STS3215는 한 바퀴를 4,096칸으로 읽고 ✅, 사양서의 헐거움은 ±0.5°다 ✅. 공식 시뮬 모형에도 같은 값이 적혀 있지만 <strong>어느 관절에도 쓰이지 않았다</strong> ✅. ① 어깨 하나가 틀려 손끝이 1 mm 어긋나는 각도는? 엔코더 몇 칸인가? ② 헐거움 0.5°는 손끝에서 몇 mm인가?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 1 ÷ 300 = 0.00333 [rad] = <strong>0.19°</strong>. 한 칸은 360 ÷ 4,096 = 0.088°이니 약 <strong>2.2칸</strong>. ② 0.5° = 0.00873 [rad], × 300 [mm] = <strong>2.6 mm</strong>. 한쪽 틈 1 mm의 두 배 반이다. <strong>뜻:</strong> 이 팔은 정밀함으로 1 mm를 꽂을 수 없다. 저자의 팔도 맞춤을 끝낸 뒤 몇 mm씩 틀린다고 적혀 있다 ✅. 그래서 <strong>닿은 뒤에 고치는 방법</strong>이 필요하다. <strong>eRob과 견주기 (2-5):</strong> ±25″는 0.007°이니 같은 300 mm에서 0.036 mm다. 이 팔의 헐거움보다 70배쯤 작다. 다만 정확도와 헐거움은 다른 양이고, eRob도 힘을 받으면 감속기가 꼬인다(2-5의 3-4절).</p>
+</details>
+
+<h3 id="s5">나-3. 시뮬레이터는 마찰을 어떻게 숨기나</h3>
+<p>위치 명령을 받는 관절은 <code>힘 = K_p × (명령 − 실제)</code>로 민다. SO-101 공식 시뮬 모형은 마찰 0.052 N·m, K_p 998 N·m/rad다 ✅. 실물 마찰을 그 세 배인 0.156 N·m로 놓자 💭(저자는 "내 어림의 거의 세 배"라고만 적었다). ① 관절이 멈춰 서는 각도 차이는? 300 mm 앞에서 몇 mm인가? ② K_p가 20 N·m/rad인 무른 서보라면 💭?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 0.156 ÷ 998 = 0.000156 [rad] = 0.009° → <strong>0.05 mm</strong>. 마찰을 세 배로 늘려도 거의 안 보인다. ② 0.156 ÷ 20 = 0.0078 [rad] = 0.45° → <strong>2.3 mm</strong>. <strong>뜻:</strong> 시뮬에 마찰을 적어 넣는 것만으로는 부족하다. 서보가 지나치게 단단하면 마찰이 있어도 숨는다. 마찰과 <strong>서보의 세기</strong>를 함께 실물에 맞춰야 한다. <strong>걸리기 쉬운 착각:</strong> "마찰을 넣었으니 현실적이다". Dex5-S의 검지 3.9°, 엄지 12.7°가 큰 것도 마찰이 커서만이 아니라 K_p가 검지 2.13, 엄지 1.15로 무르기 때문이다.</p>
+</details>
+
+<h3 id="s6">나-4. 왜 하나만 고치면 더 나빠졌나</h3>
+<p>두 팔이 글자 넷을 옮긴다. 처음 규칙은 "왼손은 J와 E, 오른손은 P와 A". 384번의 시험에서 처음 89, <strong>가까운 손이 집기</strong>만 넣으면 46, <strong>놓은 손이 물러나기</strong>만 넣으면 156, 둘 다 넣으면 378이었다 ✅. 까닭을 두 문장으로 설명하라.</p>
+<details>
+
+<summary>답</summary>
+
+<p>가까운 손이 집으면 닿지 않던 글자에 닿지만, 방금 일을 마친 다른 손이 작업대 위에 그대로 떠 있어 길을 막는다. 물러나기를 함께 넣어야 비로소 닿는 이점이 살아난다. (저장소의 설명도 같다. 정해 둔 분담이 닿는 범위를 좁혔고, 다른 손이 멈춘 자리가 나르기를 갈랐다 ✅) <strong>가가 가다:</strong> 두 고침의 효과가 더해지지 않고 서로 기대는 것을 통계에서는 <strong>상호작용(interaction)</strong> 이라고 한다. 유전학의 상위성(epistasis)과 같은 모양이다. <strong>쓰임:</strong> 고침 후보가 둘이면 네 칸(없음, A, B, 둘 다)을 모두 돌린다.</p>
+</details>
+
+<h3 id="s7">나-5. 365 바이트 대 신경망, 공정한가</h3>
+<p>떨어지는 펜을 받아 1분 돌리는 시험에서 365 바이트 코드는 913/1,024, Unitree의 신경망은 71/1,024였다 ✅. 신경망은 자기 시험에서는 93.4 %였다(<a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">Unitree 저장소</a>). 이 견줌에서 불공정한 점 둘과, 그래도 배울 점 하나를 적어라.</p>
+<details>
+
+<summary>답</summary>
+
+<p><strong>불공정:</strong> ① 신경망은 펜을 <strong>이미 쥔 채</strong> 시연을 따라 하도록 배웠다. 받는 일은 배운 적이 없다. ② 코드는 이 시험을 보며 고쳤고, 신경망은 그러지 않았다. 합격 기준도 서로 다르다. <strong>배울 점:</strong> 데이터와 시연 없이도, 시뮬만 있으면 그 시험에 맞는 정책을 아주 짧게 쓸 수 있다. 펜이 10 % 굵어져도 84.9 %를 지켰다 ✅. 다만 실물은 아니다. <strong>외워 둘 물음:</strong> "진 쪽도 이 시험을 준비했나?"</p>
+</details>
+
+<hr />
+<h2 id="s8">다. 실습: 1 mm 꽂기를 깨뜨리고 고치기</h2>
+<p>위팔과 아래팔 길이를 SO-101에서 가져온(손목부터 끝까지 0.12 m는 가정) 관절 셋짜리 모형이 10 mm 막대를 12 mm 홈에 꽂는다(한쪽 틈 1 mm, 깊이 20 mm). 힘 센서는 없다. 정책이 받는 것은 시간, <strong>카메라가 한 번 말해 준 홈의 자리</strong>, <strong>엔코더 각도</strong>다. 팔 길이와 홈의 높이, 깊이는 정확히 안다. <strong>합격</strong>은 15초 안에 막대 끝이 15 mm 넘게 들어가 0.5초 머무는 것이다. 유료 API도 그래픽 카드도 필요 없다.</p>
+<p><strong>준비</strong> (세 파일을 <code>실습_7-7</code> 폴더에 받는다: <a href="../files/robot-7-7/insert_1mm.py" download>insert_1mm.py</a>, <a href="../files/robot-7-7/insert_1mm_answers.py" download>insert_1mm_answers.py</a>, <a href="../files/robot-7-7/my_policy.py" download>my_policy.py</a>)</p>
+<pre><code>cd 실습_7-7
+python3 -m venv .venv
+.venv/bin/python -m pip install mujoco numpy
+.venv/bin/python insert_1mm.py v1 easy</code></pre>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>판</th>
+<th>관절 마찰 [N·m]</th>
+<th>카메라 오차</th>
+<th>관절 영점 오차</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>easy</code> 연습판</td>
+<td>0.052</td>
+<td>없음</td>
+<td>없음</td>
+</tr>
+<tr>
+<td><code>real</code> 실물 흉내</td>
+<td>0.10~0.20</td>
+<td>±3 mm</td>
+<td>없음</td>
+</tr>
+<tr>
+<td><code>new</code> 새 판</td>
+<td>0.10~0.25</td>
+<td>±5 mm</td>
+<td>±0.3°</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>1걸음. 시뮬에서 완벽한 코드.</strong> 첫 정책 <code>v1</code>은 카메라가 말한 자리로 곧장 내려간다. <code>v1 easy</code>를 돌려 성공률을 적는다.</p>
+<p><strong>2걸음. 깨뜨린다.</strong> 같은 코드를 <code>v1 real --log</code>로 돌린다. 성공률은? <strong>고치기 전에</strong> 원인을 한 줄로 짐작해 적어 둔다.</p>
+<p><strong>3걸음. 실패를 읽는다.</strong> 기록에서 "카메라 오차"와 "끝난 자리 옆으로"의 <strong>부호</strong>를 본다. 무엇이 이상한가?</p>
+<p><strong>4걸음. 원인을 가른다.</strong> <code>v1 real --cam 0</code>(마찰만)과 <code>v1 real --fric 0.052</code>(카메라만)를 돌린다. 어느 쪽 탓인가?</p>
+<p><strong>5걸음. 고친다.</strong> <code>my_policy.py</code>의 <code>act</code>를 고쳐 <code>my_policy:v2 real --log</code>로 돌린다. 실패를 읽고 다시 고친다. 세 번까지 해 본 뒤에 답을 연다.</p>
+<p><strong>6걸음. 처음 보는 판에서 잰다.</strong> 고칠 때 본 씨앗 0~99는 더 쓰지 않는다. <code>--first 10000 --n 500</code>으로 한 번만 잰다.</p>
+<p><strong>7걸음. 새 판과 무너지는 곳.</strong> <code>new</code>에서 재고, 그 실패를 보고 고쳤다면 <code>--first 50000</code>처럼 <strong>또 다른 씨앗</strong>에서 다시 잰다. 그다음 <code>real --cam 12</code>처럼 오차를 키워 어디서 무너지는지 찾는다. 실패할 때 팔이 <strong>어디까지 가 있는지</strong>도 적는다.</p>
+<p><strong>내 기록표</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>코드</th>
+<th>easy</th>
+<th>real (0~99)</th>
+<th>real (10000~)</th>
+<th>new (10000~)</th>
+<th>실패할 때 하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>내 v2</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>내 v3</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>그림으로 한 판을 보려면 맥에서는 <code>.venv/bin/mjpython insert_1mm.py v1 real --view --first 6</code>. 실패하는 판이다.</p>
+<details>
+
+<summary>3~4걸음의 답: 왜 한쪽으로만 실패하나</summary>
+
+<p><img src="../img/notes/heuristic-robot-quiz/4_-_-539.webp" width="1280" height="589" alt="누르면 미끄러진다" loading="lazy"></p>
+<p><strong>기록:</strong> 실패한 판은 모두 끝이 <strong>바깥(+)</strong> 으로 12.5~17 mm 나가 있다. 카메라가 안쪽(−)으로 1 mm 넘게 틀린 30판은 <strong>하나도 실패하지 않았다</strong> 🧮.</p>
+<p><strong>까닭:</strong> 관절 셋은 용수철 셋이다. 손끝에서 보면 이 용수철들은 비스듬한 용수철 하나로 보인다. 이 자세에서는 윗면에 막혀 1 mm 덜 내려갈 때마다 손끝이 바깥으로 약 0.62 mm 밀린다 🧮. 명령은 윗면보다 20 mm 아래이니 20 × 0.62 = 12.4 mm. 처음 어긋난 2.9 mm를 더하면 15.3 mm이고, 실제로 멈춘 곳은 16.1 mm였다.</p>
+<p>그래서 안쪽으로 틀리면 미끄러지다가 <strong>저절로 홈에 빠지고</strong>, 바깥으로 틀리면 멀어진다.</p>
+<p><strong>원인 가르기 (씨앗 0~99):</strong> 마찰만 66/100, 카메라만 64/100, 둘 다 49/100. 둘 다 원인이다. 그런데 고치는 길은 하나로 될 수 있다.</p>
+</details>
+
+<details>
+
+<summary>5걸음의 답: 유혹과 고침</summary>
+
+<p>내가 해 본 차례 그대로다. 코드는 <code>insert_1mm_answers.py</code>에 있다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>차례</th>
+<th>고친 것</th>
+<th>real 0~99</th>
+<th>배운 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tempt</code></td>
+<td>엔코더 오차를 쌓아 마찰을 이긴다(적분)</td>
+<td>49 → 69</td>
+<td>카메라가 정확하면 완벽한 답이다(200/200). 틀리면 <strong>틀린 자리로 정확히</strong> 간다</td>
+</tr>
+<tr>
+<td><code>v2</code></td>
+<td>일부러 4 mm 안쪽을 노리고, 4 mm 눌러 놓은 채 바깥으로 민다. 3 mm 빠지면 내리꽂는다</td>
+<td><strong>100</strong></td>
+<td>실패의 방향을 거꾸로 썼다</td>
+</tr>
+<tr>
+<td><code>v3</code></td>
+<td>정한 만큼 밀어도 없으면, 들어 올려 10 mm 안쪽에서 다시. 그래도 없으면 멈춘다</td>
+<td><strong>100</strong></td>
+<td>새 판의 씨앗 0~99에서 <code>v2</code>가 92/100인 것을 보고 고쳤다</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>v2</code>의 생각은 로봇팔 글이 고리에서 쓴 "기울여 낮은 쪽을 기둥에 끌어다 댄다"와 같다. 정확히 맞추는 대신 <strong>틀려도 만나는 길</strong>로 간다.</p>
+<p><strong>더 해 보기:</strong> 거꾸로 바깥 4 mm를 노리고 안쪽으로 끌면(<code>flip</code>)? 200번 중 <strong>0번</strong> 성공했다 🧮. 한 판을 뜯어 보면 막대가 홈에 2.3 mm 들어갔다가 안쪽으로 끌리면서 다시 떠올랐다. 같은 비스듬한 용수철이 이번에는 막대를 들어 올린 것이다. "빠졌다"의 기준 3 mm에 닿지 못했다.</p>
+</details>
+
+<details>
+
+<summary>6~7걸음의 답: 내가 잰 값</summary>
+
+<p><img src="../img/notes/heuristic-robot-quiz/5_-_-_-540.webp" width="1280" height="584" alt="고친 만큼 오른다" loading="lazy"></p>
+<p>처음 보는 씨앗 10000~10499, 500판씩 🧮. 괄호는 95 % 구간. <code>new</code>는 또 다른 씨앗 50000~50499에서 한 번 더 재니 <code>v2</code> 433, <code>v3</code> 500이었다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>코드</th>
+<th>easy</th>
+<th>real</th>
+<th>new</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td>500</td>
+<td>274 (50~59 %)</td>
+<td>260 (48~56 %)</td>
+</tr>
+<tr>
+<td>tempt</td>
+<td>500</td>
+<td>331 (62~70 %)</td>
+<td>297 (55~64 %)</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>500</td>
+<td>500 (99.2~100 %)</td>
+<td>452 (88~93 %)</td>
+</tr>
+<tr>
+<td>v3</td>
+<td>500</td>
+<td>500 (99.2~100 %)</td>
+<td>500 (99.2~100 %)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong><code>v2</code>의 실패는 위험하다.</strong> 새 판의 실패 48번 가운데 46번에서 팔이 홈에서 30 mm 넘게 나가 있었다. 못 찾으면 끝없이 밀기 때문이다. 실물이면 옆 물건을 친다. 성공률 90 %라는 숫자에는 이것이 보이지 않는다.</li>
+<li><strong><code>v3</code>의 값은 시간이다.</strong> 새 판에서 가운데 판은 4.6초, 느린 5 %는 12초를 넘겼다. <code>v2</code>는 느린 판도 5.6초쯤이다.</li>
+<li><strong><code>v3</code>도 무너진다.</strong> 카메라 오차를 12 mm까지 키우면 184/200, 15 mm면 150/200이다. 훑는 폭을 넘어서기 때문이다.</li>
+<li><strong>모형의 가정에 기대나?</strong> 서보를 무르게(K_p 10, K_v 0.4) 또는 단단하게(50, 1.0), 틈을 0.5 mm로, 물리 간격을 절반으로 바꿔 200판씩 다시 쟀다(씨앗 30000~) 🧮. <code>real</code>에서 <code>v3</code>은 넷 모두 200, <code>v2</code>는 무른 서보에서만 187이었다. <code>new</code>에서는 무른 서보일 때 <code>v3</code>도 <strong>192</strong>로 떨어지고 <code>v2</code>는 147이 된다. <code>v3</code>의 100 %는 서보 세기라는 가정에 기댄다.</li>
+</ul>
+</details>
+
+<p><strong>이 모형에서 뺀 것 💭.</strong> 나-2에서 가장 컸던 <strong>헐거움을 넣지 않았다.</strong> 넣으면 <code>v3</code>의 3 mm 기준부터 흔들릴 것이다. 옆에서 본 평면 문제다. 중력은 이미 보상했다고 두었고, 홈은 바닥에 고정했고, 받침은 들리지 않는다. 서보 세기 20 N·m/rad와 마찰 범위는 가정이다. 그래서 여기의 100 %는 <strong>실물 성공률이 아니다.</strong> 배울 것은 숫자가 아니라 깨뜨리고 읽고 고치는 순서다.</p>
+<hr />
+<h2 id="s9">라. 답을 적지 않은 물음 둘</h2>
+<p>말로 답해 보고, 한 줄로 적어 둔다.</p>
+<ol type="1">
+<li>홈이 바닥에 고정돼 있지 않고 2 N에 밀린다면, <code>v3</code>의 어느 줄부터 틀리기 시작하나? 힘 센서 없이 상자가 밀린 양을 어떻게 알아내겠나?</li>
+<li>시연 500개로 배운 정책과 <code>v3</code>을 <strong>공정하게</strong> 견주는 시험을 짜라. 어떤 결과가 나오면 "이 일은 데이터를 모아야 한다"고 인정하겠나?</li>
+</ol>
+<hr />
+<h2 id="s10">마. 회사에 물어볼 것</h2>
+<p><strong>1. ZeroErr:</strong> 고객이 시뮬레이션에 넣을 수 있게, 온도별 마찰과 헐거움의 실측값을 모듈마다 줄 수 있습니까?</p>
+<ul>
+<li>En: Can you provide measured friction and backlash per module, across temperature, for use in simulation?</li>
+<li>中: 能不能提供每个关节模组(guānjié mózǔ)在不同温度下实测(shícè)的摩擦力(mócālì)和背隙(bèixì)数据，用于仿真(fǎngzhēn)？</li>
+</ul>
+<p><strong>2. PaXini:</strong> 한쪽 틈이 1 mm인 곳에 꽂을 때, "닿았다"와 "끼었다"를 촉각만으로 몇 ms 안에 가릅니까? 몇 번 중 몇 번 맞았습니까?</p>
+<ul>
+<li>En: For an insertion with 1 mm clearance per side, how fast can your tactile sensor tell contact from jamming, and how often is it right?</li>
+<li>中: 在单边(dānbiān)1毫米间隙(jiànxì)的插入(chārù)任务里，只靠触觉(chùjué)，多少毫秒能区分接触(jiēchù)和卡住(kǎzhù)？准确率(zhǔnquèlǜ)是多少？</li>
+</ul>
+<p><strong>3. BrainCo:</strong> 공개된 Revo 3 모형은 모든 관절의 마찰이 한 값입니다. 관절마다 실물에서 잰 마찰과 서보 세기로 바꿀 계획이 있습니까?</p>
+<ul>
+<li>En: The public Revo 3 models use one friction value for every joint. Do you plan to replace it with measured per-joint friction and servo gains?</li>
+<li>中: 公开的Revo 3模型(móxíng)里，所有关节的摩擦(mócā)都是同一个值。有没有计划换成(huànchéng)每个关节实测(shícè)的摩擦和伺服增益(sìfú zēngyì)？</li>
+</ul>
+<p><strong>4. LimX:</strong> 사람이 쓴 규칙과 학습한 정책을 지금 어디에서 나눕니까? 코딩 에이전트가 규칙 쪽 코드를 고친다면 어떤 시험을 통과해야 로봇에 올립니까?</p>
+<ul>
+<li>En: Where do you draw the line today between hand-written rules and learned policies, and what tests must agent-written code pass before it runs on a robot?</li>
+<li>中: 现在规则代码(guīzé dàimǎ)和学习得到的策略(xuéxí dédào de cèlüè)的分界(fēnjiè)在哪里？智能体(zhìnéngtǐ)写的代码要通过哪些测试(cèshì)才能上真机(zhēnjī)？</li>
+</ul>
+<hr />
+<h2 id="s11">다 했나 점검</h2>
+<ul>
+<li>진단 여섯 문장을 다시 풀고, 틀렸던 것을 말로 고쳤다</li>
+<li>"코드만으로 99 %"에 물을 것 넷을 외운다: <strong>시뮬인가 실물인가 / 무엇을 흔들었나 / 몇 번 했나 / 진 쪽도 이 시험을 준비했나</strong></li>
+<li>비스듬한 용수철을 팔을 들어 몸짓으로 설명했다</li>
+<li>내 기록표를 채웠고, 처음 보는 씨앗은 한 번만 썼다</li>
+<li>답 없는 물음 둘에 한 줄씩 적었다</li>
+</ul>
+<h2 id="s12">셈의 전제와 출처</h2>
+<ul>
+<li>성공률 구간: 나-1은 정확한 이항 구간(Clopper-Pearson), 실습 프로그램은 윌슨(Wilson) 구간이다. 둘은 1~2 %p 다를 수 있다.</li>
+<li>실습은 리눅스, Python 3.13, MuJoCo 4.2.0에서 돌렸다. 맥에서도 <code>v1 real</code>은 49/100, <code>insert_1mm_answers:v3 real</code>은 100/100이 나왔다. 판에 따라 한두 판 다를 수 있다.</li>
+<li>팔 길이(0.116 m, 0.135 m), 마찰 0.052, K_p 998.22, 헐거움 ±0.5°: SO-101 공식 시뮬 모형 <a href="https://github.com/TheRobotStudio/SO-ARM100">https://github.com/TheRobotStudio/SO-ARM100</a> (Simulation/SO101)</li>
+<li>엔코더 4,096칸, 헐거움 ±0.5°: STS3215 사양서 번역본 <a href="https://core-electronics.com.au/attachments/uploads/sts3215-smart-servo-datasheet-translated.pdf">https://core-electronics.com.au/attachments/uploads/sts3215-smart-servo-datasheet-translated.pdf</a></li>
+<li>나머지 숫자의 원문은 노트 7-7의 출처 [1]~[10]. eRob의 값은 노트 2-5에서, Dex5-S의 값은 Unitree 저장소 <a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">https://github.com/unitreerobotics/unitree_dex5s_pen_spin</a> 에서 옮겼다.</li>
+<li>그림과 실습 코드는 모두 직접 만들었다. 다른 저장소의 코드를 가져오지 않았다.</li>
+</ul>
+
+</article>
+<p class="turn"><a href="heuristic-robot.html">← 신경망 없이 코드로 배우는 로봇</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>

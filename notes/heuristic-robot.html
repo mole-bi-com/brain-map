@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신경망 없이 코드로 배우는 로봇 · 공부 노트</title>
+<meta name="description" content="코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 실습</p>
+<h1>신경망 없이 코드로 배우는 로봇</h1>
+<p class="sub">코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 글의 주장과 원문</a></li><li class="l2"><a href="#s3">2. 📍 어디에 놓이나</a></li><li class="l2"><a href="#s4">3. 💡 직관</a></li><li class="l2"><a href="#s5">4. 📘 정확히</a></li><li class="l2"><a href="#s6">5. 🔢 시험을 바꾸면 성적이 바뀐다</a></li><li class="l2"><a href="#s7">6. 1 mm를 만든 것은 정밀함이 아니다</a></li><li class="l2"><a href="#s8">7. ⚠️ 안다고 착각하기 쉬운 점</a></li><li class="l2"><a href="#s9">8. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</a></li><li class="l2"><a href="#s10">9. 네 회사에는 무엇을 뜻하나 💭</a></li><li class="l2"><a href="#s11">10. 확인하지 못한 것</a></li><li class="l2"><a href="#s12">출처 (모두 2026-12-30에 확인)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>로봇 7장(옛 51장)의 읽을거리. 2026-12-30. 짝이 되는 과제: <a href="heuristic-robot-quiz.html">공부과제 7-7</a> 출발점: 12월 30일에 본 페이스북 글(정락현). <strong>이 노트가 답할 물음 하나: 코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가?</strong> 앞에서 배운 것: 7-6(옛 51-6, LLM은 로봇의 어디까지), 2장의 2-5(감속기와 엔코더) 표시: ✅ 원문이나 저장소에서 확인 / 🟡 요약이나 기사로만 / 🧮 직접 계산하거나 돌린 값 / 💭 해석 / ❓ 확인 못 함</p>
+</blockquote>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p><strong>휴리스틱 학습(heuristic learning, HL)</strong> 은 AI 코딩 에이전트가 실패를 보고 <strong>제어 코드를 고쳐 가는</strong> 방법이다. 시뮬레이션에서는 놀랄 만큼 되고, 실물에서는 팔 한 대의 몇 과제까지 보였으며, 학습한 정책을 대신한다는 근거는 아직 없다.</p>
+<h2 id="s2">1. 글의 주장과 원문</h2>
+<p><img src="../img/notes/heuristic-robot/1_-_-_-_-536.webp" width="1280" height="658" alt="서로 다른 세 실험" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 세로 칸 하나가 실험 하나다. 글은 첫째(시뮬)와 셋째(실물)를 한 흐름으로 이어 적었다. 가운데는 같은 방법을 쓴 Weng의 실험으로, 글에는 없다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>글의 말</th>
+<th>원문을 보니</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weng의 휴리스틱 학습은 2026년 5월에 나왔다</td>
+<td>5월에 이름을 붙였고 12월 24일에 후속 글을 냈다 [1][2]</td>
+<td>✅ 맞다</td>
+</tr>
+<tr>
+<td>시연 데이터와 신경망 없이 5~10.5 KB 코드로 99 % 이상</td>
+<td>4,856 바이트로 5,000번 중 5,000번. <strong>모두 시뮬레이션</strong>이고(서로 다른 시작은 4,000개) 카메라 자리와 조명은 고정했다 [3]. 10.5 KB짜리는 찾지 못했다 ❓</td>
+<td>🔶 조건이 빠졌다</td>
+</tr>
+<tr>
+<td>"JEPA 작업"</td>
+<td>나무 글자 J, E, P, A를 늘어놓는 일과 큐브, 펜, 이어폰 같은 일이다. 세계 모델 방법인 JEPA(joint-embedding predictive architecture)를 쓴 것이 아니다 [3][6]</td>
+<td>🔶 이름이 헷갈린다</td>
+</tr>
+<tr>
+<td>SO-101로 한쪽 1 mm 틈을 30번 무인 왕복</td>
+<td>30번 중 30번. 힘 센서와 강화학습은 없고, 팔을 움직이는 신경망도 없다 [4]</td>
+<td>✅ 맞다</td>
+</tr>
+<tr>
+<td>Claude가 짠 파이썬 코드로 했다</td>
+<td>Claude Opus 5.6이 썼고, MuJoCo에서 시험한 뒤 실물에서 고쳤다 [4]</td>
+<td>✅ 맞다</td>
+</tr>
+<tr>
+<td>(글에 없는 것)</td>
+<td>전체 코드는 <strong>약 11,000줄, 644 KB</strong>다. 고리 쌓기 과제에는 <strong>학습한 34 KB 선형 분류기</strong>가 들어간다 [4]</td>
+<td>꼭 더해야 한다</td>
+</tr>
+<tr>
+<td>피지컬 AI의 데이터 수집 문제를 해결했다. RL+VLA+데이터 산업을 무너뜨릴 수 있다</td>
+<td>로봇팔 글의 저자가 "학습한 정책과 견주지 않았다", "팔 한 대, 과제 몇 개"라고 적었다 [4]</td>
+<td>❌ 근거가 부족하다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>배경 하나.</strong> 12월 13일 저장대의 Junhan Sun이 "JEPA를 완전히 풀었다"고 했고, 23일에 INTACT-Zero라는 로봇 영상을 냈다. 12월 30일에 그 저장소를 열어 보니 영상과 소개 쪽만 있고 <strong>정책 코드와 가중치는 없다</strong> ✅[7]. "5 KB 코드로도 그 작업은 된다"는 실험들은 여기에 대한 답으로 나왔다.</p>
+<h2 id="s3">2. 📍 어디에 놓이나</h2>
+<p>7-6의 지도는 "LLM이 내놓은 것이 무엇으로 바뀌나"로 나눴다. HL은 거기서 <strong>가-2(코드 제어)</strong> 의 형제인데, 가르는 물음이 하나 더 있다. <strong>로봇이 움직일 때 LLM이 옆에 있나?</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>움직일 때 LLM이 있다</th>
+<th>움직일 때 LLM이 없다</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>코드</strong></td>
+<td>로봇 사용 에이전트. 7-6의 OpenRUA</td>
+<td><strong>휴리스틱 학습.</strong> LLM은 만들 때만 있다</td>
+</tr>
+<tr>
+<td><strong>신경망</strong></td>
+<td>LLM이 VLA를 감독</td>
+<td>VLA, 강화학습 정책. LLM이 있다면 보상이나 학습 코드를 짤 때</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 7-6의 "LLM은 한 번 답하는 데 몇 초"라는 벽이 HL에는 없다. 완성된 코드는 토큰을 하나도 쓰지 않는다. 대신 <strong>미리 생각하지 못한 일</strong>이 생기면 고쳐 줄 이가 없다 💭.</p>
+<h2 id="s4">3. 💡 직관</h2>
+<p>자전거를 배우는 길은 둘이다. 수백 번 타서 몸에 익히거나(신경망), 넘어질 때마다 "왼쪽으로 쏠리면 핸들을 왼쪽으로"라고 <strong>쪽지에 적어 고치거나</strong>(HL). 쪽지는 읽을 수 있고, 틀린 줄만 고칠 수 있고, 공장에 그대로 건넬 수 있다. 대신 쪽지에 없는 길에서는 말이 없다.</p>
+<p>예전에도 사람이 규칙을 썼다. 그만둔 까닭은 규칙이 나빠서가 아니라 <strong>사람이 끝없이 고칠 수 없어서</strong>였다는 것이 Weng의 주장이다 🗣️[1]. 고치는 값이 싸졌다면 셈이 달라진다. 다만 공짜는 아니다. UC 버클리의 Push-T 실험은 시뮬에서 상태를 알려 주면 100 %, 카메라로 97.2 %(확산 정책 62.5 %)를 냈는데, 여러 모양과 로봇까지 넓힌 전체에 API 값 약 1,500~2,000달러와 221시간이 들었다 🟡[9].</p>
+<h2 id="s5">4. 📘 정확히</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>심층 강화학습</th>
+<th>휴리스틱 학습 [1]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고치는 것</td>
+<td>신경망의 가중치</td>
+<td><strong>프로그램의 줄</strong></td>
+</tr>
+<tr>
+<td>고치는 방법</td>
+<td>기울기(gradient)</td>
+<td>코딩 에이전트의 편집</td>
+</tr>
+<tr>
+<td>피드백</td>
+<td>정해 둔 보상</td>
+<td>시험, 기록, 되돌려 본 영상, 실패 사례</td>
+</tr>
+<tr>
+<td>잊지 않는 법</td>
+<td>따로 장치가 필요</td>
+<td>옛 시험을 다시 돌린다(회귀 시험, regression test)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>"학습이 없다"는 뜻이 아니다.</strong> 이 줄이 가장 자주 틀린다 ✅[2].</p>
+<ul>
+<li>ImageNet 66.0 %(ResNet-18은 69.8 %)를 낸 프로그램은 신경망도 기울기도 쓰지 않는다. 하지만 사진 약 128만 장에서 <strong>능형 회귀(ridge regression)</strong> 로 푼 가중치 62 MiB를 들고 다닌다. 데이터에서 배운 숫자다.</li>
+<li>MuJoCo 11과제에서 신경망 정책을 7승 1무 3패로 앞섰다. 부록에는 개발할 때 궤적 맞추기, 진화 탐색, <strong>정책 기울기(policy gradient)</strong> 로 숫자를 다듬었다고 적혀 있다. 7승 가운데 둘(Pusher, Reacher)은 앞선 폭이 오차 안이다.</li>
+<li>다른 시각 과제 넷에서는 합성곱 신경망(CNN)이 모두 앞섰다.</li>
+</ul>
+<h2 id="s6">5. 🔢 시험을 바꾸면 성적이 바뀐다</h2>
+<p>같은 글자 작업을 다룬 다른 저장소가 가장 정직한 숫자를 남겼다 ✅[5].</p>
+<p><img src="../img/notes/heuristic-robot/2_-_-537.webp" width="1280" height="611" alt="시험을 바꾸면" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 점이 성공률, 옅은 띠가 95 % 구간이다. 위 셋은 <strong>똑같은 코드</strong>다.</li>
+<li><strong>이 노트와의 연결:</strong> 물체를 12 mm까지만 옮기면 16번 모두 되던 코드가, 더 멀리 옮기고 돌리면 34 %, 글자의 처음 순서를 섞으면 8 %다.</li>
+</ul>
+<p>순서 시험의 주된 원인은 눈이 아니었다. 고친 코드가 실패한 글자 26개도 자리를 찾은 오차는 모두 1.6 mm 안쪽이었고, 왼손이 J와 E만, 오른손이 P와 A만 집도록 <strong>정해 둔 규칙</strong>이 문제였다. 그래서 규칙을 고쳤다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>384번의 순서 시험</th>
+<th>성공</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고치기 전</td>
+<td>89</td>
+</tr>
+<tr>
+<td>가까운 손이 집게만 바꿈</td>
+<td><strong>46</strong> (더 나빠짐)</td>
+</tr>
+<tr>
+<td>놓은 손이 물러나게만 바꿈</td>
+<td>156</td>
+</tr>
+<tr>
+<td>둘 다</td>
+<td><strong>378</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>혼자서는 나쁜데 짝을 만나면 좋은 고침이 있다. 가까운 손을 먼저 시험하고 버렸다면 378에 이르지 못한다. <strong>버린 고침도 다른 고침을 넣은 뒤 다시 시험한다.</strong></p>
+<p><strong>학습한 정책도 흔들린다.</strong> 비슷한 작업을 시연 640개로 배운 작은 신경망(ACT, 학습한 숫자 1,099만 개, 미리 배운 ResNet-18은 따로)은 글자 작업에서 방해가 없을 때 72.5 %, 세게 밀 때 21.3 %였다 ✅[6]. 시험이 달라 위의 숫자와 바로 견줄 수는 없다. 두 쪽 모두 <strong>무엇을 흔들었는지</strong>가 점수보다 먼저다.</p>
+<h2 id="s7">6. 1 mm를 만든 것은 정밀함이 아니다</h2>
+<p><img src="../img/notes/heuristic-robot/3_-_-538.webp" width="1280" height="493" alt="오차와 틈" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 점선 왼쪽이면 괜찮고, 넘으면 혼자서도 꽂기를 망친다.</li>
+<li><strong>이 노트와의 연결:</strong> 헐거움만 0.5°여도 손끝에서 2.6 mm다. 이 팔은 1 mm를 <strong>맞출 수 없다</strong>.</li>
+</ul>
+<p>그런데도 됐다. 저자가 막대와 고리에서 쓴 방법이다 ✅[4][10].</p>
+<ol type="1">
+<li><strong>(막대, 틈 1 mm) 닿은 것을 정보로 쓴다.</strong> 상자는 일부러 고정하지 않았다. 홈의 벽이 막대에 닿을 때까지 밀고, 그때의 관절 각도로 상자의 자리를 다시 셈한다.</li>
+<li><strong>(고리, 틈 0.5 mm) 일부러 비껴 노린다.</strong> 고리를 바로 아래로 내리면 시뮬에서 40번 중 8번. 38° 기울여 낮은 쪽을 기둥에 끌어다 대면 몇 mm 틀려도 된다.</li>
+<li><strong>(고리) 막히면 물러난다.</strong> 4 mm 들어 올렸다가 다시 하니 첫 시도 성공이 56번 중 30번에서 55번이 됐다(시뮬).</li>
+<li><strong>(막대) 스스로 확인한다.</strong> 놓은 뒤 막대 바로 위에서 빈 집게가 끝까지 닫히면 꽂힌 것, 걸리면 기울어진 것이다.</li>
+</ol>
+<p>시뮬에서 통과한 코드는 실물에서 <strong>그대로 되지 않았다.</strong> 어깨와 팔꿈치의 마찰이 어림의 거의 세 배였고, 받침이 들렸고, 카메라와 팔이 약 3 mm 어긋났다. 저자의 답은 "이 과제들에서는 된다, 다만 조건이 셋"이다. 모두 기록하고, 시뮬을 실물만큼 나쁘게 만들고, 프로그램이 스스로 확인하고 되돌리게 하라는 것이다. 우리 말로 줄이면, 옮겨 간 것은 코드보다 <strong>시험하고, 실패를 읽고, 다시 쓰는 고리</strong>다 💭. 과제의 실습에서 이 고리를 직접 돌린다.</p>
+<h2 id="s8">7. ⚠️ 안다고 착각하기 쉬운 점</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 KB 코드가 로봇팔에서 1 mm를 꽂았다</td>
+<td>5 KB는 시뮬이다. 실물은 여러 과제를 합쳐 약 11,000줄이다(세는 범위가 달라 몇 배라고 말하지는 않는다)</td>
+</tr>
+<tr>
+<td>HL은 데이터에서 배우지 않는다</td>
+<td>실행할 때 신경망이 없을 뿐, 배운 숫자가 들어가기도 한다</td>
+</tr>
+<tr>
+<td>5,000번 모두 성공했으니 어디서나 된다</td>
+<td>그 5,000번을 뽑은 범위 안에서만 그렇다</td>
+</tr>
+<tr>
+<td>365 바이트가 Unitree의 신경망을 89 % 대 7 %로 이겼다</td>
+<td>신경망은 손에 쥔 펜으로 배웠는데, 시험은 <strong>떨어지는 펜을 받는 것</strong>이었다 ✅[2]</td>
+</tr>
+<tr>
+<td>코드가 짧으면 일이 쉽다</td>
+<td>바이트에는 시뮬레이터, 물리 모델, 역기구학 라이브러리가 빠져 있다</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s9">8. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</h2>
+<p><strong>같은 놈:</strong> 전문가 시스템(expert system)의 규칙, PLC의 순서 제어, 상태 기계(state machine). 셋 다 읽을 수 있는 규칙이다. HL이 더한 것은 <strong>고치는 속도</strong>다. 고리 쌓기의 "비껴 노리고 끌기"는 공장 조립에서 쓰는 <strong>순응 제어(compliance control, 柔顺控制 róushùn kòngzhì)</strong> 와 같은 생각이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>닮은 것</th>
+<th>가르는 물음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HL과 코드로 조종하는 에이전트(7-6)</td>
+<td>움직이는 동안 LLM을 부르나?</td>
+</tr>
+<tr>
+<td>HL과 강화학습의 보상 설계</td>
+<td>에이전트가 쓴 코드가 <strong>로봇을 움직이나</strong>, 선생 노릇만 하나?</td>
+</tr>
+<tr>
+<td>JEPA 글자 작업과 JEPA 모델</td>
+<td>글자를 놓나, 다음 상태의 요약을 예측하나?</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s10">9. 네 회사에는 무엇을 뜻하나 💭</h2>
+<p><strong>한 줄로:</strong> 코드를 고치는 값이 싸질수록, 코드가 <strong>믿고 부를 수 있는 몸</strong>의 값이 올라간다.</p>
+<ul>
+<li><strong>ZeroErr:</strong> 마찰과 헐거움이 작으면 코드가 짧아진다. 11,000줄의 일부는 값싼 서보를 달래는 줄일 것이다(저자가 나눠 적지는 않았다).</li>
+<li><strong>PaXini:</strong> 힘 센서가 없어 관절 각도로 어림한 "닿았다"를 센서가 바로 알려 준다.</li>
+<li><strong>BrainCo:</strong> 손 모형과 시뮬은 이미 공개했다. 빠진 것은 <strong>관절마다 잰 마찰</strong>이다. 공개된 모형은 모든 관절을 한 값(0.01, 새 손은 0.008 N·m)으로 두었다(0.01은 <a href="https://github.com/BrainCoTech/RevoLab">RevoLab</a>에 있는 Revo 3의 시뮬 설정, 0.008은 <a href="https://github.com/BrainCoTech/brainco-description">brainco-description</a>에 있는 13자유도 새 손의 관절 13개 값). 거기서 연습한 코드는 실물에서 마찰을 처음 만난다.</li>
+<li><strong>LimX:</strong> 다리는 기다려 주지 않으니 정해진 규칙만으로는 어렵다는 것이 상식이었다. MuJoCo 걷기 과제에서 코드가 신경망과 비슷했다는 결과는 그 상식을 흔들지만, 실물 다리의 증거는 이번에 찾지 못했다.</li>
+</ul>
+<p><strong>데이터 수집은 끝나나?</strong> 아니다. 실물 로봇에서 에이전트에게 연구를 맡긴 NVIDIA의 ENPIRE에서도 PushT는 규칙 쪽을 다듬었지만, 핀 꽂기는 <strong>시연을 흉내 내는 학습과 강화학습</strong>을 시험하며 올라갔다 🟡[8]. 규칙으로 되는 일과 데이터가 필요한 일이 갈리는 중이라고 읽는 편이 안전하다.</p>
+<h2 id="s11">10. 확인하지 못한 것</h2>
+<ul>
+<li>로봇팔 글은 웹 읽기 도구가 뽑은 본문으로 읽었다. 영상은 보지 못했고, 코드의 공개 여부와 11,000줄의 내역도 모른다. 30번 왕복은 꽂기로 세면 60번이다 [10].</li>
+<li>공개 저장소는 문서와 기록을 읽었고 <strong>코드는 돌리지 않았다.</strong> 저자들의 성공률은 저자들의 기록이다.</li>
+<li>ENPIRE와 버클리 논문은 도구가 요약한 본문만 봤다. ENPIRE의 핀 꽂기에서 최종 정책이 무엇인지는 또렷이 찾지 못했다. ENPIRE의 성공은 한 판에 여덟 번까지 다시 해 본 값이다.</li>
+<li>글이 인용한 X 게시물은 열지 못했다. "두 청년"이 누구인지는 적지 않는다.</li>
+<li>노트에 쓴 저장소 가운데 INTACT-Zero(Apache-2.0)를 뺀 나머지에서는 자기 코드의 이용 조건(license) 파일을 찾지 못했다. <strong>코드를 가져다 쓰지 않는다.</strong> 이 노트의 그림과 실습 코드는 모두 새로 만들었다.</li>
+<li>이 노트의 장 번호는 새 번호다. 7-6은 옛 51-6이다.</li>
+</ul>
+<h2 id="s12">출처 (모두 2026-12-30에 확인)</h2>
+<ol type="1">
+<li>Weng, Learning Beyond Gradients (2026-05): <a href="https://trinkle23897.github.io/learning-beyond-gradients/">https://trinkle23897.github.io/learning-beyond-gradients/</a></li>
+<li>Weng, Beating Neural Nets with Code (2026-12-24, 12-28 보탬): <a href="https://trinkle23897.github.io/beating-neural-nets/">https://trinkle23897.github.io/beating-neural-nets/</a> , 재현 문서: <a href="https://github.com/Trinkle23897/beating-neural-nets">https://github.com/Trinkle23897/beating-neural-nets</a></li>
+<li>jepa-hl (2026-12-29): <a href="https://github.com/HHFBM/jepa-hl">https://github.com/HHFBM/jepa-hl</a> , 같은 갈래의 일곱 과제: <a href="https://github.com/CoreSheep/code-to-jepa-without-nn">https://github.com/CoreSheep/code-to-jepa-without-nn</a></li>
+<li>XuyangZz, Does Heuristic Learning survive Sim-to-Real? (2026-12-29): <a href="https://xuyangzz.github.io/essays/so101-sim-to-real.html">https://xuyangzz.github.io/essays/so101-sim-to-real.html</a></li>
+<li>intact-zero-5kb (2026-12-29): <a href="https://github.com/ZhiyaoWen999/intact-zero-5kb">https://github.com/ZhiyaoWen999/intact-zero-5kb</a></li>
+<li>11M-ACT: <a href="https://github.com/rippuzzle/11M-ACT">https://github.com/rippuzzle/11M-ACT</a></li>
+<li>INTACT-Zero: <a href="https://github.com/Roboparty/INTACT-Zero">https://github.com/Roboparty/INTACT-Zero</a> , 독립 논평 (2026-12-27): <a href="https://github.com/Lee7417/intact-zero-technical-comment">https://github.com/Lee7417/intact-zero-technical-comment</a></li>
+<li>ENPIRE, NVIDIA 외: <a href="https://arxiv.org/pdf/2606.19980">https://arxiv.org/pdf/2606.19980</a></li>
+<li>Xie·Chen·Goldberg, Revisiting the "Push-T" … with Agentic Robotics (2026-08-18): <a href="https://arxiv.org/pdf/2608.18227">https://arxiv.org/pdf/2608.18227</a></li>
+<li>XuyangZz, 막대 옮기기 제작 기록: <a href="https://xuyangzz.github.io/projects/so101-slot-swap.en.html">https://xuyangzz.github.io/projects/so101-slot-swap.en.html</a></li>
+</ol>
+
+</article>
+<p class="turn"><a href="llm-robot.html">← LLM은 로봇의 어디까지 맡을 수 있나</a><a href="heuristic-robot-quiz.html">공부과제: 신경망 없이 코드로 배우는 로봇 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
