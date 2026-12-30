@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에이전트가 짠 코드로 배우는 두 손 · 공부 노트</title>
+<meta name="description" content="시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 실습</p>
+<h1>에이전트가 짠 코드로 배우는 두 손</h1>
+<p class="sub">시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 왜 이 논문인가</a></li><li class="l2"><a href="#s4">3. 📍 어디에 놓이나</a></li><li class="l2"><a href="#s5">4. 💡 직관과 📘 순서</a></li><li class="l2"><a href="#s6">5. 🔢 손으로</a></li><li class="l2"><a href="#s9">6. 실물에서는</a></li><li class="l2"><a href="#s14">7. 글의 &quot;30분&quot;과 값</a></li><li class="l2"><a href="#s15">8. 신경망과 모방학습은 이제 필요 없나?</a></li><li class="l2"><a href="#s16">9. ⚠️ 안다고 착각하기 쉬운 점</a></li><li class="l2"><a href="#s17">10. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</a></li><li class="l2"><a href="#s18">11. 네 회사에는 무엇을 뜻하나 💭</a></li><li class="l2"><a href="#s19">12. 확인문제</a></li><li class="l2"><a href="#s21">13. 7-7에서 고칠 만한 말 (제안만, 7-7은 그대로 두었다)</a></li><li class="l2"><a href="#s22">14. 확인하지 못한 것과 읽은 깊이</a></li><li class="l2"><a href="#s23">출처 (2026-12-30에 확인)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>로봇 7장(옛 51장)의 읽을거리. 2026-12-30. <strong>7-7의 다음 편</strong>이다: <a href="heuristic-robot.html">노트 7-7</a> 중심 논문: Ruan 외, <em>PyRUA-Dex: Learning Programmatic Policies for Dexterous Bimanual Manipulation with Coding Agents</em>, 베이징대 외, arXiv 2611.33144. <strong>2026년 12월 10일 판</strong>으로 읽었다. 심사 전 원고다. <strong>이 노트가 답할 물음 하나: 에이전트가 시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나?</strong> 앞에서 배운 것: <a href="heuristic-robot.html">7-7</a>(코드를 고쳐 가르치기), <a href="feeling-hand.html">3-5</a>(옛 47-5, 손은 어떻게 느끼나) 표시: ✅ 논문에서 확인 / 🟡 요약이나 다른 논문의 표로만 / 🧮 직접 계산 / 💭 해석 / ❓ 확인 못 함</p>
+</blockquote>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>에이전트들이 시뮬레이션에서 방법을 <strong>찾고</strong>, 가장 약한 단계를 <strong>다진</strong> 파이썬 프로그램이 실물 두 손에서 110번 중 86번 성공했다. 손끝 촉각 없이 만든 프로그램은 58번이었고, <strong>계속 누르고 미끄러짐을 다스리는 일</strong>은 아직 못한다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>완성된 프로그램은 신경망을 하나도 쓰지 않는다.</li>
+<li>다섯 단계가 모두 80 % 성공하면 전체도 80 %쯤 된다.</li>
+<li>손끝 센서를 쓰지 않으면, 어느 손이든 성적은 똑같았다.</li>
+<li>손가락이 물체에 닿았는지는 촉각 센서가 있어야만 안다.</li>
+<li>Bench2Dex에서 (당시) 1위를 했으니, 그 26과제 대부분에서 학습한 정책을 이겼다.</li>
+<li>새 피아노 곡을 30분에 배웠으니, 새 일도 30분이면 배운다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 언어 모델은 없지만, 카메라 그림에서 물체를 오려 내는 SAM 3는 신경망이다. → 4절</li>
+<li><strong>X.</strong> 0.8⁵ = 33 %다. → 5-1</li>
+<li><strong>X.</strong> 센서 없는 Wuji 손이 47/80, 센서를 안 쓴 Sharpa 손이 35/80이었다. 다만 까닭은 아직 모른다. → 6-2</li>
+<li><strong>X.</strong> 명령과 실제 각도의 차이로도 짐작한다. 다만 마찰을 알아야 한다. → 6-3</li>
+<li><strong>X.</strong> 26과제 가운데 15개다. 11개는 학습한 정책 가운데 하나가 앞섰다. 두 번째 벤치마크에서는 11과제를 모두 이겼다. → 5-2</li>
+<li><strong>X.</strong> 처음 곡들을 익힌 뒤 같은 갈래의 곡을 더할 때 이야기다. 처음 배우는 과제는 찾기에 에이전트 여덟의 몫을 더해 약 22시간(나란히 돌리면 약 3시간 🧮), 다지기에 약 15시간이 들었다(중앙값). → 7절</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 왜 이 논문인가</h2>
+<p>정락현 선생의 글과 같은 생각, 곧 "AI가 로봇 코드를 쓰고 실패를 보며 고친다"를 다룬 논문 가운데 골랐다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>논문 (2026)</th>
+<th>만드는 것</th>
+<th>어디서, 몇 번</th>
+<th>견준 것</th>
+<th>우리 공부와</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PyRUA-Dex</strong> (11월, 12-10 고침)</td>
+<td>두 손의 코드. 시연 없음</td>
+<td>시뮬 5,200번. <strong>실물 345번</strong>(촉각 110, 촉각 없이 110, 다른 손 80, 새 피아노 곡 45)</td>
+<td>학습 정책 10종(시뮬, 촉각 유무는 하나로 셈), 촉각 유무(실물)</td>
+<td><strong>손, 촉각, 마찰, 실물이 한 편에</strong></td>
+</tr>
+<tr>
+<td>GrimoDex (12월)</td>
+<td>같은 시험의 코드. 시연 없음</td>
+<td>시뮬만. 실물은 "앞으로"</td>
+<td>위 논문을 앞섬(86.4 대 72.9)</td>
+<td>손과 촉각. 실물이 없다</td>
+</tr>
+<tr>
+<td>Pixel Code Policy (11월)</td>
+<td>시연 50개에서 뽑은 코드</td>
+<td><strong>실물 15과제 × 20번</strong></td>
+<td>π0.5를 84.7 % 대 41.7 %로 앞섬</td>
+<td>실물 비교는 가장 튼튼하다. 집게라 손과 촉각이 없다</td>
+</tr>
+<tr>
+<td>Auto-Insert (12월)</td>
+<td>끼우기 코드</td>
+<td>시뮬 두 과제 10번씩. 실물 USB는 개발하며 20번 돌렸고 성공률은 없음</td>
+<td>틀 없이 짠 코드</td>
+<td>접촉은 좋으나 시험이 작다</td>
+</tr>
+<tr>
+<td>SEAR (10월)</td>
+<td>코드와 기술 묶음</td>
+<td>시뮬 330과제, 실물 5과제</td>
+<td>기술 묶음 유무</td>
+<td>"정말 배우나"를 묻는 시험</td>
+</tr>
+<tr>
+<td>ENPIRE (6월)</td>
+<td>실물에서 정책 고치기</td>
+<td>실물 네 과제</td>
+<td>사람이 돕는 방법</td>
+<td><a href="heuristic-robot.html">7-7</a>에서 다룸</td>
+</tr>
+<tr>
+<td>AGenCode (12월)</td>
+<td>손과 휴머노이드의 코드</td>
+<td>시뮬 5과제, 실물 일부</td>
+<td>❓</td>
+<td>다리까지 있어 끌리지만 <strong>초록 요약만 봤다</strong> 🟡</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>고른 까닭:</strong> 손가락이 많은 손, 촉각이 있을 때와 없을 때, 관절 마찰 재기, 실물 시험이 한 편에 다 있다. 손, 촉각, 관절을 만드는 세 회사의 기술과 가장 많이 겹친다.</li>
+<li><strong>1등이라서 고른 것이 아니다.</strong> 같은 시험의 점수는 이미 GrimoDex가 더 높다. 실물 비교는 Pixel Code Policy가 더 엄격하다. 그래서 두 편을 곁에 두고 읽는다.</li>
+<li><strong>심사:</strong> 표의 원고에서 학회나 학술지 심사를 받았다는 표시는 찾지 못했다. 코드 공개 주소는 PyRUA-Dex, Auto-Insert, SEAR, ENPIRE에 적혀 있다. GrimoDex, AGenCode, Pixel Code Policy에서는 찾지 못했다.</li>
+<li>언어 모델이 <strong>움직이는 동안에도</strong> 판단하는 논문(URAI, Agent as Policy, RUA-RSI)은 글의 생각과 달라 뺐다.</li>
+</ul>
+<p><strong>판을 꼭 확인할 것.</strong> 11월 24일 첫 판은 "실물 신뢰도는 반복해서 재지 않았다"고 적었다. 12월 10일 판에 실물 시험이 들어왔고, 첫 판의 "새 곡을 30분에"라는 말은 빠졌다 ✅.</p>
+<h2 id="s4">3. 📍 어디에 놓이나</h2>
+<p><a href="heuristic-robot.html">7-7</a>의 표(움직일 때 언어 모델이 있나)에 물음을 하나 더 얹는다. <strong>시연을 쓰나?</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>시연을 쓴다</th>
+<th>시연을 쓰지 않는다</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>움직이는 것이 코드</strong></td>
+<td>Pixel Code Policy</td>
+<td><strong>PyRUA-Dex</strong>, GrimoDex, <a href="heuristic-robot.html">7-7</a>의 실험들</td>
+</tr>
+<tr>
+<td><strong>움직이는 것이 신경망</strong></td>
+<td>모방학습(IL), VLA</td>
+<td>강화학습(RL)</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 "신경망이 없다"와 "시연이 없다"는 <strong>서로 다른 말</strong>이다. 글은 둘을 한 번에 말했다.</p>
+<h2 id="s5">4. 💡 직관과 📘 순서</h2>
+<p>처음 가는 식당의 주방을 떠올리자. 요리사 여덟이 같은 요리를 저마다 해 보고, 된 방법을 벽에 적는다(<strong>찾기</strong>). 그다음 한 사람이 그 요리법으로 수백 접시를 만들며, <strong>가장 자주 망치는 단계 하나</strong>만 골라 고친다(<strong>다지기</strong>). 끝나면 요리법만 남고 요리사는 떠난다.</p>
+<p><img src="../img/notes/agent-code-hands/1_-_-_-_-541.webp" width="1280" height="641" alt="만들 때와 움직일 때" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽에서 오른쪽으로. 파랑은 만들 때, 주황은 로봇이 움직일 때다.</li>
+<li><strong>이 절과의 연결:</strong> 언어 모델은 파란 칸에만 있다. 주황 칸의 눈은 신경망이다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>걸음</th>
+<th>하는 일 ✅</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. 찾기</strong> (exploration)</td>
+<td>GPT-6 Astra 에이전트 여덟이 저마다 다른 자리에서 해 본다. 한 자리에서 여덟 번까지 <strong>되감기</strong>(state reset)를 할 수 있고, 기록을 함께 쓴다</td>
+<td>한 번도 안 된 단계는 고칠 수도 없다</td>
+</tr>
+<tr>
+<td><strong>2. 다지기</strong> (refinement)</td>
+<td>새 자리 32곳에서 돌려 단계별 성공률을 재고, 가장 약한 단계의 함수를 고친다. 160자리마다 다시 시험, 최대 1,500자리</td>
+<td>전체 성공은 단계의 곱이다</td>
+</tr>
+<tr>
+<td><strong>3. 얼리기</strong></td>
+<td>에이전트에게 보여 주지 않은 32자리에서 <strong>나빠지지 않은 것만</strong> 받아들인다</td>
+<td>외운 답을 걸러 낸다</td>
+</tr>
+<tr>
+<td><strong>4. 실물과 되먹임</strong></td>
+<td>얼린 프로그램을 로봇에서 돌리고, 드러난 차이를 <strong>시뮬레이션에 적어 넣은 뒤</strong> 다시 다진다</td>
+<td>로봇 위에서 코드를 손대지 않는다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>프로그램의 모양.</strong> 준비 함수 하나와 단계마다 함수 하나다. 함수는 스스로 "됐다, 안 됐다"를 재서 돌려주고, 안 됐으면 다시 불린다. 한 과제(드라이버와 망치)의 완성본은 파일 22개, 2,241줄이다 ✅.</p>
+<p><strong>세 장치를 빼면</strong> 찾기만 한 성공률이 이렇게 떨어진다(다섯 과제 평균 ✅): 모두 있음 54.2 % / 공동 기록 없음 27.9 % / 되감기 없음 14.4 % / 에이전트 하나 9.7 %.</p>
+<h2 id="s6">5. 🔢 손으로</h2>
+<h3 id="s7">5-1. 왜 가장 약한 단계인가</h3>
+<p>논문의 식 3은 <strong>전체 성공률 = 단계 성공률의 곱(× 마지막 조건)</strong> 이다 ✅. 단계 성공률은 <strong>앞 단계를 지난 것 가운데</strong> 이 단계도 된 비율이다. 0.8 다섯 번이면 0.8⁵ = 0.328, 33 %다.</p>
+<p><img src="../img/notes/agent-code-hands/2_-_-_-542.webp" width="1280" height="680" alt="약한 단계를 고친다" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 주황이 고친 단계, 위의 숫자가 네 단계를 곱한 전체다. 두 번 모두 똑같이 0.05를 올렸다. 값은 설명용으로 지어냈다.</li>
+<li><strong>이 절과의 연결:</strong> 같은 폭을 올려도 전체는 <code>0.05 ÷ 그 단계의 성공률</code>만큼의 비율로 오른다. 0.95짜리는 5 %, 0.50짜리는 10 %다. 게다가 약한 단계는 올릴 자리도 많이 남아 있다. <strong>작은 수로 나눌수록 크다.</strong></li>
+</ul>
+<p>실제 예: 드라이버와 망치 과제는 찾기가 끝났을 때 앞의 두 단계가 거의 다 됐는데, 망치로 나무를 치는 단계는 32자리 중 4자리, 망치를 돌려놓는 단계는 0자리였다. 치는 단계를 고치자 각각 17자리와 15자리가 됐다 ✅. 막힌 단계가 뚫리자 그 뒤의 돌려놓기도 열려 17번 중 15번이 됐다. 마지막 시험의 성공률은 0 %에서 37 %다.</p>
+<h3 id="s8">5-2. 앞선 2.4점은 어디서 왔나</h3>
+<p>Bench2Dex의 점수는 <code>0.45 × 성공률 + 0.45 × 단계 달성률 + 10 × 효율</code>이다 ✅. 시뮬레이션에서 26과제를 과제마다 200번 재며, 전체 5,200번이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>성공률 몫</th>
+<th>단계 달성 몫</th>
+<th>효율 몫</th>
+<th>합</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyRUA-Dex (60.6 %, 82.3 %, 0.859)</td>
+<td>27.27</td>
+<td>37.04</td>
+<td>8.59</td>
+<td><strong>72.9</strong></td>
+</tr>
+<tr>
+<td>ME-Dex 1.5, 당시 가장 좋은 학습 정책 (58.6 %, 76.3 %, 0.979)</td>
+<td>26.37</td>
+<td>34.34</td>
+<td>9.79</td>
+<td><strong>70.5</strong></td>
+</tr>
+<tr>
+<td>차이 🧮</td>
+<td>+0.9</td>
+<td><strong>+2.7</strong></td>
+<td>−1.2</td>
+<td>+2.4</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>뜻:</strong> 끝까지 성공한 비율은 2.0점 차이다. 앞선 몫은 대부분 "중간 단계까지는 갔다"에서 나왔고, 움직임은 더 느렸다. 과제마다 가장 잘한 학습 정책과 견주면 <strong>26과제 중 15개에서 앞섰고 11개에서는 졌다</strong> ✅. 15 대 11은 뚜렷한 차이가 아니다.</p>
+<p><strong>코드가 강한 곳은 흔들었을 때다</strong> ✅.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>성공률 (%)</th>
+<th>흔들지 않음</th>
+<th>자리를 흔듦</th>
+<th>겉모습을 흔듦</th>
+<th>둘 다</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyRUA-Dex</td>
+<td>60.8</td>
+<td><strong>62.1</strong></td>
+<td><strong>58.0</strong></td>
+<td><strong>61.5</strong></td>
+</tr>
+<tr>
+<td>ME-Dex 1.5</td>
+<td><strong>65.3</strong></td>
+<td>55.8</td>
+<td>57.2</td>
+<td>56.1</td>
+</tr>
+<tr>
+<td>GR00T N1.7 (많이 떨어진 예)</td>
+<td>39.4</td>
+<td>13.2</td>
+<td>28.5</td>
+<td>27.9</td>
+</tr>
+</tbody>
+</table></div>
+<p>흔들지 않으면 학습한 정책이 앞서고, 흔들면 순서가 바뀐다.</p>
+<p><strong>두 번째 벤치마크에서는 차이가 훨씬 크다.</strong> Allegro 손의 11과제(DexJoCo)에서 물체 자리만 흔들면 88.5 % 대 54.1 %, 카메라와 조명까지 흔들면 <strong>81.0 % 대 40.3 %</strong> 다(뒤가 가장 좋은 학습 정책 π0.5, 과제마다 시연 100개). 11과제 모두 코드가 앞섰다 ✅. 한 벤치마크만 보고 "겨우 이겼다"거나 "크게 이겼다"고 말하면 둘 다 반쪽이다.</p>
+<h2 id="s9">6. 실물에서는</h2>
+<p>두 팔은 Franka FR3로 같고 손만 다르다. <strong>Sharpa Wave SE</strong>(관절 22개, 손끝마다 힘과 닿은 곳을 재는 센서)와 <strong>Wuji Hand 2</strong>(관절 20개, 손끝 센서 없음)다 ✅. 과제는 일곱인데, 「환희의 송가」는 오른손만 쓴다. 두 손을 함께 쓴다고 적힌 것은 바구니, 상자, 피아노 두 곡이고, 쌓기와 쓰기는 어느 손인지 적혀 있지 않다.</p>
+<h3 id="s10">6-1. 촉각이 있을 때와 없을 때</h3>
+<p><img src="../img/notes/agent-code-hands/3_-_-543.webp" width="1280" height="862" alt="실물 시험" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 점이 성공률, 띠가 95 % 구간이다. 주황과 파랑은 같은 손이고, 회색은 다른 손이다.</li>
+<li><strong>이 절과의 연결:</strong> 차이가 큰 곳은 상자 열기, 쌓기, 쓰기다. 물건을 바구니에 넣는 일에는 촉각이 거의 필요 없었다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>촉각 있음</th>
+<th>촉각 없음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전체 110번 ✅</td>
+<td><strong>86 (78.2 %)</strong></td>
+<td>58 (52.7 %)</td>
+</tr>
+<tr>
+<td>95 % 구간 🧮</td>
+<td>69~86 %</td>
+<td>43~62 %</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>얼마나 믿을까 🧮💭.</strong> 둘이 사실은 똑같다고 칠 때 이만큼 벌어질 확률을 셈한다. 판 110번을 하나하나 독립으로 세면 약 만에 하나다(피셔 정확 검정, p = 0.0001). 하지만 과제마다 프로그램이 <strong>하나씩</strong>이다. 과제로 세면 일곱 중 여섯이 앞서고 하나는 같아 2 × 0.5⁶ = 0.03이다. 피아노 세 곡은 같은 기술을 나눠 쓰니 하나로 묶으면 다섯 중 다섯, 2 × 0.5⁵ = <strong>0.06</strong>이다. 도움이 됐다는 쪽으로 기울지만 못 박을 만큼은 아니다.</p>
+<p><strong>센서만 끈 시험이 아니다.</strong> 촉각 없는 쪽은 같은 두 걸음으로 <strong>프로그램을 따로 만들었다</strong> ✅. 만든 곳은 "로봇과 되먹임을 마친 뒤의 시뮬레이션"이고, 이 프로그램들이 로봇을 만나 고쳐졌다는 말은 없다. 촉각 있는 쪽은 1~5번 만났다. 그래서 28번의 차이에는 <strong>센서의 값, 프로그램의 솜씨, 로봇을 만나 본 경험</strong>이 섞여 있을 수 있고, 뒤의 둘도 촉각 쪽에 유리하다 💭.</p>
+<h3 id="s11">6-2. 놓치기 쉬운 줄: 센서 없는 다른 손</h3>
+<p>둘 다 한 네 과제(80번)만 견주면 ✅:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Sharpa, 촉각 있음</th>
+<th>Wuji, 센서 없음</th>
+<th>Sharpa, 촉각 없음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>58/80 (72.5 %)</td>
+<td><strong>47/80 (58.8 %)</strong></td>
+<td>35/80 (43.8 %)</td>
+</tr>
+</tbody>
+</table></div>
+<p>센서를 쓰지 않은 두 쪽이 12번 벌어졌다. 손의 모양인지, 관절이 명령을 따르는 빠르기인지, 프로그램을 옮겨 고친 덕인지 <strong>논문은 가르지 않았다</strong>. 과제 넷으로는 어느 쪽도 단정할 수 없다. 둘이 똑같다고 쳐도 Wuji와 촉각 없는 Sharpa만큼 벌어질 확률이 판으로 세면 8 %, 과제로 세면 25 %다. 촉각 있는 Sharpa와 Wuji의 차이도 판으로 10 %다 🧮. 그래도 "촉각 센서만 달면 끝"이라고 말하지 못하게는 해 준다.</p>
+<h3 id="s12">6-3. 센서 없이 닿은 것을 아는 법, 그리고 마찰</h3>
+<p>손가락이 물체에 막히면 <strong>명령한 각도보다 뒤처진다.</strong> 프로그램은 이 뒤처짐(joint lag)을 접촉으로 읽는다 ✅. <strong>촉각을 쓰는 프로그램도 그렇다.</strong> 시뮬의 촉각이 거칠어서 주로 뒤처짐으로 짐작한다고 저자들이 한계에 적었다. 여기서 관절의 마찰이 다시 나온다. 마찰도 똑같이 뒤처지게 만들기 때문이다.</p>
+<blockquote>
+<p><a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">Unitree 저장소</a>에 공개된 Dex5-S 검지 뿌리의 값으로 셈해 보자 🧮💭 (다른 회사의 손이다). K_p = 2.13 N·m/rad, 손끝까지 98 mm, 마찰에 묶이는 각도 3.9°. 손끝이 0.5 N으로 닿았을 때의 뒤처짐: 0.5 × 0.098 ÷ 2.13 = 0.023 [rad] = <strong>1.3°</strong> 마찰만으로 생기는 3.9°의 <strong>3분의 1</strong>이다. 마찰을 모르면 가벼운 접촉은 마찰에 묻힌다. <strong>이 논문의 손이 그렇다는 뜻은 아니다.</strong> 저자들은 제어기의 세기를 1.5~2배 올리고 명령을 미리 고쳐, 실물 손이 명령을 따르는 오차를 0.11~0.22°로 눌렀다 ✅. 그래서 1.3°가 보인다 💭. 순서는 <strong>먼저 누르고, 재고, 그다음에 읽기</strong>다.</p>
+</blockquote>
+<p>그래서 저자들은 손의 구동을 먼저 쟀다. 관절 하나씩 초당 10°, 50°, 150°로 움직여 마른 마찰과 관성(armature)을 맞췄다 ✅.</p>
+<p><img src="../img/notes/agent-code-hands/4_-_-_-544.webp" width="1280" height="560" alt="손 모형의 오차" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 회색은 회사가 준 모형, 주황은 맞춘 모형이 실물 손과 어긋난 각도다. 표 10의 여섯 동작 중 넷만 그렸고, 뺀 둘(손가락 물결, 아무렇게나 부드럽게)도 0.13°와 0.16°로 줄었다.</li>
+<li><strong>이 절과의 연결:</strong> 빠르게 쥘 때 3.08°에서 0.17°로 줄었다. 손가락 길이를 100 mm로 놓으면 손끝에서 5.4 mm가 0.3 mm가 된 셈이다 🧮💭. 실물 손이 자기 명령을 따르는 오차(빠를 때 0.22°)보다도 작다.</li>
+</ul>
+<p><strong>Unitree가 <a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">펜 돌리기</a>에서 한 일과 같다.</strong> 서로 다른 팀이 강화학습과 코드라는 다른 길로 갔는데, 둘 다 <strong>관절마다 잰 값</strong>에서 만났다 💭. 이 논문은 잰 마찰값 자체는 본문에 싣지 않았다 ❓.</p>
+<h3 id="s13">6-4. 시뮬레이션의 점수는 실물을 맞혔나</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>과제 (Sharpa, 촉각)</th>
+<th>시뮬 32자리 ✅</th>
+<th>실물 ✅</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>큐브 셋 쌓기</td>
+<td>30 (94 %)</td>
+<td>13/20 (<strong>65 %</strong>)</td>
+</tr>
+<tr>
+<td>붓으로 Dex 쓰기</td>
+<td>14 (44 %)</td>
+<td>9/20 (45 %)</td>
+</tr>
+<tr>
+<td>상자 열기</td>
+<td>21 (66 %)</td>
+<td>16/20 (80 %)</td>
+</tr>
+<tr>
+<td>일곱 과제 전체</td>
+<td>189/224 (84 %)</td>
+<td>86/110 (78 %)</td>
+</tr>
+</tbody>
+</table></div>
+<p>평균은 가깝지만 <strong>쌓기는 크게 어긋났다.</strong> 평균만 보면 보이지 않는다. 이 32자리는 어느 판을 받아들일지 고를 때도 쓰므로 조금 후한 점수다 💭. 되먹임도 늘 나아지는 길은 아니었다. 「환희의 송가」는 시뮬을 고친 뒤 32자리에서 0자리로 무너졌다가 다음 번에 31로 돌아왔다 ✅.</p>
+<h2 id="s14">7. 글의 "30분"과 값</h2>
+<p><strong>30분의 출처로 보이는 곳을 찾았다. 다만 짐작이다</strong> 💭. 이 논문의 <strong>첫 판</strong> 초록에 "악보를 보고 새 곡을 배우는 데 짧게는 30분"이라는 말이 있다(본문은 "보통 30분에서 1시간") ✅. 글에는 출처가 없어 이것이 맞는지는 모른다 ❓. 맞다면 조건이 빠진 것이다. 처음 곡들은 찾기와 많게는 다섯 번의 되먹임을 거쳤고, 30분은 그렇게 얻은 <strong>피아노 기술을 물려받은 새 곡</strong>의 이야기다. 12월 판에는 시간이 빠지고 대신 새 곡 다섯의 성적(45번 중 41번)이 들어갔다 ✅.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>과제 하나를 처음 배우는 값 (Bench2Dex, 중앙값) ✅</th>
+<th>찾기</th>
+<th>다지기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>에이전트 시간 (여덟이면 여덟 몫을 더한 값)</td>
+<td>21.6시간</td>
+<td>14.8시간</td>
+</tr>
+<tr>
+<td>토큰</td>
+<td>4.27억</td>
+<td>2.14억</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>본전은 언제인가 🧮.</strong> 움직이는 내내 같은 언어 모델이 판단하는 방법과 견준다. 만드는 값을 한 판에 쓰는 토큰으로 나눈다.</p>
+<ul>
+<li>DexJoCo: 과제 하나에 약 3.4억(11과제에 37억) ÷ 한 판 750만 = <strong>약 45판</strong>. 성공률은 81.0 % 대 78.2 %로 비슷하다 ✅.</li>
+<li>Bench2Dex: 약 6.4억(위 표의 합) ÷ 한 판 3,370만 = <strong>약 19판</strong>. 이 언어 모델은 시간을 열 배 줘야 같은 61.5 %에 닿는다 ✅.</li>
+</ul>
+<p>그 뒤로는 코드 쪽이 싸다. 같은 일을 되풀이하는 곳에 맞는다는 뜻이다 💭. <strong>학습한 정책과 견준 값은 아니고</strong>, GPU와 시뮬레이션 값, 사람의 시간은 빠졌다.</p>
+<h2 id="s15">8. 신경망과 모방학습은 이제 필요 없나?</h2>
+<p><strong>이 논문만으로는 그렇게 말할 수 없다.</strong> 말을 넷으로 쪼개면 분명해진다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>글의 말</th>
+<th>이 논문이 보여 준 것</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>시연 데이터 없이 된다</td>
+<td>시연 0개로 시뮬 26과제 중 24개에서 한 번 이상 성공, 실물 일곱 과제</td>
+<td>✅ 받쳐 준다</td>
+</tr>
+<tr>
+<td>움직일 때 언어 모델도 학습한 정책도 없다</td>
+<td>얼린 파이썬 프로그램만 돈다</td>
+<td>✅ 받쳐 준다</td>
+</tr>
+<tr>
+<td>카메라 인식까지 코드로, 신경망 없이</td>
+<td>물체를 찾는 눈이 SAM 3, <strong>신경망</strong>이다. 만든 에이전트도 신경망이다</td>
+<td>❌ 이 논문은 아니다</td>
+</tr>
+<tr>
+<td>모방학습이 필요 없다</td>
+<td>DexJoCo 11과제는 모두 코드가 앞섰다. 그러나 Bench2Dex에서는 11과제를 학습한 정책이 앞섰고, 프라이팬을 받침에 놓고 붓기 2.5 %, 손에서 손으로 따르기 0 %, 직소 0 %다. 실물에서는 학습한 정책과 견주지 않았다</td>
+<td>❌ 이르다</td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="../img/notes/agent-code-hands/5_-_-_-545.webp" width="1280" height="569" alt="순위는 계속 바뀐다" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 주황은 코드, 파랑은 시연으로 학습한 정책이다. 모두 시뮬레이션이고 각 팀이 낸 점수다.</li>
+<li><strong>이 절과의 연결:</strong> 논문이 나온 뒤 학습한 정책 둘이 앞질렀고, 다시 코드인 GrimoDex가 앞섰다 🟡. 한쪽이 끝난 그림이 아니다.</li>
+</ul>
+<p><strong>곁에 둔 논문이 반대쪽 증거를 준다.</strong> Pixel Code Policy는 움직일 때 신경망을 <strong>정말로</strong> 쓰지 않는다. 색과 모양 맞추기 같은 옛 방법으로 본다. 대신 사람의 시연에서 배운다. 작은 핀 꽂기에서 시연 1개면 0 %, 10개면 50 %, 50개면 95 %였다 ✅[2]. <strong>신경망을 뺀 쪽은 시연을 썼고, 시연을 뺀 쪽은 신경망 눈을 썼다.</strong> 둘을 함께 뺀 실물의 넓은 증거는 이번에 읽은 것 가운데 없었다.</p>
+<p>저자들이 적은 다음 걸음도 "접촉 부분은 <strong>학습한 제어기에 넘기기</strong>"다 ✅. 대체보다 나눠 맡기에 가깝다.</p>
+<h2 id="s16">9. ⚠️ 안다고 착각하기 쉬운 점</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>에이전트가 로봇을 조종했다</td>
+<td>에이전트는 시뮬에서 코드를 썼다. 로봇은 얼린 코드만 돌렸다</td>
+</tr>
+<tr>
+<td>촉각이 성공률을 25점 올렸다</td>
+<td>촉각을 쓴 프로그램과 안 쓴 프로그램의 차이가 25점이다. 프로그램도, 로봇을 만난 횟수도 달랐다</td>
+</tr>
+<tr>
+<td>시연이 없으니 사람도 없다</td>
+<td>과제의 목표는 사람이 썼고, 로봇 앞에서 사람이 준 지시도 시뮬에 적어 넣었다. 물건은 사진과 잰 치수로 만들었다</td>
+</tr>
+<tr>
+<td>실물에서 학습한 정책을 이겼다</td>
+<td>학습한 정책과 견준 것은 <strong>시뮬뿐</strong>이다. 실물에서는 견주지 않았다</td>
+</tr>
+<tr>
+<td>78 %는 로봇이 처음 보는 일에서도 나온다</td>
+<td>과제마다 따로 만든 프로그램이다. 피아노 곡 말고는 물려주기를 보이지 않았다</td>
+</tr>
+<tr>
+<td>손만 바꾸면 그대로 된다</td>
+<td>Wuji 손으로 옮길 때 그 손의 시뮬을 새로 맞추고, 에이전트가 프로그램을 고쳤다</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s17">10. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</h2>
+<p><strong>같은 놈:</strong> 공장의 병목 찾기(가장 느린 공정부터 고친다), 품질의 직행률(공정마다의 합격률을 곱한 값), 소프트웨어의 회귀 시험(나빠지지 않은 것만 받는다). 셋이 이 논문의 다지기와 얼리기다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>닮은 것</th>
+<th>가르는 물음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="heuristic-robot.html">7-7</a>의 jepa-hl과 이 논문</td>
+<td>물체를 보는 눈이 신경망인가? 손가락이 있는가?</td>
+</tr>
+<tr>
+<td>되감기와 다시 하기</td>
+<td>시뮬의 시간을 돌리나(만들 때만), 로봇이 물러나 다시 하나?</td>
+</tr>
+<tr>
+<td>관절의 뒤처짐과 역구동(<a href="feeling-hand.html">3-5</a>)</td>
+<td>각도의 차이로 읽나, 모터의 전류로 읽나?</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s18">11. 네 회사에는 무엇을 뜻하나 💭</h2>
+<ul>
+<li><strong>PaXini (촉각):</strong> 손끝의 "닿았다"가 쌓기, 열기, 쓰기에서 값을 했다. 촉각의 값을 이야기할 때 꺼낼 수 있는 드문 실물 비교다. <strong>다만 PaXini가 아니라 Sharpa 손의 센서이고, 프로그램도 달랐다</strong>는 말을 꼭 붙인다. 그리고 Wuji 손의 47/80이 되묻는다. <strong>관절만 잘 읽어도 되는 일은 어디까지인가?</strong></li>
+<li><strong>BrainCo (손):</strong> Bench2Dex에 이름이 Revo2인 손이 있다. BrainCo의 Revo 2로 보이지만 논문에 회사 이름은 없다. 결과는 문구 분류 49.0 %, 수도꼭지로 컵 채우기 66.5 %이고 모두 시뮬이다 ✅. <a href="heuristic-robot.html">7-7</a>의 9절에서 본 빈칸, 곧 관절마다 잰 마찰이 여기서도 첫 준비물이었다.</li>
+<li><strong>ZeroErr (관절):</strong> 관절이 명령을 따르는 오차가 작고 마찰이 일정할수록 코드가 접촉을 쉽게 읽는다. 관절마다 잰 마찰과 관성을 함께 건네면 고객이 이 준비를 건너뛴다. 이 논문은 손을 다뤘고 팔 관절을 재지는 않았다.</li>
+<li><strong>LimX (다리):</strong> 걷기나 균형은 다루지 않는다. 이 논문에서 끌어낼 말이 없다.</li>
+</ul>
+<p><strong>물어볼 것 둘</strong></p>
+<ol type="1">
+<li>관절의 뒤처짐만으로 접촉을 알아낼 때, 가장 가벼운 힘은 몇 N까지 됩니까? En: Using joint lag alone, what is the lightest contact force you can reliably detect? 中: 只靠关节(guānjié)的跟踪误差(gēnzōng wùchā)，最小能可靠地检测(jiǎncè)到多大的接触力(jiēchùlì)？</li>
+<li>관절마다 잰 마찰과 관성을 고객에게 줍니까? 온도와 닳음에 따라 얼마나 바뀝니까? En: Do you give customers measured friction and armature per joint, and how much do they drift with temperature and wear? 中: 你们会向客户提供每个关节实测(shícè)的摩擦(mócā)和转子惯量(zhuànzǐ guànliàng)吗？随温度和磨损(mósǔn)变化多大？</li>
+</ol>
+<h2 id="s19">12. 확인문제</h2>
+<p><strong>가.</strong> 네 단계의 성공률이 0.9, 0.9, 0.6, 0.9다. ① 전체는? ② 하나를 0.1 올릴 수 있다면 어디를, 전체는 몇 %가 되나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 0.9³ × 0.6 = 0.437, <b>44 %</b>. ② 0.6을 0.7로: 0.729 × 0.7 = 0.510, <b>51 %</b>. 0.9 하나를 1.0으로 올리면 0.81 × 0.6 = 0.486, 49 %에 그친다. <b>걸리기 쉬운 착각:</b> 1.0이 되는 단계가 생기니 그쪽이 더 낫다고 느끼는 것.</p>
+</details>
+
+<p><strong>나.</strong> 상자 열기는 16/20 대 7/20, 피아노 세 곡은 28/30 대 23/30이다. 촉각의 값이 어디서 더 큰가? 왜 그럴까?</p>
+<details>
+
+<summary>답</summary>
+
+<p>상자는 45점, 피아노는 17점 차이다. 상자는 천 고리를 잡았는지, 놓치지 않았는지를 알아야 다음으로 간다. 피아노는 건반의 자리와 때가 정해져 있어 기하와 시간으로 거의 풀린다 💭. <b>걸리기 쉬운 착각:</b> 손가락을 많이 쓰는 일일수록 촉각이 중요하다고 보는 것.</p>
+</details>
+
+<p><strong>다.</strong> 다음을 3절의 표에 넣어라. ① 시연 100개로 배운 π0.5 ② 에이전트가 보상 함수를 짜고 강화학습으로 배운 걷기 ③ 시연에서 색 문턱값과 회귀 계수를 맞춘 파이썬 코드</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 신경망, 시연 씀. ② 신경망, 시연 없음(코드를 쓴 것은 선생이지 로봇을 움직이는 것이 아니다). ③ 코드, 시연 씀. <b>걸리기 쉬운 착각:</b> 에이전트가 코드를 썼으면 모두 코드 정책이라고 보는 것.</p>
+</details>
+
+<p><strong>라.</strong> 어느 회사가 "우리 손은 촉각으로 성공률이 53 %에서 78 %로 올랐다"고 이 논문처럼 말한다. 물을 것 셋은?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 프로그램은 같은데 센서만 껐나, 프로그램도 새로 만들었나? 두 쪽 다 로봇에서 똑같이 다듬었나? ② 과제가 몇 개, 과제마다 몇 번인가? ③ 센서 없는 다른 손이나 학습한 정책과도 견줬나? <b>걸리기 쉬운 착각:</b> 판 수(110번)만 보고 과제 수(7개)를 묻지 않는 것.</p>
+</details>
+
+<h3 id="s20">🗣️ 답을 적지 않은 물음 둘</h3>
+<ol type="1">
+<li>조건을 바꾸면: 손가락 관절의 마찰이 <strong>쓸수록 줄어든다면</strong>, 관절의 뒤처짐으로 접촉을 읽는 프로그램은 어느 쪽으로 틀리게 될까? 센서가 있는 손은?</li>
+<li>앞 단계를 고치면 <strong>뒤 단계의 비율도 바뀐다면</strong>(삐딱하게라도 쥔 것이 뒤로 넘어가 거기서 떨어진다면), "가장 약한 단계부터"라는 규칙은 언제 틀릴까?</li>
+</ol>
+<h2 id="s21">13. 7-7에서 고칠 만한 말 (제안만, 7-7은 그대로 두었다)</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><a href="heuristic-robot.html">7-7</a>의 자리</th>
+<th>지금 말</th>
+<th>제안</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0절</td>
+<td>"실물에서는 팔 한 대의 몇 과제까지 보였으며, 학습한 정책을 대신한다는 근거는 아직 없다"</td>
+<td>"실물에서는 두 손 로봇으로 일곱 과제까지 보였다(7-8). 학습한 정책을 앞선 비교도 있지만, 손가락이 많은 손의 비교는 시뮬이고, 실물 비교는 시연에서 배운 코드의 것이다"</td>
+</tr>
+<tr>
+<td>2절의 표</td>
+<td>코드 칸에 언어 모델 유무만 있음</td>
+<td>"눈이 신경망인가, 시연을 쓰나"를 함께 묻도록 7-8의 3절로 잇기</td>
+</tr>
+<tr>
+<td>9절 PaXini</td>
+<td>"센서가 바로 알려 준다"</td>
+<td>실물 숫자를 덧붙이기: 86/110 대 58/110. Sharpa 손이고 프로그램도 달랐다는 조건과 함께 (7-8의 6절)</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="heuristic-robot.html">7-7</a>의 숫자 가운데 이 논문과 어긋나는 것은 찾지 못했다.</p>
+<h2 id="s22">14. 확인하지 못한 것과 읽은 깊이</h2>
+<ul>
+<li><strong>PyRUA-Dex:</strong> 12월 10일 판의 본문과 부록을 읽기 도구에 <strong>여러 번 나눠 물어</strong> 읽었다. 원문 PDF를 눈으로 넘겨 본 것은 아니라서, 그림에만 있는 값(과제마다 학습 정책의 점수)은 모른다. 표의 숫자는 합계가 맞는지 다시 더해 보았다 🧮(26과제 평균 60.6, 검증 513/832, 실물 86·58·47).</li>
+<li>저장소와 영상은 열지 못했다. 코드는 돌리지 않았고, 다른 팀이 다시 해 본 기록도 찾지 못했다. 실물 시험을 누가 판정했는지, 두 조건을 섞어 가며 했는지는 논문에 없다.</li>
+<li><strong>Pixel Code Policy:</strong> 본문은 읽었고 부록 끝은 못 봤다. <strong>GrimoDex:</strong> 본문의 표와 요약. 나머지 후보는 도구가 뽑은 요약, AGenCode는 초록 요약만 봤다.</li>
+<li>TouchWAM과 UniTacWAM의 점수는 GrimoDex 논문의 표에서 옮겼다 🟡.</li>
+<li>정락현 선생 글의 출처는 확인하지 못했다. 30분의 연결은 짐작이다.</li>
+</ul>
+<h2 id="s23">출처 (2026-12-30에 확인)</h2>
+<ol type="1">
+<li>Ruan 외, PyRUA-Dex. 12월 10일 판: <a href="https://arxiv.org/pdf/2611.33144">https://arxiv.org/pdf/2611.33144</a> , 11월 24일 첫 판: <a href="https://arxiv.org/html/2611.33144v1">https://arxiv.org/html/2611.33144v1</a> , 소개 쪽: <a href="https://vme0522.github.io/PyRUA-Dex/">https://vme0522.github.io/PyRUA-Dex/</a></li>
+<li>Jiang 외, Pixel Code Policy (2026-11-30): <a href="https://arxiv.org/html/2611.40331">https://arxiv.org/html/2611.40331</a></li>
+<li>Huang 외, GrimoDex (2026-12-17): <a href="https://arxiv.org/html/2612.28344v1">https://arxiv.org/html/2612.28344v1</a></li>
+<li>TouchWAM: <a href="https://arxiv.org/pdf/2612.09653">https://arxiv.org/pdf/2612.09653</a> , Bench2Dex: <a href="https://huggingface.co/papers/2609.15726">https://huggingface.co/papers/2609.15726</a></li>
+<li>Auto-Insert (2026-12-14): <a href="https://arxiv.org/html/2612.22108v1">https://arxiv.org/html/2612.22108v1</a> , SEAR: <a href="https://arxiv.org/pdf/2610.18792">https://arxiv.org/pdf/2610.18792</a> , ENPIRE: <a href="https://arxiv.org/pdf/2606.19980">https://arxiv.org/pdf/2606.19980</a> , AGenCode: <a href="https://arxiv.org/pdf/2612.20951v1">https://arxiv.org/pdf/2612.20951v1</a></li>
+<li>뺀 논문: URAI <a href="https://arxiv.org/pdf/2609.39018">https://arxiv.org/pdf/2609.39018</a> , Agent as Policy <a href="https://arxiv.org/pdf/2609.12541">https://arxiv.org/pdf/2609.12541</a> , RUA-RSI <a href="https://arxiv.org/pdf/2612.43061">https://arxiv.org/pdf/2612.43061</a></li>
+<li>우리 노트: <a href="heuristic-robot.html">7-7</a>, <a href="feeling-hand.html">3-5</a>(옛 47-5). Dex5-S의 값: Unitree 저장소 <a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">https://github.com/unitreerobotics/unitree_dex5s_pen_spin</a></li>
+</ol>
+<p>그림 다섯 장은 모두 새로 그렸고, 논문의 그림은 옮기지 않았다.</p>
+
+</article>
+<p class="turn"><a href="heuristic-robot-quiz.html">← 공부과제: 신경망 없이 코드로 배우는 로봇</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
