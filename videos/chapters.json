@@ -144,106 +144,106 @@
  "brain-3d-draw": [
   [
    33,
-   "시상"
+   "시상 · Thalamus"
   ],
   [
    108,
-   "중뇌"
+   "중뇌 · Midbrain"
   ],
   [
-   163,
-   "교뇌"
+   167,
+   "교뇌 · Pons"
   ],
   [
-   224,
-   "연수"
+   227,
+   "연수 · Medulla"
   ],
   [
-   285,
-   "척수"
+   289,
+   "척수 · Spinal cord"
   ],
   [
-   332,
-   "소뇌"
+   336,
+   "소뇌 · Cerebellum"
   ],
   [
-   396,
+   400,
    "컵을 스칠 때"
   ]
  ],
  "brain-3d-draw-2": [
   [
    24,
-   "내후각·해마곁 띠"
+   "EC·PHC 띠"
   ],
   [
-   82,
-   "해마"
+   80,
+   "해마 · Hippocampus"
   ],
   [
-   166,
-   "편도체"
+   163,
+   "편도체 · Amygdala"
   ],
   [
-   212,
-   "시상하부와 유두체"
+   209,
+   "시상하부 · Hypothalamus"
   ],
   [
-   274,
-   "전대상회"
+   272,
+   "ACC · Anterior cingulate cortex"
   ],
   [
-   342,
-   "후대상회"
+   340,
+   "PCC · Posterior cingulate cortex"
   ],
   [
-   378,
-   "팽대뒤피질"
+   374,
+   "RSC · Retrosplenial cortex"
   ],
   [
-   425,
-   "뇌량"
+   423,
+   "뇌량 · Corpus callosum"
   ],
   [
-   457,
+   456,
    "어제 컵을 둔 자리"
   ]
  ],
  "brain-3d-draw-3": [
   [
    17,
-   "전두엽 피질"
+   "전두엽 · Frontal cortex"
   ],
   [
-   95,
-   "두정엽과 후두엽"
+   96,
+   "두정엽·후두엽 · Parietal, occipital"
   ],
   [
-   162,
-   "전측두엽"
+   164,
+   "ATL · Anterior temporal lobe"
   ],
   [
    212,
-   "측좌핵"
+   "NAc · Nucleus accumbens"
   ],
   [
-   264,
-   "새 종이, 속섬유막"
+   265,
+   "새 종이, internal capsule"
   ],
   [
-   329,
-   "꼬리핵과 조가비핵"
+   332,
+   "Caudate와 putamen"
   ],
   [
-   385,
-   "창백핵"
+   393,
+   "GP · Globus pallidus"
   ],
   [
-   440,
+   451,
    "컵 하나"
   ],
   [
-   504,
+   515,
    "비운 종이"
   ]
  ],
