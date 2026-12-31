@@ -15,7 +15,7 @@ await run('index.html', async () => {
     for (const l of await ev(`return [...document.querySelectorAll('a[href],img[src],video[src]')].map(e=>(e.href||e.src).split('#')[0])`)) if (l.startsWith(root)) links.add(l);
     const ids = await ev(`return [...document.querySelectorAll('video')].map(v=>v.dataset.id)`);
     for (const id of ids) {
-      const r = await ev(`const v=document.querySelector('video[data-id="${id}"]'); v.muted=true; const b=document.querySelectorAll('#${id} .chapters button'); b[1].click(); const t0=Date.now(); while(Date.now()-t0<20000&&!(v.currentTime>0.3&&v.readyState>2&&!v.paused&&!v.seeking))await new Promise(r=>setTimeout(r,100)); await new Promise(r=>setTimeout(r,700)); const t=v.currentTime; v.pause(); return {n:b.length,t,d:v.duration,w:v.videoWidth,seekable:v.seekable.length&&v.seekable.end(0)}`);
+      const r = await ev(`const v=document.querySelector('video[data-id="${id}"]'); v.muted=true; const b=document.querySelectorAll('#${id} .chapters button'); b[1].click(); const t0=Date.now(); while(Date.now()-t0<20000&&!(v.currentTime>0.3&&v.readyState>2&&!v.paused&&!v.seeking))await new Promise(r=>setTimeout(r,100)); await new Promise(r=>setTimeout(r,700)); const t=v.currentTime; v.pause(); const o={n:b.length,t,d:v.duration,w:v.videoWidth,seekable:v.seekable.length&&v.seekable.end(0)}; v.removeAttribute('src'); v.load(); return o`); // let go of the file: over HTTP/1.1 six open videos use up every connection and the next page never loads
       const jumped = !process.env.SITE || r.t > 15; // the plain local server cannot seek
       check(`${id} plays`, r.t > 0.3 && r.w === 1920 && r.n > 5 && jumped, r);
     }

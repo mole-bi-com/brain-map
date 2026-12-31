@@ -22,7 +22,9 @@ VIDEOS = {
     "neuralink": ("05_BCI/neuralink_video/out/neuralink_final", 280),
     "brain-flat-map": ("01_뇌구조/out/brain_final", 672),
     "brain-3d-board": ("02_뇌3D/ch-brain3d/out/brain3d_final", 400),
-    "brain-3d-draw": ("02_뇌3D/ch-brain3d-draw/out/brain3d_draw_final", 500),
+    "brain-3d-draw": ("02_뇌3D/ch-brain3d-deep/out/ep1_final", 320),
+    "brain-3d-draw-2": ("02_뇌3D/ch-brain3d-deep/out/ep2_final", 440),
+    "brain-3d-draw-3": ("02_뇌3D/ch-brain3d-deep/out/ep3_final", 250),
     "brain-3d-tracts": ("02_뇌3D/ch-tracts3d/out/tracts3d_final", 690),
 }
 NON_COMMERCIAL = re.compile(r"kidney|renal|ureter|cochlea|vestib|incus|malleus|stapes", re.I)

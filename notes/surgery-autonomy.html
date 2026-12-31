@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로봇은 수술을 어디까지 혼자 하나 · 공부 노트</title>
+<meta name="description" content="STAR, SRT-H, SharpSurg로 보는 자율 수술의 지금과 다음 칸">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 뇌: VLA 모델</p>
+<h1>로봇은 수술을 어디까지 혼자 하나</h1>
+<p class="sub">STAR, SRT-H, SharpSurg로 보는 자율 수술의 지금과 다음 칸</p>
+<details class="toc"><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 📍 지도: 자율의 단계</a></li><li class="l2"><a href="#s4">3. 💡 직관: 세 가지로 배운다</a></li><li class="l2"><a href="#s5">4. 📘 정확히: 세 논문이 이어지는 법</a></li><li class="l2"><a href="#s10">5. 🔢 손으로: 8번 중 8번은 얼마나 믿을까</a></li><li class="l2"><a href="#s11">6. 기계도 사람처럼 배워야 하나</a></li><li class="l2"><a href="#s12">7. 다음 칸을 막는 것: 보이지 않는 열과 힘</a></li><li class="l2"><a href="#s15">8. 인터뷰의 말과 원문</a></li><li class="l2"><a href="#s16">9. ⚠️ 안다고 착각하기 쉬운 점</a></li><li class="l2"><a href="#s17">10. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</a></li><li class="l2"><a href="#s18">11. 우리가 보는 회사에는 무엇을 뜻하나 💭</a></li><li class="l2"><a href="#s19">12. 확인문제</a></li><li class="l2"><a href="#s21">13. 기존 노트에 더하면 좋을 문장 (제안, 고치지 않았다)</a></li><li class="l2"><a href="#s22">14. 확인하지 못한 것과 읽은 깊이</a></li><li class="l2"><a href="#s23">출처 (2026-12-31에 확인. 7, 14번과 SRT-H, 홍콩중문대의 서지는 PubMed에서)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>로봇 5장(VLA 학습, 옛 49장)의 읽을거리. 2026-12-31. 5-6(좋은 시연이란 무엇인가)의 다음 번호로 제안한다. 출발점: 최윤섭 대표가 삼성서울병원 이식외과 오남기 교수를 만난 인터뷰 1편(2026-12-28)과 2편(12-30). 영어 자막을 읽은 정리로 내용을 알았고, 소리와 화면은 보지 않았다. <strong>이 노트가 답할 물음 하나: 수술로봇은 지금 어디까지 혼자 하고, 다음 칸을 막는 것은 무엇인가?</strong> 중심 논문 셋: STAR(2022) → SRT-H(2025) → SharpSurg(2026-12, 심사 전). 앞에서 배운 것: 4-4(이중 체계), 5-1(모방학습), 5-6, 7-6(세상이 기다려 주는가), 8-10(성공률은 구간이다) 표시: ✅ 논문이나 공식 문서에서 확인 / 🟡 기사나 요약으로만 / 🗣️ 인터뷰에서 한 말 / 🧮 직접 계산 / 💭 해석 / ❓ 확인 못 함</p>
+</blockquote>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>사람에게 쓰는 수술로봇은 대부분 의사가 끝까지 움직이고, <strong>장기를 집고 자르는 일을 배워서 혼자 한 로봇은 살아 있는 돼지 몇 마리에서 담낭 수술의 한 칸까지</strong> 왔다. 다음 칸을 막는 것은 손재주보다 <strong>보이지 않는 것(열과 힘)</strong> 과 <strong>증명에 필요한 횟수</strong>다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>다빈치는 자율 수술로봇이다.</li>
+<li>SRT-H는 담낭 수술 전체를 혼자 했다.</li>
+<li>8번 해서 8번 성공했으니 성공률은 거의 100 %다.</li>
+<li>사람 몸에서 스스로 한 단계를 해내는 로봇은 아직 없다.</li>
+<li>촉각을 달면 전기로 지질 때 번지는 열을 알 수 있다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 의사가 원격으로 움직인다. 2절의 자로 0단계나 1단계다.</li>
+<li><strong>X.</strong> 안전 시야까지 사람이 준비했고, 로봇은 집기, 클립, 자르기를 했다. → 4절</li>
+<li><strong>X.</strong> 8번이면 63 %까지도 가능한 값이다. → 5절</li>
+<li><strong>X.</strong> 뼈 깎기, 전립선 물줄기, 채혈은 이미 있다. 길을 미리 정하기 쉬운 일들이다. → 2절</li>
+<li><strong>X에 가깝다.</strong> 촉각은 힘을 재고, 열은 따로 재야 한다. 다만 힘은 다른 곳에서 크게 돕는다. → 7절</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 📍 지도: 자율의 단계</h2>
+<p>나누는 기준은 하나다. <strong>"무엇을 할지"와 "어떻게 움직일지"를 누가 정하는가.</strong></p>
+<p><img src="../img/notes/surgery-autonomy/1_-_-_-_-552.webp" width="1280" height="767" alt="자율 단계와 로봇 수" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 아래에서 위로 갈수록 로봇이 정하는 것이 많다. 막대는 미국 FDA 허가를 받은 49종의 자리다 ✅[1].</li>
+<li><strong>이 노트와의 연결:</strong> 막대가 있는 3단계까지가 <strong>제품</strong>이다. 그 위, 그리고 배 속 장기를 집고 꿰매고 자르는 자율은 아직 <strong>논문</strong>이다.</li>
+</ul>
+<p><strong>번호가 두 벌이다.</strong> 인터뷰에서는 원격조종을 1단계라고 했다 🗣️. 널리 인용되는 Yang 2017은 원격조종을 <strong>0단계</strong>에 둔다 ✅[2]. 이 자를 FDA 허가 로봇에 맞춰 고친 Lee 2024는 의사가 모든 움직임을 맡는 로봇을 <strong>1단계</strong>로 센다 ✅[1]. 인터뷰의 번호는 뒤의 것과 맞는다. 그래서 누가 "몇 단계"라고 하면 <strong>어느 자인지</strong>부터 묻는다.</p>
+<p><strong>같은 연구도 매기는 사람에 따라 다르다.</strong> SRT-H의 저자는 4단계라고 적었다 ✅[4]. 2026년의 한 리뷰는 그 구간을 3단계로 보고 ✅[13], 다른 리뷰는 4단계의 임상 계획과 같게 보면 안 된다고 했다 ✅[9]. SharpSurg의 저자는 "4단계와 5단계 사이"라고 썼다 ✅[5]. Lee의 뜻으로는 4단계가 되려면 <strong>환자마다 다른 계획을 스스로 세우고 골라야</strong> 한다. 두 연구는 정해진 순서를 실행했으므로 우리는 2~3단계로 읽는다 💭.</p>
+<h2 id="s4">3. 💡 직관: 세 가지로 배운다</h2>
+<p>운전을 배우는 길이 셋이라고 하자. <strong>지도를 그려 따라가기</strong>, <strong>옆자리에서 보고 흉내 내기</strong>, <strong>연습장에서 부딪혀 보며 익히기</strong>. 수술로봇도 이 셋이다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>길</th>
+<th>대표 연구</th>
+<th>무엇에서 배우나</th>
+<th>센 곳</th>
+<th>약한 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>계획해서 따라가기</strong> (planning)</td>
+<td>STAR 2022</td>
+<td>3차원으로 잰 조직, 사람이 짠 규칙</td>
+<td>간격이 고르다, 까닭을 설명한다</td>
+<td>모양이 크게 바뀌면 다시 계획</td>
+</tr>
+<tr>
+<td><strong>흉내 내기</strong> (imitation learning, 5-1)</td>
+<td>SRT-H 2025, SharpSurg 2026</td>
+<td>사람의 시연</td>
+<td>규칙으로 못 적는 손놀림</td>
+<td>못 본 장면에 약하다</td>
+</tr>
+<tr>
+<td><strong>시뮬에서 익히기</strong> (reinforcement learning + sim2real, 5-4)</td>
+<td>홍콩중문대 2025</td>
+<td>시뮬레이터에서 해 본 것</td>
+<td>사람 시연이 덜 든다</td>
+<td>물컹한 조직의 시뮬이 어렵다</td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="../img/notes/surgery-autonomy/3_-_-553.webp" width="1280" height="735" alt="증거의 사다리" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 오른쪽으로 갈수록 실제 환자에 가깝다. 살아 있는 돼지는 숨을 쉬고 피가 난다.</li>
+<li><strong>이 절과의 연결:</strong> 맨 오른쪽 칸이 모두 비어 있다. 2026년 11월까지 찾아본 리뷰도 표에 넣은 연구 가운데 환자까지 간 것은 없다고 적었다 ✅[9]. 눈의 수정체 조각을 환자 5명에게서 스스로 꺼냈다는 회사 쪽 원고(심사 전)는 이 표 밖에 있다. 기업 지도에 적었다.</li>
+</ul>
+<h2 id="s5">4. 📘 정확히: 세 논문이 이어지는 법</h2>
+<p><strong>흐름 세 줄</strong></p>
+<ul>
+<li>STAR가 보인 것: 살아 있는 배 속에서도 로봇이 계획하고 꿰맬 수 있다. 단, 사람이 승인한다.</li>
+<li>SRT-H가 <strong>넓힌</strong> 것: 규칙 대신 시연으로 배워도 긴 동작을 잇고, 틀리면 스스로 고친다. 단, 적출 조직이다.</li>
+<li>SharpSurg가 <strong>더한</strong> 것: 그 구간을 살아 있는 돼지에서 하고, <strong>모르는 일이면 의사에게 넘긴다</strong>. 단, 세 마리다.</li>
+</ul>
+<p><img src="../img/notes/surgery-autonomy/2_-_-_-_-554.webp" width="1280" height="562" alt="담낭 수술에서 로봇이 맡은 칸" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 파란 칸이 로봇, 회색 칸이 사람이다.</li>
+<li><strong>이 절과의 연결:</strong> 담낭절제술(cholecystectomy)은 흔하고 순서가 표준화돼 있어 연구에 자주 쓰인다 🗣️. 뉴스의 "담낭 수술을 혼자 했다"는 이 한 칸을 말한다.</li>
+</ul>
+<h3 id="s6">STAR: 계획하고, 허락받고, 꿰맨다 [3]</h3>
+<ul>
+<li>로봇이 봉합 계획 둘을 내놓으면 사람이 하나를 고른다. 돼지에서는 바늘을 쏠 때마다 사람이 승인했다.</li>
+<li>살아 있는 돼지 4마리의 창자를 이었다. 첫 시도에 맞은 땀은 <strong>66.28 %</strong>, 모형에서는 83.05 %였다. 틀린 땀은 사람이 로봇 자리를 고쳐 다시 했다.</li>
+<li>모형에서 땀 간격은 사람보다 고르다(변동계수 26 % 대 손 45 %, 로봇 보조 41 %). 대신 느리다. 돼지에서 62분, 사람은 약 26분이었다(견준 돼지는 한 마리).</li>
+</ul>
+<h3 id="s7">SRT-H: 두 층으로 나눠 흉내 낸다 [4]</h3>
+<pre class="mermaid"><code>flowchart TD
+  A[&quot;위층: 무엇을 할까&lt;br/&gt;3초마다 내시경 그림을 보고 말로 지시&lt;br/&gt;&#39;왼쪽 관에 클립&#39; 또는 &#39;오른팔을 더 위로&#39;&quot;] --&gt; B[&quot;아래층: 어떻게 움직일까&lt;br/&gt;2초어치 동작을 한 번에 내고 0.7~1초만 쓴다&quot;]
+  B --&gt; C[&quot;두 팔이 움직인다 (dVRK)&quot;]
+  C --&gt; A</code></pre>
+<ul>
+<li><strong>4-4의 이중 체계(dual system)와 같은 생각이다.</strong> 다른 점은 두 층 사이를 <strong>사람의 말</strong>로 이었다는 것이다. 그래서 수술 중에 사람도 말로 끼어들 수 있고, 끼어든 말이 다시 학습 자료가 된다(DAgger).</li>
+<li>배운 것: 담낭 34개, 약 16,000궤적, 약 17시간. <strong>"시연 34건"이 아니라 담낭 34개다.</strong></li>
+<li>해낸 것: 처음 보는 담낭 8개에서 17동작을 모두, 평균 317초. 한 번에 평균 6번 스스로 고쳤다. 클립을 채우고 도구를 바꾸는 일은 사람이 했고 시간에서 뺐다. 해부가 특이한 담낭 약 10 %는 빼고 한 연구다.</li>
+<li>층을 나누지 않고 통째로 배우게 하면 33.3 %로 떨어졌다(담낭 3개로 견준 시험이라 방향만 본다).</li>
+<li><strong>시연의 28 %가 "빗나갔다 돌아오는" 시연이다</strong> 🧮(표 2의 수로 계산). 5-6의 확인문제 가에서 귀하다고 한 바로 그것이다.</li>
+</ul>
+<h3 id="s8">SharpSurg: 살아 있는 돼지에서, 모르면 넘긴다 [5]</h3>
+<ul>
+<li>바탕은 NVIDIA의 GR00T N1.5(P-08의 식구)다. 그 위에 넷을 얹었다. <strong>절차 규칙</strong>, <strong>진행도 100 %라야 다음으로 가는 문</strong>, <strong>숨 쉬는 박자</strong>, <strong>자신 없으면 이상으로 보는 문턱</strong>(conformal prediction)이다. 진행도 문을 달자 다음으로 옳게 넘어간 비율이 65.5 %에서 94.3 %(87건 중 82건)로 올랐다.</li>
+<li>돼지 3마리에서 하위 과제 75개를 모두 이었다. 평균 514.5초.</li>
+<li>이상한 일이 41번 있었고 <strong>36번은 스스로, 5번은 의사에게</strong> 넘겼다. 멈춤, 잘못 닿음, 놓침처럼 <strong>아는 문제는 스스로</strong> 고치고, <strong>시작 조건이 안 됐거나(안전 시야 3번) 처음 보는 일(카메라 가림 2번)이면 의사를 부른다.</strong> 그래서 이 3/3은 의사가 5번 도운 3/3이고, 도움 없이 해낸 SRT-H의 8/8과 뜻이 다르다.</li>
+<li>배운 자료 34.9시간 가운데 살아 있는 동물은 0.58시간, 1.7 %뿐이다. <strong>적출 조직에서 배운 것이 살아 있는 동물로 옮겨 간다</strong>는 것이 이 논문의 가장 큰 새 소식이다 💭.</li>
+</ul>
+<h3 id="s9">시뮬에서 익힌 쪽 [6]</h3>
+<p>홍콩중문대와 康诺思腾(Kāngnuò Sīténg, Cornerstone Robotics)은 공개 시뮬레이터에서 배운 정책을 추가 학습 없이 실물로 옮겼다. 살아 있는 돼지 한 마리에서 거즈 집기 5/6, 조직 당기기 10/13, 혈관 클립 4/6이었다(횟수는 리뷰[9]에서). 의사 곁의 "셋째 손"을 노린 연구다.</p>
+<h2 id="s10">5. 🔢 손으로: 8번 중 8번은 얼마나 믿을까</h2>
+<p><img src="../img/notes/surgery-autonomy/4_-_-_-555.webp" width="1280" height="634" alt="성공률과 스스로 고치기" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽 띠가 "이 결과와 어긋나지 않는 진짜 성공률"의 범위다. 오른쪽은 동작을 이을 때의 셈이다.</li>
+<li><strong>이 절과의 연결:</strong> 왼쪽은 횟수가, 오른쪽은 스스로 고치기가 왜 중요한지 보여 준다.</li>
+</ul>
+<p><strong>① 8/8의 아래 끝.</strong> 진짜 성공률이 p라면 8번 모두 될 확률은 p⁸이다. 이것이 2.5 %가 되는 p는 0.025^(1/8) = <strong>0.63</strong>. 3/3이면 0.025^(1/3) = <strong>0.29</strong>다.</p>
+<p><strong>② 열일곱 번을 이어서.</strong> 동작 하나가 95 %라도 17번을 다 해낼 확률은 0.95¹⁷ = <strong>42 %</strong>다. 실수의 90 %를 스스로 고친다면 동작 하나가 99.5 %가 되고, 0.995¹⁷ = <strong>92 %</strong>다. SRT-H가 한 번에 6번씩 고치며 8/8을 해낸 것이 이 차이다. (동작이 서로 독립이라고 놓은 어림이다)</p>
+<p><strong>③ 사람만큼 안전하다고 말하려면.</strong> 복강경 담낭절제에서 담관 손상(bile duct injury)은 <strong>0.32~0.52 %</strong> 로 집계됐다(환자 505,292명) ✅[7]. 로봇이 0.32 %보다 낮다고 95 % 믿음으로 말하려면, <strong>손상 없이 약 935번</strong>을 이어 가야 한다: ln(0.05) ÷ ln(1 − 0.0032) = 935. 지금은 돼지 3번이다. 이것이 다음 칸을 막는 첫째 까닭이다.</p>
+<h2 id="s11">6. 기계도 사람처럼 배워야 하나</h2>
+<p>오 교수의 생각은 두 겹이다 🗣️. 기계가 꼭 사람처럼 배울 필요는 없다. 그런데 사람이 하던 길을 벗어나면 그것이 더 나은지 무작위 대조시험(randomized controlled trial, RCT)으로 보여야 하니, 우선은 정해진 절차를 따르는 편이 빠르고 안전하다.</p>
+<p>논문에 있는 단서를 모으면 이렇다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>물음</th>
+<th>단서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>사람보다 나은 점이 이미 있나</td>
+<td>STAR의 땀 간격이 더 고르다 ✅[3]. SRT-H의 움직임이 더 짧고 덜 덜컹거린다(담낭 하나로 견줌) ✅[4]</td>
+</tr>
+<tr>
+<td>사람보다 못한 점은</td>
+<td>둘 다 의사보다 느리다 ✅[3][4]. 힘을 배운 로봇도 사람보다 두 배 세게 당겼다(0.29 N 대 0.14 N) ✅[8]</td>
+</tr>
+<tr>
+<td>사람 방식을 떠난 예가 있나</td>
+<td>온도를 보며 칼의 속도를 1초에 약 30번 바꾼 로봇(7절) ✅[10]. 시연 없이 물리 식으로 정했다</td>
+</tr>
+<tr>
+<td>새 방식을 찾았다는 증거는</td>
+<td>찾지 못했다 ❓. 읽은 연구는 모두 사람의 절차를 따르거나 그 일부를 더 고르게 했다</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>자료는 얼마나 필요한가?</strong> 오 교수는 모른다고 했다 🗣️. 지금 공개된 가장 큰 묶음 Open-H는 770시간인데, 이것으로 배운 GR00T-H도 봉합을 끝까지 해낸 것은 20번 중 5번이다 ✅[11]. 오 교수의 논문은 그래서 수술실 자체를 영상, 로봇의 움직임, 기기 기록이 함께 쌓이는 곳(Surgical Data Factory)으로 바꾸자고 한다 ✅[12]. 다만 그 글도 <strong>힘과 촉각은 다루지 않는다.</strong></p>
+<h2 id="s12">7. 다음 칸을 막는 것: 보이지 않는 열과 힘</h2>
+<h3 id="s13">열: 속도 하나로는 둘을 다 잡기 어렵다</h3>
+<p>전기 소작(electrocautery, 전기로 지져 자르기)의 열은 옆 조직으로 번진다. 복강경의 장 손상을 모은 리뷰는 열 손상이 찾기 더 어렵고 시간이 지나며 커질 수 있다고 적었다 ✅[14]. 오 교수는 며칠에서 일주일 뒤 구멍으로 드러나기도 한다고 했다 🗣️.</p>
+<p><img src="../img/notes/surgery-autonomy/5_-_-556.webp" width="1280" height="775" alt="열과 속도" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 왼쪽은 열로 상한 폭, 오른쪽은 그으려던 선에서 벗어난 거리다. 둘 다 작을수록 좋다.</li>
+<li><strong>이 절과의 연결:</strong> 존스홉킨스 팀은 열화상 카메라로 온도를, 칼이 휘는 정도로 힘을 짐작하며 속도를 정했다 ✅[10]. 적출한 돼지 혀에서 조건마다 3번이다. 통계로 또렷한 것은 둘이다. <strong>2 mm/s가 나머지 둘보다 더 탔고</strong>(p &lt; 0.01), <strong>7 mm/s가 온도를 본 쪽보다 더 벗어났다</strong>(p = 0.022). 2와 7 mm/s의 거리 차이는 경계선이다(p = 0.071).</li>
+</ul>
+<p><strong>왜 SRT-H를 그대로 쓰면 안 되나</strong> 🧮. SRT-H의 아래층은 한 번 낸 동작을 0.67~1초 동안 이어 쓴다. 전기칼이 초속 7 mm로 간다면 그동안 <strong>4.7~7 mm</strong>를 새 그림 없이 나간다. 온도를 보는 로봇은 1초에 30번 고치니 한 번에 0.23 mm다. 7-6에서 물은 "세상이 기다려 주는가"가 여기서 다시 나온다. <strong>열은 기다려 주지 않는다.</strong> (두 연구의 값을 섞은 어림이다 💭)</p>
+<p><strong>자율 전기 소작 연구는 없는 것이 아니라 몇몇 연구실에 몰려 있다.</strong> 존스홉킨스 쪽이 2017년부터 이어 왔고, 2021년에는 적출한 돼지 혀 3개에서 가짜 종양을 감독 아래 스스로 떼어 냈다 ✅[24]. 온도를 재며 속도를 바꾼 것은 위의 연구와 그 앞 편(젤 모형[15])이다. 다른 팀은 닭 껍질을 10번 중 5번 스스로 갈랐지만 열은 셈에 넣지 않았다 ✅[16]. 살아 있는 동물에서 했다는 것은 佗道医疗(Tuódào Yīliáo, 난징)의 발표뿐이고, 논문은 찾지 못했다 🟡[25].</p>
+<h3 id="s14">힘: 눈만으로 만진다</h3>
+<p>2026년의 리뷰가 표에 모은 연구 13편 가운데 <strong>힘이나 촉각을 제어에 쓴 것은 한 편도 없다</strong> ✅[9]. SRT-H도 색 영상만 썼다. 힘을 주면 어떻게 되나?</p>
+<p><img src="../img/notes/surgery-autonomy/6_-_-557.webp" width="1280" height="495" alt="힘을 알면" loading="lazy"></p>
+<ul>
+<li><strong>읽는 법:</strong> 파랑이 힘을 함께 배운 로봇이다. 막대가 길고 오른쪽 숫자(조직에 준 힘)가 작을수록 좋다.</li>
+<li><strong>이 절과의 연결:</strong> 스탠퍼드 팀의 실험이다 ✅[8]. 실리콘 모형 하나와 과제 하나이고, 센서는 기구 끝이 아니라 <strong>실험대 밑</strong>에 있었다. 실제 몸에서는 그 자리에 둘 수 없다.</li>
+</ul>
+<p><strong>어디에서 재나가 문제다.</strong> STAR는 로봇 손목에 6축 힘 센서를 달았지만, 배에 낸 구멍에 기구가 걸리는 힘과 섞여 <strong>끝의 힘을 알 수 없었다</strong> ✅[3]. 3-5 「손은 어떻게 느끼나」의 "힘을 어디에서 재나"가 그대로 수술의 문제다. 다빈치 5는 기구 끝 가까이에 센서를 넣어 의사 손에 힘을 돌려준다. 조직에 주는 힘이 최대 43 % 줄었다는 값은 회사의 전임상 자료다 🟡[17].</p>
+<p><strong>촉각이 풀 수 있는 것과 없는 것</strong> 💭</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>문제</th>
+<th>촉각, 힘 센서</th>
+<th>까닭</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>너무 세게 당겨 찢기</td>
+<td>돕는다</td>
+<td>힘의 문제다</td>
+</tr>
+<tr>
+<td>클립이 제대로 물렸나</td>
+<td>도울 수 있다</td>
+<td>닿음의 문제다. 수술에서 시험한 것은 못 찾았다</td>
+</tr>
+<tr>
+<td>손목 카메라를 못 쓰는 자리</td>
+<td>도울 수 있다</td>
+<td>SRT-H는 손목 카메라를 빼면 100 → 77.8 %로 떨어졌고(담낭 3개), 저자는 실제 수술에서 쓰기 어려울 수 있다고 했다. 다른 로봇 실험에서는 촉각이 그 자리를 메웠다(가방 속 펜 13 → 49/60, 3-5의 5절)</td>
+</tr>
+<tr>
+<td>번지는 열</td>
+<td><strong>못 푼다</strong></td>
+<td>온도의 문제다. 열화상이나 다른 센서가 따로 든다</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s15">8. 인터뷰의 말과 원문</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>인터뷰 🗣️</th>
+<th>원문에서 본 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원격조종이 1단계</td>
+<td>Lee 2024의 자로는 맞다 ✅[1]. Yang 2017의 자로는 0단계다 ✅[2]</td>
+</tr>
+<tr>
+<td>FDA 허가 로봇 약 40종, 대부분 1단계</td>
+<td>49종 가운데 42종(86 %)이 1단계 ✅[1]. 2023년까지의 수이고, 새로 센 자료는 찾지 못했다</td>
+</tr>
+<tr>
+<td>물줄기 전립선 로봇은 2~3단계쯤</td>
+<td>설명에 맞는 AquaBeam(PROCEPT)은 2단계 ✅[1]</td>
+</tr>
+<tr>
+<td>SRT-H는 시연 34건으로 배웠다</td>
+<td>담낭 34개, 약 16,000궤적 ✅[4]</td>
+</tr>
+<tr>
+<td>같은 연구실이 살아 있는 돼지 1마리에서도 성공</td>
+<td>논문은 찾지 못했다 ❓. 교수가 함께 세운 회사 Inner Logic의 보도자료에 "살아 있는 동물에서 의사 개입 없이 담낭 제거의 핵심 단계를 마쳤다"는 말이 있다 🟡[18]</td>
+</tr>
+<tr>
+<td>홍콩의 중국계 회사가 먼저 했다, 최근 arXiv 논문</td>
+<td>이름은 나오지 않았다. <strong>微创机器人(Wēichuāng Jīqìrén, MicroPort MedBot)</strong> 으로 본다 💭. 상하이 회사지만 홍콩에 상장했고, 2025년 돼지 한 마리에서 담관 클립과 자르기를 했다고 공시했으며 ✅[19], 2026년 12월 논문이 SharpSurg다. 홍콩의 康诺思腾은 혈관 클립까지였다</td>
+</tr>
+<tr>
+<td>자율 전기 소작 연구는 매우 적다</td>
+<td>몇몇 연구실에 몰려 있고, 대부분 적출 조직이나 모형이다(7절)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s16">9. ⚠️ 안다고 착각하기 쉬운 점</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>자율 수술 = 의사가 없다</td>
+<td>읽은 논문의 살아 있는 동물 시험은 모두 의사가 준비하고 지켜봤다</td>
+</tr>
+<tr>
+<td>원격 수술도 자율 수술이다</td>
+<td>멀리서 할 뿐 사람이 움직인다. 2026년 7월 휴머노이드의 돼지 담낭 수술도 <strong>원격조종</strong>이다 ✅[20]</td>
+</tr>
+<tr>
+<td>88 % 성공은 수술 성공률이다</td>
+<td>MedBot의 88 %는 <strong>동작 하나하나</strong>의 성공률이다 ✅[19]</td>
+</tr>
+<tr>
+<td>FDA가 자율 로봇을 허가한 적이 없다</td>
+<td>"<strong>완전</strong> 자율은 없다"고 적었다 ✅[21]. 채혈 로봇처럼 한 가지 일을 스스로 하는 기기는 2026년 8월에 허가됐다 ✅[22]</td>
+</tr>
+<tr>
+<td>다음 문제는 더 큰 모델이다</td>
+<td>열과 힘은 카메라에 잘 보이지 않는다. 무엇을 재느냐가 먼저다 💭</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s17">10. 🔁 가가 가다, ↔︎️ 닮았지만 다른 놈</h2>
+<p><strong>이름만 다른 같은 것</strong></p>
+<ul>
+<li>SRT-H의 위층과 아래층 = 4-4의 시스템 2와 시스템 1 = GR00T의 두 체계</li>
+<li>SharpSurg의 "진행도 100 %라야 다음으로" = 7-6에서 말한 "끝났다고 착각하기"를 막는 장치</li>
+<li>수술의 "안전 시야" = 로봇의 "시작 조건". 갖춰지지 않으면 시작하지 않는다</li>
+</ul>
+<p><strong>닮았지만 다른 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>A</th>
+<th>B</th>
+<th>가르는 물음</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>자동(automaticity)</td>
+<td>자율(autonomy)</td>
+<td>정해진 규칙대로 하나, 바뀐 상황에 맞춰 스스로 정하나. FDA가 이렇게 가른다 ✅[21]</td>
+</tr>
+<tr>
+<td>스스로 고치기</td>
+<td>넘겨주기</td>
+<td>아는 실수인가, 모르는 상황인가</td>
+</tr>
+<tr>
+<td>적출 조직(ex vivo)</td>
+<td>살아 있는 동물(in vivo)</td>
+<td>숨, 피, 떨림이 있나</td>
+</tr>
+<tr>
+<td>힘 되돌림(force feedback)</td>
+<td>힘을 배운 정책</td>
+<td>힘을 <strong>사람</strong>이 받나, <strong>로봇</strong>이 받나</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s18">11. 우리가 보는 회사에는 무엇을 뜻하나 💭</h2>
+<p>수술로봇 고객을 <strong>스스로 밝힌</strong> 곳은 <strong>ZeroErr 하나</strong>다. 나머지는 가능성이거나, 이어지는 증거를 찾지 못했다.</p>
+<ul>
+<li><strong>ZeroErr 零差云控 (Língchā Yúnkòng):</strong> 자기 누리집에 하얼빈 思哲睿(Sīzhéruì, Sagebot)의 복강경 로봇이 eRob70I와 80I를 쓰고, 그 모델이 약 200대 나갔다고 적었다 ✅[23]. 날짜가 없고, 思哲睿 쪽의 확인은 찾지 못했다. 思哲睿은 상장을 접었고, 2026년 12월에 알려졌다 🟡.</li>
+<li><strong>PaXini 帕西尼 (Pàxīní):</strong> 7절의 빈칸(기구 끝의 힘)이 이 회사의 기술과 가장 가깝다. 다만 수술 고객은 찾지 못했다. 지름이 작은 기구, 멸균, 전기칼의 잡음을 넘어야 하는 <strong>가설</strong>로 둔다.</li>
+<li><strong>LimX 逐际动力 (Zhújì Dònglì):</strong> 이어지는 것을 찾지 못했다. 수술실 휴머노이드는 Unitree G1을 쓴 미국 연구와 삼성서울병원의 시연이 있고, 둘 다 사람이 조종했다.</li>
+<li><strong>BrainCo 强脑科技 (Qiángnǎo Kējì):</strong> 의료 제품은 의수와 의족이고 수술 쪽은 찾지 못했다.</li>
+</ul>
+<p>수술로봇 회사 자체는 다른 글에 정리했고, 이 사이트에는 없다.</p>
+<p><strong>물어볼 것 둘</strong></p>
+<ol type="1">
+<li><strong>ZeroErr:</strong> 수술로봇 고객에게 의료기기 품질 문서(ISO 13485)와 고장 때 멈추는 구조의 자료를 어디까지 줍니까? En: What ISO 13485 and fail-safe documentation do you provide to surgical-robot customers? 中: 对手术机器人(shǒushù jīqìrén)客户，你们能提供哪些ISO 13485医疗器械质量体系(yīliáo qìxiè zhìliàng tǐxì)和故障安全(gùzhàng ānquán)方面的文件？</li>
+<li><strong>PaXini:</strong> 센서를 멸균할 수 있습니까? 전기칼 옆에서 쓰면 신호가 얼마나 흔들립니까? En: Can the sensor be sterilized, and how much interference does it pick up next to an electrosurgical unit? 中: 传感器(chuángǎnqì)可以灭菌(mièjūn)吗？在电刀(diàndāo)旁边使用时，信号会受到多大干扰(gānrǎo)？</li>
+</ol>
+<h2 id="s19">12. 확인문제</h2>
+<p><strong>가.</strong> 어떤 회사가 "살아 있는 돼지에서 세계 첫 완전 자율 수술, 성공률 100 %"라고 발표했다. 물을 것 넷은?</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 몇 마리, 몇 번인가. ② 수술의 어느 칸인가, 준비와 박리는 누가 했나. ③ 사람이 몇 번 끼어들었나. ④ 논문이 있나, 수술 뒤에 살아 있었나. <b>걸리기 쉬운 착각:</b> "자율인가 아닌가"만 묻는 것. 칸과 횟수를 물어야 견줄 수 있다.</p>
+</details>
+
+<p><strong>나.</strong> 동작 25개를 잇는 수술이 있다. 동작마다 98 %라면 끝까지 갈 확률은? 실수의 절반을 스스로 고치면?</p>
+<details>
+
+<summary>답</summary>
+
+<p>0.98²⁵ = <b>60 %</b>. 고치면 동작 하나가 99 %, 0.99²⁵ = <b>78 %</b>. <b>걸리기 쉬운 착각:</b> 98 %면 전체도 98 %쯤이라고 보는 것.</p>
+</details>
+
+<p><strong>다.</strong> 다음을 2절의 단계(Lee의 자)에 놓아라. ① 의사가 그린 윤곽대로 물줄기로 깎는 로봇 ② 멀리 있는 의사가 조종하는 로봇 ③ 뼈 깎는 계획을 내놓고 의사가 고르면 깎는 로봇</p>
+<details>
+
+<summary>답</summary>
+
+<p>① 2단계. ② 1단계. ③ 3단계. <b>걸리기 쉬운 착각:</b> 원격이 어려워 보여서 ②를 높게 놓는 것. 단계는 어려움이 아니라 <b>누가 정하느냐</b>다.</p>
+</details>
+
+<h3 id="s20">🗣️ 답을 적지 않은 물음 둘</h3>
+<ol type="1">
+<li>조건을 바꾸면: SharpSurg의 돼지가 담낭에 염증이 심한 돼지였다면, "넘겨주기" 5번은 몇 번이 되었을까? 많이 넘기는 로봇은 나쁜 로봇인가?</li>
+<li>온도, 힘, 영상 가운데 하나만 더 줄 수 있다면 박리에는 무엇을 주겠나? 자르기에는?</li>
+</ol>
+<h2 id="s21">13. 기존 노트에 더하면 좋을 문장 (제안, 고치지 않았다)</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>자리</th>
+<th>더할 말</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4-4 이중 체계</td>
+<td>수술로봇 SRT-H는 두 층 사이를 사람의 말로 이었고, 층을 없애면 성공률이 33.3 %로 떨어졌다(담낭 3개) → 5-7</td>
+</tr>
+<tr>
+<td>5-6의 확인문제 가</td>
+<td>빗나갔다 돌아오는 시연이 귀한 예: SRT-H 시연의 28 % → 5-7</td>
+</tr>
+<tr>
+<td>7-6의 3절</td>
+<td>전기칼은 기다려 주지 않는다. 0.67~1초면 4.7~7 mm를 간다 → 5-7의 7절</td>
+</tr>
+<tr>
+<td>3-5의 3절</td>
+<td>손목 힘 센서로는 기구 끝을 모른다(STAR) → 5-7의 7절</td>
+</tr>
+</tbody>
+</table></div>
+<p>7-6에 수술로봇을 더하자던 앞선 제안은 이 노트로 대신하고, 7-6에는 위의 한 줄만 두는 편이 낫다 💭. 7-6은 LLM이 로봇을 부리는 이야기이고, 수술 연구의 중심은 시연으로 배우는 정책이기 때문이다.</p>
+<h2 id="s22">14. 확인하지 못한 것과 읽은 깊이</h2>
+<ul>
+<li><strong>인터뷰:</strong> 영어 자막을 줄인 정리만 읽었다. 3편과 4편은 아직 나오지 않았다. 오 교수가 창업을 준비 중이라고 1편 설명란에 적혀 있어, 이 분야의 전망은 이해관계가 있는 사람의 말로 읽는다.</li>
+<li><strong>중심 논문 셋:</strong> 본문을 읽기 도구에 나눠 물어 읽었다. 그림 속 값과 보충 자료는 보지 못했다. SRT-H의 표 2를 더하면 약 21.7시간인데 본문은 약 17시간이라고 적어 서로 다르다.</li>
+<li><strong>SharpSurg:</strong> 심사 전이고, 로봇 회사 소속 저자가 있으며, 다른 팀이 다시 한 기록은 없다.</li>
+<li><strong>홍콩중문대 논문:</strong> 초록과 대학 발표, 리뷰로 읽었다. 본문은 열지 못했다.</li>
+<li><strong>존스홉킨스의 살아 있는 돼지 후속:</strong> 회사 보도자료뿐이다.</li>
+<li><strong>따로 검토:</strong> 쓰지 않은 쪽이 원문과 견줘 짚은 것을 고쳤다.</li>
+<li>5절 ③은 "손상이 한 번도 없을 때"의 셈이다. 실제 임상시험의 크기는 비교 방법에 따라 훨씬 커질 수 있다.</li>
+</ul>
+<p><strong>움직이는 그림 후보 (요청하실 때만):</strong> 전기칼의 속도를 바꿀 때 열 띠의 폭이 변하는 모습. 시간에 따라 바뀌고 두 값이 맞서는 관계라 그림으로 보기 좋다.</p>
+<h2 id="s23">출처 (2026-12-31에 확인. 7, 14번과 SRT-H, 홍콩중문대의 서지는 PubMed에서)</h2>
+<ol type="1">
+<li>Lee 외 2024, FDA 허가 수술로봇의 자율 단계, npj Digital Medicine: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11053143/">https://pmc.ncbi.nlm.nih.gov/articles/PMC11053143/</a></li>
+<li>Yang 외 2017, Science Robotics: <a href="https://biomechatronics.ucla.edu/wp-content/uploads/2017/09/yang-et-al-2017-medical-roboticse28094regulatory-ethical-and-legal-co1.pdf">https://biomechatronics.ucla.edu/wp-content/uploads/2017/09/yang-et-al-2017-medical-roboticse28094regulatory-ethical-and-legal-co1.pdf</a></li>
+<li>STAR, Saeidi 외 2022, Science Robotics: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8992572">https://pmc.ncbi.nlm.nih.gov/articles/PMC8992572</a></li>
+<li>SRT-H, Kim 외 2025, Science Robotics: <a href="https://doi.org/10.1126/scirobotics.adt5254">https://doi.org/10.1126/scirobotics.adt5254</a> , 본문 <a href="https://arxiv.org/html/2505.10251v3">https://arxiv.org/html/2505.10251v3</a></li>
+<li>SharpSurg, Wei 외 2026-12, 심사 전: <a href="https://arxiv.org/html/2612.09684">https://arxiv.org/html/2612.09684</a></li>
+<li>Long 외 2025, Science Robotics: <a href="https://doi.org/10.1126/scirobotics.adt3093">https://doi.org/10.1126/scirobotics.adt3093</a> , 대학 발표 <a href="https://www.med.cuhk.edu.hk/press-releases/cuhk-s-newly-created-embodied-intelligence-platform-successfully-completes-the-world-s-first-multi-task-surgical-automation-tests-on-a-live-animal">https://www.med.cuhk.edu.hk/press-releases/cuhk-s-newly-created-embodied-intelligence-platform-successfully-completes-the-world-s-first-multi-task-surgical-automation-tests-on-a-live-animal</a></li>
+<li>Pucher 외 2018, 담관 손상 집계: <a href="https://doi.org/10.1007/s00464-017-5974-2">https://doi.org/10.1007/s00464-017-5974-2</a></li>
+<li>Abdelaal 외 2025, 힘을 아는 정책: <a href="https://arxiv.org/html/2501.11742v1">https://arxiv.org/html/2501.11742v1</a></li>
+<li>자율 수술 리뷰, J Robot Surg 2026: <a href="https://link.springer.com/article/10.1007/s11701-026-04374-6">https://link.springer.com/article/10.1007/s11701-026-04374-6</a></li>
+<li>Riaziat 외 2026-10, 온도로 속도 정하기, 심사 전: <a href="https://arxiv.org/html/2610.27562">https://arxiv.org/html/2610.27562</a></li>
+<li>Open-H-Embodiment, 2026, 심사 전: <a href="https://arxiv.org/html/2604.21017v2">https://arxiv.org/html/2604.21017v2</a></li>
+<li>Oh 외 2026, Surgical Data Factory, Ann Surg Treat Res 110(3):135: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12978863/">https://pmc.ncbi.nlm.nih.gov/articles/PMC12978863/</a></li>
+<li>자율 단계 리뷰, J Robot Surg 2026-11: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13789016">https://pmc.ncbi.nlm.nih.gov/articles/PMC13789016</a></li>
+<li>Cassaro 2015, 늦게 드러나는 장 손상, Am Surg (PMID 25975332, 초록): <a href="https://pubmed.ncbi.nlm.nih.gov/25975332/">https://pubmed.ncbi.nlm.nih.gov/25975332/</a></li>
+<li>Riaziat 외 2025, 젤 모형: <a href="https://arxiv.org/html/2509.19725v1">https://arxiv.org/html/2509.19725v1</a></li>
+<li>ProCut, Liang 외 2026: <a href="https://arxiv.org/html/2610.07515v2">https://arxiv.org/html/2610.07515v2</a></li>
+<li>Intuitive, 힘 되돌림: <a href="https://www.intuitive.com/en-us/about-us/newsroom/force-feedback">https://www.intuitive.com/en-us/about-us/newsroom/force-feedback</a></li>
+<li>Inner Logic 보도자료 (2026-07-22): <a href="https://www.businesswire.com/news/home/20260722488917/en/">https://www.businesswire.com/news/home/20260722488917/en/</a></li>
+<li>MedBot 2025년 실적 공시 (2026-03-26): <a href="https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0326/2026032603342.pdf">https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0326/2026032603342.pdf</a></li>
+<li>휴머노이드 돼지 수술, Liang 외 2026, Nature: <a href="https://arxiv.org/abs/2607.07972">https://arxiv.org/abs/2607.07972</a></li>
+<li>FDA 토론 문서 (2026-11): <a href="https://www.fda.gov/media/196129/download">https://www.fda.gov/media/196129/download</a></li>
+<li>FDA, 채혈 로봇 허가 (2026-08-19): <a href="https://fda.gov/news-events/press-announcements/fda-authorizes-first-its-kind-robotic-blood-draw-device">https://fda.gov/news-events/press-announcements/fda-authorizes-first-its-kind-robotic-blood-draw-device</a></li>
+<li>ZeroErr 응용 쪽: <a href="https://www.zeroerr.com/applications/laparoscopic-surgical-robots">https://www.zeroerr.com/applications/laparoscopic-surgical-robots</a></li>
+<li>Ge 외 2021, 감독 아래 자율 전기 절제: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10965307">https://pmc.ncbi.nlm.nih.gov/articles/PMC10965307</a></li>
+<li>佗道 발표를 실은 상하이교통대 소식지 (2026-03, 조사 때 읽음): <a href="https://imr.sjtu.edu.cn/upload/file/20260327/20260327110611.pdf">https://imr.sjtu.edu.cn/upload/file/20260327/20260327110611.pdf</a></li>
+</ol>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>출처 목록은 노트 끝에 있음</li></ul></section>
+<p class="turn"><a href="real-world-rl.html">← 실제 환경의 강화학습 고리</a><a href="vla-inference.html">VLA 추론 경제학 →</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
