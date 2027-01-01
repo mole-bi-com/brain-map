@@ -29,3 +29,4 @@ li{margin:4px 0}footer{margin-top:72px;padding-top:20px;padding-bottom:48px;bord
 .turn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;max-width:760px;margin-top:40px;padding-top:16px;border-top:1px solid var(--line)}.turn a{text-decoration:none}
 .days details{border-top:1px solid var(--line)}.days summary{padding:14px 0;cursor:pointer;font-weight:600}.days summary i{font-style:normal;font-weight:400;color:var(--sub);font-size:14px;margin-left:12px}
 .days .notes{padding:0 0 12px 18px}.days video{margin:4px 0 16px}
+.toc-line{display:flex;flex-wrap:wrap;gap:4px 24px;padding:0;margin:20px 0 0;list-style-position:inside;color:var(--sub)}.toc-line a{text-decoration:none}.grid+.notes{margin-top:24px}.toc-line~.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
