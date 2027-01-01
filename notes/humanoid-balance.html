@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>휴머노이드는 넘어지지 않고 어떻게 사람 동작을 따라 하나 · 공부 노트</title>
+<meta name="description" content="목표 각도를 1초에 50번 고쳐 쓰는 균형, BeyondMimic과 SONIC, 하모닉 드라이브 병목">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav aria-label="사이트"><a href="../index.html">처음</a><a href="../days.html">날짜별</a><a href="../body-and-brain.html">뇌와 몸</a><a href="../llm.html">LLM</a><a href="../robot.html" aria-current=page>로봇</a><a href="../credits.html">출처</a></nav>
+<main>
+<p class="crumb"><a href="../robot.html">로봇</a> / 두 발과 전신</p>
+<h1>휴머노이드는 넘어지지 않고 어떻게 사람 동작을 따라 하나</h1>
+<p class="sub">목표 각도를 1초에 50번 고쳐 쓰는 균형, BeyondMimic과 SONIC, 하모닉 드라이브 병목</p>
+<details class="toc" open><summary>이 노트의 차례</summary><ul><li class="l2"><a href="#s1">0. 한 문장 요약</a></li><li class="l2"><a href="#s2">1. 먼저 답해 보기 (O/X)</a></li><li class="l2"><a href="#s3">2. 지도: 명령이 힘이 되기까지</a></li><li class="l2"><a href="#s4">3. 넘어지지 않기</a></li><li class="l2"><a href="#s8">4. 목표 각도는 힘을 내라는 말이다</a></li><li class="l2"><a href="#s13">5. 사람 동작을 따라 하기 (BeyondMimic)</a></li><li class="l2"><a href="#s20">6. 하나로 모두 따라 하기 (SONIC)</a></li><li class="l2"><a href="#s24">7. 이 몸을 많이 만들 때의 병목: 하모닉 드라이브</a></li><li class="l2"><a href="#s30">8. LimX Oli의 코드를 이 노트로 읽기</a></li><li class="l2"><a href="#s31">9. 같은 것과 다른 것</a></li><li class="l2"><a href="#s32">10. 스스로 설명하기</a></li><li class="l2"><a href="#s33">11. 회사 사람에게 물어볼 것</a></li><li class="l2"><a href="#s34">12. 일부러 뺀 것과 확인하지 못한 것</a></li><li class="l2"><a href="#s35">13. 출처 (2027-01-01에 읽음)</a></li></ul></details>
+<article class="note">
+<blockquote>
+<p>2027-01-01. 새 10장(두 발과 전신)의 첫 노트. 목적: 현재 최고 수준의 로봇을 논문과 연구 결과에 근거해 과학적, 공학적으로 이해하기. <strong>앞에서 배운 것:</strong> <a href="actuation.html">2장</a>의 식 ④(목표 각도와 실제 각도의 차이 × 용수철 − 속도 × 감쇠), <a href="joint-module.html">2-5</a>(감속기, 반사 관성 N²J), <a href="vla-training.html">5장</a> 4절(시뮬레이션에서 실물로) <strong>중심 논문 셋:</strong> BeyondMimic [1], SONIC [2], Amadio와 Mingo Hoffman의 비교 실험 [3]. 앞의 둘은 <em>Science Robotics</em> 2026년 8월 게재, [3]은 심사 전이다. <strong>표시:</strong> ✅ 논문 본문이나 공개 코드 / 🟡 기사, 조사기관, 다른 사람의 정리 / 🧮 직접 계산하거나 돌린 모의 / 💭 우리 해석 / ❓ 확인 못 함 쓰지 않은 검토자 둘이 원문과 코드로 맞춰 보았다. 마지막으로 확인한 날: 2027-01-01</p>
+</blockquote>
+<p><strong>읽는 순서:</strong> 1절을 먼저 풀고, 3절(왜 넘어지나)과 4절(목표 각도의 뜻)을 읽으면 뼈대가 선다. 하모닉 드라이브와 머스크의 문답은 7절이다.</p>
+<hr />
+<h2 id="s1">0. 한 문장 요약</h2>
+<p>휴머노이드의 신경망은 1초에 50번 <strong>"관절마다 이만큼 힘을 내라"를 목표 각도라는 말로 적어 보내고</strong>, 그 말을 계속 고쳐 쓰는 일 자체가 균형이다. 관절의 용수철은 일부러 무르게 두며, 얼마나 무르게 둘지는 감속기가 정하는 반사 관성과, 사람이 고른 진동수 하나에서 나온다.</p>
+<h2 id="s2">1. 먼저 답해 보기 (O/X)</h2>
+<ol type="1">
+<li>좋은 자세의 관절 각도를 정확히 알려 주고 그대로 붙들게 하면 로봇은 서 있는다.</li>
+<li>정책이 무릎 목표를 30°라고 보냈다면 무릎을 30°로 만들고 싶다는 뜻이다.</li>
+<li>발목 힘만으로 버티다 세게 밀려 넘어졌다면 모터가 약해서다.</li>
+<li>관절 용수철을 세게 할수록 동작을 더 잘, 더 안전하게 따라 한다.</li>
+<li>SONIC이 실물에서 124동작 중 123을 성공했다는 것은 원본과 같은 자리에서 끝났다는 뜻이다.</li>
+<li>옵티머스 100만 대에 하모닉 드라이브 1,400만 개가 든다는 것은 머스크가 밝힌 숫자다.</li>
+<li>휴머노이드를 만들려면 하모닉 드라이브가 꼭 있어야 한다.</li>
+</ol>
+<details>
+
+<summary>답</summary>
+
+<ol type="1">
+<li><strong>X.</strong> 이 논문들이 쓰는 용수철로는 약 2.3초 만에 넘어진다. → 3-1</li>
+<li><strong>X.</strong> 대개는 그 각도와 지금 각도의 차이만큼 힘을 내라는 뜻이다. → 4-1</li>
+<li><strong>X.</strong> 대개는 발의 길이가 먼저 한계를 정한다. → 3-2</li>
+<li><strong>X.</strong> 어떤 오차는 조금 줄지만 어떤 오차는 늘고, 토크의 꼭대기가 커졌다. → 4-4</li>
+<li><strong>X.</strong> 높이가 25 cm 넘게 어긋나지 않았다는 뜻이다. 옆으로 흘러간 거리는 성공과 실패를 가르지 않는다. → 6-2</li>
+<li><strong>X.</strong> 질문자의 말이다. → 7-2</li>
+<li><strong>X.</strong> 이 노트의 중심 결과는 모두 G1에서 나왔고, G1은 공개 모형 코드에서 모터 네 종류가 모두 2단 유성 감속기다. → 7-4</li>
+</ol>
+</details>
+
+<h2 id="s3">2. 지도: 명령이 힘이 되기까지</h2>
+<p>나누는 기준은 하나다. <strong>"이 층은 무엇을 받아 무엇을 내보내나."</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>받는 것 → 내는 것</th>
+<th>빠르기 (G1)</th>
+<th>LimX Oli 걷기</th>
+<th>절</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>가. 원본 동작</strong></td>
+<td>사람의 움직임 → 로봇 몸에 맞춘 관절 각도와 몸의 자리</td>
+<td>1초 50장</td>
+<td>원본 없음. 걷는 속도만 받는다</td>
+<td>5</td>
+</tr>
+<tr>
+<td><strong>나. 정책</strong> (policy)</td>
+<td>원본 + 내 몸의 상태 → <strong>목표 각도 29개</strong></td>
+<td>50 Hz ✅[1c][2]</td>
+<td>31개, 100 Hz ✅[4]</td>
+<td>3, 6</td>
+</tr>
+<tr>
+<td><strong>다. 관절 용수철</strong> (PD 제어)</td>
+<td>목표 각도와 실제 각도의 차이 → <strong>토크</strong></td>
+<td>SONIC은 500 Hz로 명령을 다시 보낸다 ✅[2c]</td>
+<td>학습 물리 500 Hz ✅[4]</td>
+<td>4</td>
+</tr>
+<tr>
+<td><strong>라. 모터와 감속기</strong></td>
+<td>토크 명령 → 진짜 토크</td>
+<td>모터 안의 전류 고리 (2-5)</td>
+<td>같음</td>
+<td>7</td>
+</tr>
+<tr>
+<td><strong>마. 땅</strong></td>
+<td>발이 누르는 힘 → 몸을 밀어 주는 힘</td>
+<td>끊임없이</td>
+<td>같음</td>
+<td>3</td>
+</tr>
+</tbody>
+</table></div>
+<ol type="1">
+<li><strong>가. 원본 동작</strong>이 나로 들어간다.</li>
+<li><strong>나. 정책</strong>이 1초에 50번 목표 각도를 다로 보낸다.</li>
+<li><strong>다. 관절 용수철</strong>(Kp, Kd)이 토크를 라로 보낸다.</li>
+<li><strong>라. 모터와 감속기</strong>가 진짜 토크를 낸다.</li>
+<li><strong>마. 발과 땅</strong>에서 몸이 기운 정도, 관절 각도와 속도가 다시 나로 돌아간다.</li>
+</ol>
+<p><strong>나, 다, 마가 한 바퀴를 이루는 것</strong>이 이 노트의 전부다. 나를 멈추면 넘어지고(3-1), 다를 너무 세게 하면 떨리고(4-4), 마의 크기를 넘으면 발을 떼어야 한다(3-2).</p>
+<p><strong>낱말 넷</strong></p>
+<ul>
+<li><strong>전신 제어</strong> (whole-body control): 팔, 다리, 몸통을 따로 다루지 않고 한꺼번에 움직여 균형과 일을 함께 푸는 것</li>
+<li><strong>동작 따라 하기</strong> (motion tracking): 사람에게서 얻은 움직임을 로봇이 시간에 맞춰 흉내 내는 과제</li>
+<li><strong>강화학습</strong> (reinforcement learning): 시뮬레이션에서 해 보고 점수를 받아 고치는 학습. 여기서는 PPO라는 방법을 쓴다 ✅[2]</li>
+<li><strong>반사 관성</strong> (reflected inertia): 모터 회전자의 관성에 감속비의 제곱을 곱한 값. 관절 쪽에서 느껴지는 모터의 무거움 (2-5의 3-5절)</li>
+</ul>
+<hr />
+<h2 id="s4">3. 넘어지지 않기</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 서 있는 로봇은 거꾸로 세운 막대이고, 균형은 자세가 아니라 <strong>쉬지 않고 고치는 일</strong>이다.</p>
+</blockquote>
+<h3 id="s5">3-1. 용수철만으로는 서 있지 못한다</h3>
+<p><strong>직관.</strong> 손바닥에 빗자루를 세워 보자. 빗자루가 기울면 손을 그쪽으로 옮겨야 한다. 손목에 아무리 힘을 줘도 손을 옮기지 않으면 넘어진다.</p>
+<p><strong>셈으로</strong> 🧮. 몸이 각도 θ만큼 기울면 무게는 몸을 더 기울이고(mgh·θ), 발목의 용수철은 되돌린다(K·θ). 되돌리는 쪽이 커야 선다.</p>
+<ul>
+<li><strong>넘어뜨리는 쪽:</strong> 질량 35.1 [kg] × 9.81 [m/s²] × 발목에서 무게중심까지 0.652 [m] = <strong>224 [N·m/rad]</strong></li>
+<li><strong>되돌리는 쪽:</strong> 발목 하나의 K_p 28.5 [N·m/rad] × 2 = <strong>57 [N·m/rad]</strong></li>
+</ul>
+<p>되돌리는 힘이 4분의 1이다. 그래서 목표 각도를 아무리 잘 골라 고정해도 넘어진다. G1의 공개 모형에 BeyondMimic 공개 코드의 용수철을 넣고 직접 돌려 보았다.</p>
+<p><img src="../img/notes/humanoid-balance/1_-_-558.webp" width="1280" height="563" alt="용수철만으로는 넘어진다" loading="lazy"></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절에 시킨 것</th>
+<th>결과 🧮</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기본자세 각도를 그대로 붙들기</td>
+<td>1.4초에 넘어짐</td>
+</tr>
+<tr>
+<td>자기 무게까지 셈해서 고른 각도를 붙들기</td>
+<td><strong>2.3초에 넘어짐</strong></td>
+</tr>
+<tr>
+<td>모든 관절의 용수철을 5배로 하고 붙들기</td>
+<td>3.9초에 넘어짐</td>
+</tr>
+<tr>
+<td>5.2배로 하고 붙들기</td>
+<td>20초를 섰다. 하지만 6배로 해도 0.12 m/s보다 세게 밀면 넘어진다</td>
+</tr>
+<tr>
+<td><strong>원래 용수철로, 목표를 1초에 50번 고치기</strong></td>
+<td><strong>10초 내내 섰다.</strong> 무게중심이 움직인 거리 1 mm 미만</td>
+</tr>
+</tbody>
+</table></div>
+<p>(넘어짐은 무게중심이 45 cm 아래로 내려온 때로 정했다. 학습한 정책이 아니라 아래 3-2의 식으로 짠 간단한 되먹임이다.)</p>
+<p>발목만 보면 4배면 충분해야 하는데 약 5.2배가 필요했다. 무릎과 엉덩이도 함께 휘는 것이 큰 몫이다 💭. <strong>용수철을 세게 해서 세울 수도 있다.</strong> 그런데 왜 그렇게 하지 않는지가 4-4절이다.</p>
+<h3 id="s6">3-2. 어디까지 버티나: 캡처 포인트 (capture point)</h3>
+<p><strong>직관.</strong> 버스가 갑자기 서면 처음에는 발가락에 힘을 줘서 버틴다. 더 세면 한 발을 내딛는다. 그 갈림길이 어디인지 셈할 수 있다.</p>
+<p><strong>정확히.</strong> 무게중심이 일정한 높이 z로 움직인다고 보면(선형 역진자, linear inverted pendulum) 멈추기 위해 발을 놓아야 할 자리는 하나로 정해진다 ✅[5].</p>
+<blockquote>
+<p><strong>ξ = x + v ÷ ω₀, ω₀ = √(g ÷ z)</strong> x는 무게중심의 자리 [m], v는 그 속도 [m/s], ξ(크사이)가 캡처 포인트 [m]</p>
+</blockquote>
+<ul>
+<li>땅을 누르는 힘의 중심, 곧 <strong>압력 중심</strong>(center of pressure)을 ξ에 두면 몸이 그 위에서 멈춘다.</li>
+<li>압력 중심이 ξ에 못 미치면 둘의 거리는 <strong>e^(ω₀t)</strong> 배로 벌어진다.</li>
+<li>압력 중심은 발바닥 밖으로 나갈 수 없다. <strong>그래서 발목으로만 버틸 때 한계를 정하는 것은 발의 크기다.</strong></li>
+</ul>
+<p><strong>G1으로 셈하기</strong> 🧮 (무게중심 높이 0.687 m, 무게중심은 발목보다 3.1 cm 앞, 발끝은 12 cm 앞. 모두 공개 모형에서 읽었다)</p>
+<ul>
+<li>ω₀ = √(9.81 ÷ 0.687) = <strong>3.78 [1/s]</strong></li>
+<li><strong>0.3 m/s로 밀리면:</strong> ξ = 3.1 + 30 ÷ 3.78 = <strong>11.0 cm</strong>. 발끝 12 cm 안이다. 발목으로 버틴다.</li>
+<li><strong>0.5 m/s로 밀리면:</strong> ξ = 3.1 + 50 ÷ 3.78 = <strong>16.3 cm</strong>. 발 밖이다. 압력 중심을 발끝에 두어도 4.3 cm가 모자란다.</li>
+<li>발을 옮기는 데 0.3초가 걸리면 모자란 거리는 4.3 × e^(3.78 × 0.3) = 4.3 × 3.1 = 13.4 cm로 는다. 새 발은 <strong>발목에서 25 cm 앞</strong>을 덮어야 한다.</li>
+<li>발을 떼지 않는 한계는 3.78 × (0.12 − 0.031) = <strong>0.34 m/s</strong></li>
+</ul>
+<p><img src="../img/notes/humanoid-balance/3_-_-_-559.webp" width="1280" height="720" alt="캡처 포인트와 발" loading="lazy"></p>
+<p>식이 준 한계는 0.34 m/s, 직접 돌린 모의가 버틴 값은 고치는 세기에 따라 <strong>0.30~0.34 m/s</strong>였다. 용수철을 20배로 세게 한 로봇도 0.34에서 끝났다. 힘보다 발이 먼저 한계가 된다는 뜻이다.</p>
+<p><strong>이 식이 빠뜨린 것:</strong> 윗몸을 급히 숙이거나 팔을 돌려 버티는 길(엉덩이 전략, hip strategy)이 있다. [5]의 세 번째 모형이 이것을 다룬다. 사람도 로봇도 이 몫만큼은 식보다 더 버틴다.</p>
+<h3 id="s7">3-3. 얼마나 자주 고쳐야 하나</h3>
+<p>넘어지는 시간의 눈금은 1 ÷ ω₀ = <strong>0.26초</strong>다. 한 번 고치고 다음에 고칠 때까지 어긋남이 벌어지는 배수는 50번이면 1.08, 10번이면 1.46, 5번이면 2.1배다 🧮.</p>
+<p>직접 돌린 모의에서 버틴 가장 센 밀기다 (m/s, 5초 안에 넘어지지 않은 값) 🧮.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>1초에 고치는 횟수</th>
+<th>50</th>
+<th>25</th>
+<th>15</th>
+<th>10</th>
+<th>8</th>
+<th>6</th>
+<th>5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>살살 고치기 (k = 0.5)</td>
+<td>0.34</td>
+<td>0.34</td>
+<td>0.34</td>
+<td>0.34</td>
+<td>0.24</td>
+<td>0.12</td>
+<td>0.08</td>
+</tr>
+<tr>
+<td>세게 고치기 (k = 2)</td>
+<td>0.30</td>
+<td>0.34</td>
+<td>0.34</td>
+<td><strong>0.08</strong></td>
+<td>0.02</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>읽는 법:</strong> 이 몸은 5~10번 사이에 바닥이 있다. 드문드문 고치면서 세게 고치면 지나쳐서 더 빨리 무너진다. 그러니 <strong>가만히 서는 데 50번이 꼭 필요한 것은 아니다.</strong> BeyondMimic의 코드에도 25번짜리 설정이 들어 있다 ✅[1c]. 50번은 빠른 동작, 늦게 오는 센서, 잡음에 대비한 여유로 읽는다 💭. 실물에서 명령 뒤 움직이기까지 약 13 ms가 걸렸다는 측정이 있다(다른 로봇 Asimov 1) ✅[6].</p>
+<blockquote>
+<p><strong>신경망은 이 식을 배우지 않는다.</strong> BeyondMimic과 SONIC의 점수표에는 캡처 포인트도 압력 중심도 없다 ✅[1c][2]. 넘어지면 원본과 어긋나고, 어긋나면 그 판이 끝나 점수를 잃는다. 균형은 따로 시킨 것이 아니라 <strong>따라 하려면 필요해서 생긴 것</strong>이다 💭. 밀려도 버티는 힘은 배울 때 일부러 밀어서 얻는다(5-5). 식은 우리가 그 결과를 읽는 도구다.</p>
+</blockquote>
+<p><strong>확인 질문:</strong> 무게중심 높이 0.9 m, 발끝이 무게중심보다 12 cm 앞인 더 큰 로봇은 발을 떼지 않고 몇 m/s까지 버티나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>ω₀ = √(9.81 ÷ 0.9) = 3.30 [1/s]. 3.30 × 0.12 = <b>0.40 m/s</b>. 걸리기 쉬운 곳: 키가 크면 더 불안할 것 같지만, 무게중심이 높을수록 천천히 넘어진다. 긴 막대가 짧은 연필보다 세우기 쉬운 것과 같다.</p>
+</details>
+
+<hr />
+<h2 id="s8">4. 목표 각도는 힘을 내라는 말이다</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 용수철이 무르면 목표와 실제는 늘 어긋나 있고, <strong>그 어긋남이 곧 힘</strong>이다.</p>
+</blockquote>
+<h3 id="s9">4-1. 같은 식, 다른 뜻</h3>
+<p>2장의 식 ④를 그대로 쓴다.</p>
+<blockquote>
+<p><strong>τ = K_p × (q_목표 − q_실제) − K_d × q̇</strong></p>
+</blockquote>
+<p>팔 로봇에서는 K_p가 커서 q_실제가 q_목표에 붙어 다닌다. 그래서 목표 각도는 <strong>자리</strong>였다. 여기서는 K_p가 작다. BeyondMimic 저자들은 목표 각도를 가고 싶은 자리가 아니라 <strong>원하는 토크를 만드는 중간 값</strong>으로 쓴다고 적었다 ✅[1].</p>
+<p><strong>숫자로</strong> 🧮</p>
+<ul>
+<li>G1이 무릎을 굽히고 서 있기만 해도 무릎 하나에 11.5 N·m가 걸린다. 목표는 실제보다 11.5 ÷ 99.1 = 0.116 rad, 곧 <strong>6.7° 더 펴져 있어야</strong> 한다.</li>
+<li>무릎으로 50 N·m를 내려면 50 ÷ 99.1 = 0.50 rad = <strong>29°</strong> 앞을 말해야 한다.</li>
+</ul>
+<p><img src="../img/notes/humanoid-balance/2_-_-_-_-_-560.webp" width="1280" height="1033" alt="목표 각도는 힘을 내라는 말" loading="lazy"></p>
+<p>0.3 m/s로 밀린 순간 목표 각도는 발끝을 내리는 쪽으로 30° 가까이 뛴다. 발목은 거의 그대로인데 토크가 5에서 20 N·m로 오른다. 1.5초 무렵의 깊은 골은 발이 발끝으로 들렸다가 내려앉는 때다. <a href="https://github.com/unitreerobotics/unitree_dex5s_pen_spin">펜을 돌리는 로봇 손</a>에서 엄지를 12.7° 앞서 명령해야 했던 것과 같은 일이다 💭.</p>
+<h3 id="s10">4-2. 용수철을 어떻게 정하나</h3>
+<p><strong>직관.</strong> 무거운 차일수록 단단한 받침 용수철을 달아야 가벼운 차와 같은 빠르기로 출렁인다(ω = √(K ÷ I)). 관절마다 "모터의 무거움"이 다르니, <strong>모두 같은 빠르기로 출렁이도록</strong> 용수철을 무거움에 맞춘다.</p>
+<p><strong>정확히</strong> ✅[1]</p>
+<blockquote>
+<p><strong>I = N² × J_모터</strong> (반사 관성, 2-5의 식 D) <strong>K_p = I × ω², K_d = 2ζ × I × ω</strong> ω = 2π × 10 [1/s] (고유 진동수 10 Hz), ζ = 2 (감쇠비, 과감쇠)</p>
+</blockquote>
+<p>I는 몸이 정하지만 <strong>10 Hz와 2는 사람이 경험으로 고른 값</strong>이다 ✅[1].</p>
+<p><strong>G1 무릎</strong> 🧮 (I = 0.0251 [kg·m²], 공개 코드 ✅[1c])</p>
+<ul>
+<li>K_p = 0.0251 × 62.8² = <strong>99.1 [N·m/rad]</strong></li>
+<li>K_d = 2 × 2 × 0.0251 × 62.8 = <strong>6.31 [N·m·s/rad]</strong></li>
+</ul>
+<p><strong>신경망의 출력 눈금도 같은 식에서 나온다</strong> ✅[1]: 눈금 = 0.25 × 최대 토크 ÷ K_p. 그래서 기본자세로 멈춰 있을 때 출력 1은 어느 관절에서나 <strong>최대 토크의 4분의 1</strong>이라는 같은 뜻이 된다. 무릎은 0.25 × 139 ÷ 99.1 = 0.351 rad = 20°다 🧮. 신경망에게는 모든 관절이 같은 말을 쓰는 셈이다 💭.</p>
+<p>SONIC도 같은 값을 쓴다. 논문은 앞선 방법을 따랐다고만 적었지만 ✅[2], 공개 코드에 같은 관성, 10 Hz, 감쇠비 2, 0.25가 그대로 있다 ✅[2c].</p>
+<h3 id="s11">4-3. 10 Hz와 감쇠비 2는 진짜 값이 아니다</h3>
+<p>이 식의 I에는 <strong>모터만</strong> 들어 있고 다리의 무게가 빠져 있다. 저자들도 그래서 1이 아니라 2를 골랐다고 적었다 ✅[1]. 다리까지 넣으면 어떻게 되는지 G1 모형으로 셈했다 🧮.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절 (발을 들었을 때)</th>
+<th>모터의 반사 관성</th>
+<th>바깥쪽 몸의 관성</th>
+<th>실제 진동수</th>
+<th>실제 감쇠비</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>발목</td>
+<td>0.0072</td>
+<td>0.0028</td>
+<td>8.5 Hz</td>
+<td>1.7</td>
+</tr>
+<tr>
+<td><strong>무릎</strong></td>
+<td>0.0251</td>
+<td>0.112</td>
+<td><strong>4.3 Hz</strong></td>
+<td><strong>0.86</strong></td>
+</tr>
+<tr>
+<td>팔꿈치</td>
+<td>0.0036</td>
+<td>0.035</td>
+<td>3.1 Hz</td>
+<td>0.62</td>
+</tr>
+<tr>
+<td>엉덩이 앞뒤</td>
+<td>0.0102</td>
+<td>0.85</td>
+<td>1.1 Hz</td>
+<td>0.22</td>
+</tr>
+</tbody>
+</table></div>
+<p>(골반을 붙들고 다른 관절을 굳혔다고 본 셈이다. 관성의 단위는 kg·m². 진동수는 10 ÷ √비, 감쇠비는 2 ÷ √비. 비 = 두 관성의 합 ÷ 모터의 반사 관성. 엉덩이는 BeyondMimic 코드의 값이고, SONIC의 새 G1은 더 큰 모터 0.0251을 써서 약 1.7 Hz가 된다)</p>
+<p><strong>이름은 과감쇠인데 무릎은 거의 임계 감쇠, 엉덩이는 출렁이는 쪽이다.</strong> 엉덩이에서 남는 출렁임은 정책이 잡아야 한다 💭.</p>
+<h3 id="s12">4-4. 세게 하면 안 되나: 직접 견준 실험</h3>
+<p>BeyondMimic은 이 값을 다른 값과 견주지 않았다. 대신 [3]이 같은 G1에서 견줬다. 센 쪽은 다른 연구들이 쓰던 값으로, 무릎 150, 발목 40, 허리 150이다 ✅[3].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>반사 관성에서 정한 값</th>
+<th>더 센 값</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>손발 위치 오차 (시뮬, 1,024동작)</td>
+<td>기준</td>
+<td><strong>7 % 작다</strong></td>
+<td>센 쪽이 낫다</td>
+</tr>
+<tr>
+<td>몸통 기울기 오차 (시뮬)</td>
+<td>기준</td>
+<td>8 % 크다</td>
+<td>무른 쪽이 낫다</td>
+</tr>
+<tr>
+<td>토크의 꼭대기 (시뮬)</td>
+<td>51.2 N·m</td>
+<td>57.7 N·m</td>
+<td>무른 쪽이 낫다</td>
+</tr>
+<tr>
+<td><strong>토크의 꼭대기 (실물, 웅크리기)</strong></td>
+<td><strong>54.5 N·m</strong></td>
+<td><strong>75.2 N·m</strong></td>
+<td>무른 쪽이 낫다</td>
+</tr>
+<tr>
+<td>실물 발목</td>
+<td>기준</td>
+<td>웅크린 뒤 떨림이 눈에 띄게 큼</td>
+<td>무른 쪽이 낫다</td>
+</tr>
+</tbody>
+</table></div>
+<p>손발의 자리는 센 쪽이 조금 낫고 몸통의 기울기는 무른 쪽이 낫다. 저자들은 센 쪽이 <strong>뚜렷하게 더 잘 따라 하는 것은 아니라고</strong> 정리한다. 평균 토크는 같고(4.52 대 4.53 N·m) 꼭대기만 커졌다 ✅[3].</p>
+<p>MIT의 연구는 <strong>세고 과감쇠인 조합이 실물로 가장 못 옮겨 갔다</strong>고 보고했다. 실물 시험은 로봇 팔 하나(Franka FR3)의 뻗기 과제이고, G1은 시뮬레이션뿐이다. 배우는 것 자체는 어느 세기에서도 되었다 ✅[7].</p>
+<p><strong>조심할 것:</strong> [3]은 로봇 한 기종이고, 실물은 웅크리기 한 동작을 정책마다 견준 것이다. 센 쪽은 용수철만이 아니라 <strong>감쇠와 출력 눈금도 함께</strong> 다르다. 무릎의 K_d가 6.31이 아니라 4.0이어서 같은 식으로 셈한 감쇠비는 약 1.0이다 🧮. 그러니 어느 것 때문인지 가를 수 없고, MIT가 말한 "세고 과감쇠"와 같은 경우도 아니다.</p>
+<p><strong>확인 질문:</strong> 10 Hz를 그대로 두고, 같은 모터에 감속비만 22.5에서 45로 바꾸면 이 식의 K_p는 몇 배가 되나? 50 N·m를 내려고 앞서 말해야 하는 각도는?</p>
+<details>
+
+<summary>답</summary>
+
+<p>반사 관성이 (45 ÷ 22.5)² = 4배라 K_p도 <b>4배</b>, 앞서 말하는 각도는 4분의 1인 <b>약 7°</b>. 같은 진동수를 고집하면 목표 각도가 "힘"에서 "자리"로 되돌아간다. 피하려면 진동수를 낮춰야 하고, 그만큼 관절이 굼떠진다.</p>
+</details>
+
+<hr />
+<h2 id="s13">5. 사람 동작을 따라 하기 (BeyondMimic)</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 원본의 <strong>모양은 지키고 자리는 느슨하게 좇으며</strong>, 자주 넘어지는 대목을 더 자주, 일부러 밀려 가며 연습한다.</p>
+</blockquote>
+<p><strong>그 앞의 한 걸음, 옮겨 입히기</strong>(retargeting). 사람과 로봇은 팔다리의 길이가 다르다. 그래서 사람의 움직임 기록을 로봇의 관절 각도로 먼저 바꾼다. BeyondMimic은 G1용으로 바꿔 둔 LAFAN1 기록을 썼고 ✅[1], SONIC은 GMR과 PyRoki라는 도구로 바꿨다 ✅[2]. 손에서 같은 일을 하는 이야기는 노트 <a href="hand-retarget.html">3-6</a>에 있다.</p>
+<h3 id="s14">5-1. 무엇을 보고 무엇을 내나</h3>
+<p>공개 코드에서 정책이 한 번에 보는 숫자는 <strong>160개</strong>다 🧮✅[1c].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>보는 것</th>
+<th>개수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원본의 관절 각도와 속도</td>
+<td>58</td>
+</tr>
+<tr>
+<td>원본 몸통과 내 몸통의 어긋남 (자리 3, 방향 6)</td>
+<td>9</td>
+</tr>
+<tr>
+<td>내 몸통의 속도와 도는 속도</td>
+<td>6</td>
+</tr>
+<tr>
+<td>내 관절의 각도와 속도, 바로 앞의 출력</td>
+<td>87</td>
+</tr>
+</tbody>
+</table></div>
+<p>나가는 것은 목표 각도 29개다. 신경망은 512, 256, 128칸짜리 세 층으로 작다 ✅[1c]. 실물에서는 로봇에 실린 CPU로 1 ms 안에 계산한다 ✅[1].</p>
+<h3 id="s15">5-2. 앵커 기준으로 견주기</h3>
+<p>밀리면 로봇은 원본보다 옆에 가 있다. 이때 손발을 원본의 세계 좌표로 끌어당기면 급히 되돌아가려다 넘어진다.</p>
+<p><img src="../img/notes/humanoid-balance/4_-_-_-_-561.webp" width="1280" height="671" alt="앵커 기준으로 따라 하기" loading="lazy"></p>
+<p>그래서 몸통 하나를 <strong>앵커</strong>(anchor)로 정하고, 원본을 로봇 발밑으로 옮긴 뒤(앞뒤, 옆, 도는 방향만) 나머지 몸을 견준다. 높이는 원본의 것을 그대로 쓴다 ✅[1]. 높이까지 흘려보내면 주저앉아도 잘한 것이 되기 때문이다 💭.</p>
+<h3 id="s16">5-3. 점수표는 짧다</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>점수 (공개 코드) ✅[1c]</th>
+<th>무게</th>
+<th>너그러움</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>앵커의 자리 / 방향</td>
+<td>0.5 / 0.5</td>
+<td>0.3 m / 0.4 rad</td>
+</tr>
+<tr>
+<td>몸 여러 곳의 자리 / 방향</td>
+<td>1 / 1</td>
+<td>0.3 m / 0.4 rad</td>
+</tr>
+<tr>
+<td>몸 여러 곳의 속도 / 도는 속도</td>
+<td>1 / 1</td>
+<td>1.0 m/s / 3.14 rad/s</td>
+</tr>
+<tr>
+<td>벌점: 출력이 급히 바뀜 / 관절 끝에 닿음 / 엉뚱한 곳이 땅에 닿음</td>
+<td>−0.1 / −10 / −0.1</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>점수는 e^(−오차² ÷ 너그러움²)이다. 10 cm 어긋나면 0.89, 30 cm면 0.37점이다 🧮. <strong>걸음걸이, 발 드는 높이, 균형에 대한 점수가 없다.</strong> LimX Oli의 걷기 코드에는 걸음 박자, 발 드는 높이 10 cm, 살아 있기가 모두 점수로 들어 있다 ✅[4]. 원본이 있으면 그것이 답을 주므로 따로 적을 필요가 없다 💭.</p>
+<p><strong>판을 끝내는 조건</strong>도 짧다. 몸통이나 손발의 <strong>높이</strong>가 원본과 25 cm 넘게 다르거나, 몸통의 기울기가 <strong>원본과</strong> 크게 다르면 끝난다 ✅[1c]. 기운 것 자체가 아니라 원본과의 차이다. 그래서 옆돌기도 배울 수 있다.</p>
+<h3 id="s17">5-4. 어려운 대목을 더 연습하기</h3>
+<p>3분짜리 춤에 2초짜리 옆돌기가 하나 있다고 하자(설명용 예). 고루 연습하면 옆돌기는 거의 못 해 본다. 그래서 동작을 1초 칸으로 나누고 <strong>많이 실패한 칸에서 더 자주 시작한다</strong>(적응 표본 추출, adaptive sampling).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>동작</th>
+<th>있을 때</th>
+<th>없을 때</th>
+<th>✅[1] 표 II</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>호날두 세리머니</td>
+<td>1,500번</td>
+<td>3,000번</td>
+<td>배우기까지의 반복 수</td>
+</tr>
+<tr>
+<td>한 발로 제비 자세</td>
+<td>1,800번</td>
+<td>2,800번</td>
+<td></td>
+</tr>
+<tr>
+<td>춤 1</td>
+<td>8,000번</td>
+<td><strong>실패</strong> (옆돌기)</td>
+<td></td>
+</tr>
+<tr>
+<td>춤 2</td>
+<td>9,000번</td>
+<td><strong>실패</strong> (뛰어 돌기)</td>
+<td></td>
+</tr>
+<tr>
+<td>싸움 동작</td>
+<td>10,000번</td>
+<td><strong>실패</strong> (균형)</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s18">5-5. 일부러 밀면서 가르친다</h3>
+<p>배우는 동안 시뮬레이션은 <strong>1~3초마다 몸을 갑자기 민다</strong> ✅[1c].</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>흔드는 것 (공개 코드)</th>
+<th>크기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>미는 속도 앞뒤·옆 / 위아래</td>
+<td>±0.5 / ±0.2 m/s</td>
+</tr>
+<tr>
+<td>도는 속도 앞뒤·옆 기울기 / 방향</td>
+<td>±0.52 / ±0.78 rad/s</td>
+</tr>
+<tr>
+<td>바닥 마찰 (멈춰 있을 때)</td>
+<td>0.3~1.6</td>
+</tr>
+<tr>
+<td>윗몸 무게중심의 자리</td>
+<td>앞뒤 ±2.5 cm, 옆과 위아래 ±5 cm</td>
+</tr>
+<tr>
+<td>관절의 영점</td>
+<td>±0.01 rad</td>
+</tr>
+<tr>
+<td>센서</td>
+<td>잡음을 더함</td>
+</tr>
+</tbody>
+</table></div>
+<p>3-2에서 셈한 발목의 한계는 0.34 m/s였다. <strong>0.5 m/s로 밀면 발목만으로는 못 버티니 발을 내딛는 법까지 배워야 한다</strong> 💭. SONIC도 같은 크기로 민다 ✅[2]. "왜 안 넘어지나"의 답은 둘이다. 원본을 따라 하려면 서 있어야 하고, 밀려도 따라 하게 가르쳤다.</p>
+<h3 id="s19">5-6. 실물에서 한 것과 안 한 것 [1]</h3>
+<ul>
+<li>40개 원본(하나에 몇 분) 가운데 25개를 골라 다른 시뮬레이터에서 모두 끝까지 해냈다.</li>
+<li><strong>실물은 29대목</strong>이다. 시험장이 좁아 어려운 대목을 골랐다고 적었다. 전체를 무작위로 시험한 것이 아니다.</li>
+<li><strong>동작을 얼마나 정확히 따라 했는지 mm로 적은 값이 없다.</strong> 몇 번 시도했는지도 대부분 적지 않았다.</li>
+<li>실패는 주로 <strong>내 몸이 어디 있는지 잘못 알 때</strong>(상태 추정의 흐름) 났다. 바닥에서 일어날 때가 그렇다. 발만 땅에 닿는다는 가정이 깨지기 때문이다.</li>
+<li>정책 하나가 동작 하나(또는 한 묶음)를 배운다. 논문의 뒷부분은 이 기술들을 확산 모델(diffusion)로 묶어 조이스틱 따라가기 같은 새 일을 시키는데, 이 노트에서는 뺐다.</li>
+</ul>
+<hr />
+<h2 id="s20">6. 하나로 모두 따라 하기 (SONIC)</h2>
+<blockquote>
+<p><strong>한 문장:</strong> 같은 관절 용수철과 거의 같은 점수표 위에서 <strong>데이터와 신경망과 계산을 크게 키우고</strong> 앞날과 지난날을 더 보게 해, 처음 보는 동작까지 따라 하게 했다.</p>
+</blockquote>
+<h3 id="s21">6-1. 무엇이 커졌나</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>BeyondMimic (공개 코드)</th>
+<th>SONIC ✅[2]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배운 동작</td>
+<td>원본마다 정책 하나</td>
+<td><strong>611시간</strong>, 1초 50장으로 <strong>1억 장</strong>이 넘는다</td>
+</tr>
+<tr>
+<td>신경망</td>
+<td>세 층 512·256·128</td>
+<td>120만~<strong>4,200만</strong> 개</td>
+</tr>
+<tr>
+<td>계산</td>
+<td>적지 않음</td>
+<td>GPU 128장으로 7일, 약 2만 1천 GPU시간</td>
+</tr>
+<tr>
+<td>앞날을 보는 폭</td>
+<td>지금 한 장</td>
+<td>앞으로 10장. 로봇 동작은 0.1초 간격이라 1초 앞까지</td>
+</tr>
+<tr>
+<td>지난날을 보는 폭</td>
+<td>바로 앞의 출력</td>
+<td>10칸</td>
+</tr>
+<tr>
+<td>관절 용수철</td>
+<td>10 Hz, 감쇠비 2</td>
+<td><strong>같다</strong> ✅[2c]</td>
+</tr>
+<tr>
+<td>점수표</td>
+<td>여섯 항목, 모두 더해 5점</td>
+<td>그 여섯에 머리, 손목, 발목의 자리(무게 2)를 더함. 머리와 손목의 떨림, 발목의 급한 움직임에 작은 벌점</td>
+</tr>
+<tr>
+<td>구조</td>
+<td>층을 쌓은 신경망 하나</td>
+<td>로봇, 사람, 섞인 명령을 같은 토큰으로 바꾼 뒤 관절로 푸는 구조</td>
+</tr>
+</tbody>
+</table></div>
+<p>611 [시간] × 3,600 [초] × 50 [장] = 1억 998만 장으로 맞는다 🧮.</p>
+<p>원래 700시간에서 계단 오르기, 앉기처럼 평지의 로봇이 할 수 없는 것을 빼고 611시간이 남았다 ✅[2].</p>
+<h3 id="s22">6-2. 결과와 읽는 법</h3>
+<p><img src="../img/notes/humanoid-balance/5_SONIC_-_-_-562.webp" width="1280" height="659" alt="SONIC 성공률과 발 오차" loading="lazy"></p>
+<ul>
+<li><strong>시뮬레이션, 처음 보는 동작:</strong> 성공률 98.5 %, 오차 23.7 mm. BeyondMimic의 방식은 82.0 %, 40.9 mm였다. 오차가 42 % 준다 ✅[2]. <strong>방법의 우열로 읽지 않는다.</strong> 견준 방법들은 더 작은 다른 데이터(LaFAN)로 배웠고, 저자들도 데이터와 규모의 차이를 주로 보인 것이라고 적었다. BeyondMimic은 원래 동작마다 따로 배우는 방법이다.</li>
+<li><strong>신경망을 키우면:</strong> 120만 개 98.0 %, 27.7 mm → 4,200만 개 99.6 %, 23.8 mm ✅[2]. (위 줄은 MuJoCo, 이 줄은 Isaac Lab에서 잰 값이라 조금 다르다.) 작은 것도 이미 잘한다. 키운 몫은 끝의 몇 %다 💭.</li>
+<li><strong>실물:</strong> 124동작을 <strong>한 번씩</strong> 해서 123번 성공했다 ✅[2]. 95 % 구간(Clopper-Pearson)은 95.6~99.98 %다 🧮.</li>
+<li><strong>발이 가장 어긋난다:</strong> 시뮬 29.0 → 실물 53.7 mm. 윗몸은 21.8 → 22.2로 거의 같다 ✅[2]. 저자들은 실제 바닥에서 발을 정확히 놓기 어렵다고 설명한다. 땅과 만나는 층(지도의 마)이 시뮬과 실제가 가장 다른 곳이다 💭.</li>
+</ul>
+<p><strong>"성공"의 뜻을 보자.</strong> 몸통이나 손발의 <strong>높이</strong>가 원본과 25 cm 넘게 어긋나지 않으면 성공이다 ✅[2]. 옆으로 얼마나 흘러갔는지는 여기 들어가지 않는다. 또 mm로 적힌 오차는 몸통을 기준으로 잰 값(MPJPE-L)이라 방 안의 자리 오차가 아니다.</p>
+<h3 id="s23">6-3. 저자가 적은 한계와 반대쪽 소식</h3>
+<ul>
+<li>오래 쓸 때의 <strong>안전과 에너지를 따로 다루지 않았다</strong>. 아주 격한 동작에서는 균형을 잃을 수 있다 ✅[2].</li>
+<li>물건 옮기기와 묶으면 숫자가 내려간다. 온몸을 쓰는 과제의 성공률은 60~95 %였다(과제마다 10~20번) ✅[2].</li>
+<li><strong>꼭 2만 GPU시간이 필요한가?</strong> BeyondMimic 저자들이 2026년 10월에 낸 SuperMimic은 GPU 한 장으로 3시간 배워 12만 9,514동작 중 25개만 실패했고, GPU 128장으로 7일 배운 방식은 179개를 실패했다고 적었다. 두 장으로 9.8시간이면 실패가 없었다고도 한다 ✅[8] (초록만 봄, 심사 전, 시뮬레이션의 값). 맞다면 계산량보다 <strong>배우는 방법</strong>이 더 중요했다는 뜻이 된다 💭.</li>
+</ul>
+<hr />
+<h2 id="s24">7. 이 몸을 많이 만들 때의 병목: 하모닉 드라이브</h2>
+<p>여기서 다루는 문답은 <strong>2026년 12월 3일 테슬라 주주총회</strong>의 것이다. 세 곳의 기록을 견줬다 [9][10][11]. 영상은 직접 보지 않았다.</p>
+<h3 id="s25">7-1. 무엇을 묻고 무엇을 답했나</h3>
+<ul>
+<li><strong>Scott Walter</strong> (로봇 공학자, 질문자): 옵티머스를 늘리는 속도는 가장 느린 부품이 정한다고 했는데, 하모닉 드라이브와 롤러 스크류가 그 부품인 것 같다. 100만 대에 하모닉 드라이브 약 1,400만 개가 들고, 세계 생산을 모두 합친 것의 <strong>여섯 배쯤</strong>이다. 기존 공정을 늘리나, 만드는 법을 새로 짜나?</li>
+<li><strong>머스크:</strong> "You are correctly describing the difficulty of the problem." 둘 다 한다고 답했다. 다듬어진 공정은 늘리고, 기어는 새로 만드는 법을 찾아 어떤 것은 <strong>열 배 넘게 효율적</strong>이라고 했다. 기어에는 마이크론 단위의 정확도가 필요하고, 만드는 기계도 거의 다 테슬라가 설계했다고 했다.</li>
+</ul>
+<h3 id="s26">7-2. 문답을 정리한 글을 하나씩 맞춰 보기</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>정리한 글의 말</th>
+<th>판정</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,400만 개와 6배는 질문자의 말이고, 머스크는 숫자를 확인하지 않았다</td>
+<td><strong>맞다</strong></td>
+<td>세 기록 모두 [9][10][11]</td>
+</tr>
+<tr>
+<td>머스크가 "모자라서 직접 만든다"고 잘라 말한 것은 아니다</td>
+<td><strong>맞다</strong></td>
+<td>하모닉 드라이브라는 이름도, 공급이 모자란다는 말도 답에 없다 [11]</td>
+</tr>
+<tr>
+<td>롤러 스크류는 따로 언급하지 않았다</td>
+<td><strong>맞다</strong></td>
+<td>[11]</td>
+</tr>
+<tr>
+<td>공급이 모자라 직접 만든다고 한 것은 AI 칩이고 Terafab이 필수라고 했다</td>
+<td><strong>맞다</strong></td>
+<td>지금의 반도체 공급망은 장기적으로 옵티머스를 늘릴 만큼 칩을 대지 못한다고 했다 [10][11]</td>
+</tr>
+<tr>
+<td>독일 연방카르텔청이 12월 23일 EMAG 일부 자산의 인수를 승인했다</td>
+<td><strong>맞다</strong></td>
+<td>그 기관의 보도자료. 정밀 공작기계, 전해 가공과 레이저 가공 기계, 지식재산, 인력 ✅[12]</td>
+</tr>
+<tr>
+<td>(질문 속) EMAG “인수”</td>
+<td><strong>그때는 아직</strong></td>
+<td>12월 3일은 심사 중이었다. 승인은 20일 뒤다. 거래가 끝났는지는 확인하지 못했다 ❓</td>
+</tr>
+<tr>
+<td><strong>한 대에 14개</strong></td>
+<td><strong>옛 설계로는 그럴듯하다</strong></td>
+<td>아래 7-3</td>
+</tr>
+<tr>
+<td><strong>세계 생산의 6배</strong></td>
+<td><strong>생산량으로는 맞고, 생산 능력으로는 2~3배다</strong></td>
+<td>아래 7-3</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>테슬라는 그 기계로 무엇을 만드나.</strong> 카르텔청은 테슬라가 이런 기계를 자기 제품의 부품을 만드는 데 쓰며, 그 가운데 <strong>휴머노이드 로봇 생산</strong>이 있다고 적었다 ✅[12]. 하모닉 드라이브라는 말은 없다. 테슬라가 직접 낸 발표는 찾지 못했다 ❓.</p>
+<p><strong>하모닉이 가장 느린 부품이라는 것은 질문자의 생각이다.</strong> 머스크는 어려움이 크다는 데는 동의했지만 부품을 짚지 않았다. 10월 21일 실적 발표에서는 아직 설계가 바뀌는 곳이 <strong>주로 손, 특히 손가락</strong>이라고 답했고, 옵티머스 담당자는 손에 들어가는 특별한 기어 몇 개가 전력 소비와 신뢰성의 짐을 지고 있다고 했다 🟡[13].</p>
+<h3 id="s27">7-3. 14개와 6배는 맞나</h3>
+<p><strong>14개.</strong> 2022년 테슬라 AI Day에서 회사는 구동기가 28개이고 종류는 여섯(회전 셋, 직선 셋)이며, <strong>회전 구동기의 감속기는 파동 기어(strain wave gear)</strong>, 곧 하모닉 드라이브라고 말했다 ✅[14]. 회전 14개와 직선 14개로 나뉜다는 것은 증권사와 매체의 정리다 🟡[15][16]. <strong>3세대의 개수와 감속기 종류를 테슬라가 밝힌 것은 찾지 못했다</strong> ❓. 확인되지 않은 정리만 있다. 손의 기어는 이 셈에 들어 있지 않다.</p>
+<p><strong>6배.</strong> 질문자는 출처를 말하지 않았다. 무엇으로 나누느냐에 따라 배수가 이렇게 달라진다 🧮.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>나누는 값</th>
+<th>한 해 개수</th>
+<th>100만 대의 수요는</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세계 <strong>생산량</strong> 2025년 🟡[18]</td>
+<td>241만</td>
+<td><strong>5.8배</strong></td>
+</tr>
+<tr>
+<td>세계 판매량 2025년 🟡[19]</td>
+<td>245.4만</td>
+<td><strong>5.7배</strong></td>
+</tr>
+<tr>
+<td>세계 생산 <strong>능력</strong> 2024년 🟡[17]</td>
+<td>489.7만</td>
+<td>2.9배</td>
+</tr>
+<tr>
+<td>세계 생산 능력 2025년 예상 🟡[17]</td>
+<td>600만</td>
+<td>2.3배</td>
+</tr>
+<tr>
+<td>공업용 로봇이 쓴 양 2024년 🟡[17]</td>
+<td>121.9만</td>
+<td>11.5배</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>만든 양으로 보면 6배가 맞고, 지금 있는 설비를 다 돌린다고 보면 2~3배다.</strong> 설비가 노는 것도 사실이다. 일본 하모닉드라이브의 사장은 2025년 11월에 국내 공장이 능력의 절반에 이를까 말까 한다고 말했다 ✅[20]. 다만 생산량과 판매량은 유료 보고서를 알리는 글의 값이라 어떻게 셌는지 모른다.</p>
+<p>머스크가 말한 1,000만 대라면 1억 4천만 개다. 생산량으로는 58배, 설비로도 20배가 넘는다 🧮.</p>
+<p><img src="../img/notes/humanoid-balance/6_-_-_-_-563.webp" width="1280" height="590" alt="하모닉 드라이브 수요와 강성" loading="lazy"></p>
+<h3 id="s28">7-4. 전신 제어는 감속기에게 무엇을 요구하나</h3>
+<p>여기가 4절과 만나는 곳이다. 4-2의 식에서 <strong>진동수를 그대로 두고</strong> 감속기만 바꿔 넣어 본다 🧮.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절</th>
+<th>반사 관성 [kg·m²]</th>
+<th>식이 주는 K_p</th>
+<th>50 N·m에 앞서 말할 각도</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1 무릎 (2단 유성)</td>
+<td>0.0251</td>
+<td>99</td>
+<td>29°</td>
+</tr>
+<tr>
+<td>LimX Oli 무릎 (25:1, 5 Hz)</td>
+<td>0.141</td>
+<td>139</td>
+<td>21°</td>
+</tr>
+<tr>
+<td>하모닉 50:1 (eRob 90T)</td>
+<td>0.37</td>
+<td>1,451</td>
+<td>2°</td>
+</tr>
+<tr>
+<td><strong>하모닉 100:1</strong> (eRob 90T)</td>
+<td><strong>1.47</strong></td>
+<td><strong>5,803</strong></td>
+<td><strong>0.5°</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>(Oli만 회사 코드의 5 Hz로 셈했다. 10 Hz면 558이다. eRob의 관성은 2-5에서 쓴 입력 관성 1.47 × 10⁻⁴ [kg·m²]에 감속비의 제곱을 곱했다. 여기에 모터의 회전자가 들었는지는 확인하지 못했고, 안 들었다면 실제는 더 크다.)</p>
+<p>10 Hz를 고집하면 하모닉 100:1에서는 목표 각도가 다시 <strong>자리</strong>가 된다. 진동수를 낮추면 K_p도 내려간다. 5 Hz면 1,451, G1과 같은 99로 두려면 1.3 Hz다. <strong>못 하는 것이 아니라 값을 치른다.</strong> 관절이 굼떠지고, 땅을 디딜 때의 충격은 반사 관성을 따라 커지고(2-5의 3-5절), 기어의 마찰 때문에 말한 토크가 그대로 나오지 않는다.</p>
+<p><strong>반례도 있다.</strong> 감속비가 높고 거꾸로 잘 돌지 않는 휴머노이드 HRP-5P는 무른 관절 용수철 위의 강화학습 정책으로 실제로 걸었다. 저자들이 꼽은 걸림돌은 토크가 말한 대로 나오지 않는 것이었고, 모터 전류를 정책에게 되먹여 풀었다 ✅[21]. 감속기의 이름이 하모닉인지는 적혀 있지 않다.</p>
+<p>그래도 격한 전신 동작의 지금 결과는 낮은 감속비에서 나왔다. BeyondMimic, SONIC, [3]은 모두 G1이다. BeyondMimic을 이어받은 공개 코드 mjlab은 Unitree의 사양이라며 <strong>모터 네 종류를 모두 2단 유성 감속기로</strong> 적었다 ✅[23]. 발목과 허리 둘은 모터 두 개가 링크로 민다.</p>
+<p><strong>코드의 관성은 감속비에서 정말 나온다</strong> 🧮✅[23].</p>
+<ul>
+<li>7520_22 모터(무릎): 4.5 × 5 = <strong>22.5:1</strong>, 반사 관성 0.0251</li>
+<li>7520_14 모터(엉덩이 앞뒤): 4.5 × (1 + 48 ÷ 22) = <strong>14.3:1</strong>, 반사 관성 0.0102</li>
+<li>감속비의 비를 제곱하면 (22.5 ÷ 14.3)² = <strong>2.47</strong>, 관성의 비도 0.0251 ÷ 0.0102 = <strong>2.47</strong>이다. N² 법칙이 그대로 보인다.</li>
+</ul>
+<p><strong>그러면 옵티머스는 왜 하모닉을 쓰나</strong> 💭. 팔과 몸통처럼 천천히, 정확히, 무겁게 드는 자리에는 하모닉이 낫다(2-5의 3-3절). 2022년 설계는 회전 구동기와 함께 직선 구동기를 썼고 ✅[14], 14개씩 반반으로 정리된다 🟡[16]. 어느 관절에 무엇을 쓰는지 3세대는 모른다 ❓.</p>
+<h3 id="s29">7-5. 그래서 왜 병목인가</h3>
+<ol type="1">
+<li><strong>개수가 대수에 곱해진다.</strong> 공업용 로봇 팔은 관절이 6개 안팎이다. 휴머노이드는 한 대에 수십 개다.</li>
+<li><strong>만들기가 어렵다.</strong> 하모닉의 얇은 컵(flexspline)은 벽이 1 mm보다 얇고 이가 100~400개다. EMAG은 컵의 흔들림(runout)을 5 µm 아래로, 파동 발생기의 동심도와 대칭을 3 µm 안으로 맞춘다고 적었다 ✅(회사 주장)[22]. 머스크가 마이크론을 말한 까닭과 통한다.</li>
+<li><strong>약한 곳이 정해져 있다.</strong> 얇은 컵은 큰 충격에 이가 튀고(2-5의 3-1절), 수명은 파동 발생기의 베어링이 정한다(2-5의 4절). 아무렇게나 빨리 만들 수 없다.</li>
+</ol>
+<p><strong>빠져나가는 길은 셋이다</strong> 💭.</p>
+<ul>
+<li><strong>늘리기:</strong> 기계를 더 산다. 그런데 기계를 만드는 회사도 몇 안 된다. 기계 회사의 자산을 사는 일이 여기에 놓인다.</li>
+<li><strong>새로 만들기:</strong> 공정을 바꾼다. 머스크가 말한 열 배가 이것이다. 지금의 기어 제조법보다 어떤 경우에는 열 배 넘게 효율적이라고 했는데, 어느 기어인지, 효율이 시간인지 값인지 수율인지는 말하지 않았다 ❓.</li>
+<li><strong>덜 쓰기:</strong> 설계를 바꾼다. G1과 Oli의 다리처럼 낮은 감속비의 유성 기어로 간다. 유성도 잘 깎아야 하지만 컵이 휘지 않는다. 대신 가만히 버틸 때 뜨거워진다(2-5의 8절).</li>
+</ul>
+<p><strong>한 줄로:</strong> 하모닉 1,400만 개는 휴머노이드의 숙명이 아니라 <strong>옵티머스의 한 설계에 100만을 곱한 값</strong>이다. 감속기를 고르는 일은 공급망의 문제이면서, <strong>제어가 고를 수 있는 폭</strong>을 정하는 문제다.</p>
+<p><strong>확인 질문:</strong> 어떤 회사가 "하모닉 드라이브를 절반으로 줄였다"고 발표했다. 전신 제어를 아는 사람이라면 무엇을 물어야 하나?</p>
+<details>
+
+<summary>답</summary>
+
+<p>(1) 어느 관절에서 뺐나. 다리면 충격과 힘 제어에 이롭고, 팔이면 정확도를 어떻게 메우는지 묻는다. (2) 대신 무엇을 썼고 감속비와 반사 관성은 얼마인가. (3) 그 관절의 연속 토크는 얼마인가. 낮은 감속비는 열로 값을 치른다.</p>
+</details>
+
+<hr />
+<h2 id="s30">8. LimX Oli의 코드를 이 노트로 읽기</h2>
+<p>LimX가 공개한 걷기 학습 코드 ✅[4]를 4-2의 두 식과 맞춰 보았다 🧮.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>관절</th>
+<th>식에 넣은 관성</th>
+<th>K_p (5 Hz)</th>
+<th>코드의 출력 눈금</th>
+<th>0.25 × 토크 ÷ K_p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>다리</td>
+<td>0.1413</td>
+<td>139.4</td>
+<td>0.2511</td>
+<td>0.25 × <strong>140</strong> ÷ 139.4 = 0.2511</td>
+</tr>
+<tr>
+<td>발목, 허리</td>
+<td>0.0949</td>
+<td>93.7</td>
+<td>0.1121</td>
+<td>0.25 × <strong>42</strong> ÷ 93.7 = 0.1121</td>
+</tr>
+<tr>
+<td>어깨, 팔꿈치</td>
+<td>0.0887</td>
+<td>87.5</td>
+<td>0.1200</td>
+<td>0.25 × 42 ÷ 87.5 = 0.1200</td>
+</tr>
+<tr>
+<td>손목, 머리</td>
+<td>0.0153</td>
+<td>15.1</td>
+<td>0.3141</td>
+<td>0.25 × 19 ÷ 15.1 = 0.3141</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>넷 다 소수 넷째 자리까지 맞는다.</strong> 용수철의 식만이 아니라 <strong>출력 눈금의 0.25도 같다.</strong> LimX가 어디서 가져왔는지는 적혀 있지 않다.</p>
+<p><strong>다른 점 셋</strong></p>
+<ul>
+<li>진동수가 10이 아니라 <strong>5 Hz</strong>다. 관성이 G1의 5.6배라서 10 Hz면 K_p가 558까지 오른다 🧮. 무르게 두려고 낮춘 것으로 보인다 💭.</li>
+<li>동작 따라 하기가 아니라 <strong>속도 명령 걷기</strong>다. 그래서 걸음 박자와 발 높이를 점수로 적었다.</li>
+<li>발목과 허리는 식에 0.0949를 넣고 시뮬레이션에는 0.1846을 넣는다. 거의 두 배(1.94)다. 모터 둘이 나란히 미는 관절에서 식에는 하나만 넣었을 가능성이 있다 💭❓. 발목의 토크 한계도 눈금에는 42, 시뮬에는 80이 들어 있다. 다만 허리를 좌우로 돌리는 관절은 시뮬도 42인데 관성은 같은 0.1846이라, 이 짐작만으로는 다 설명되지 않는다. G1의 코드는 모터 둘이면 관성도 둘로 센다 ✅[1c].</li>
+</ul>
+<p>2-5에 적힌 무릎의 0.159와 여기의 0.141이 왜 다른지는 풀지 못했다 ❓.</p>
+<hr />
+<h2 id="s31">9. 같은 것과 다른 것</h2>
+<p><strong>이름만 다른 같은 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>이것이</th>
+<th>이런 얼굴로도 나온다</th>
+<th>알아보는 단서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>캡처 포인트</td>
+<td>extrapolated center of mass(걷기 연구), DCM(divergent component of motion)</td>
+<td>자리 + 속도 ÷ √(g÷z)</td>
+</tr>
+<tr>
+<td>반사 관성</td>
+<td>시뮬레이터의 armature</td>
+<td>감속비의 제곱을 곱하나</td>
+</tr>
+<tr>
+<td>목표 각도로 힘 내기</td>
+<td>임피던스 제어, 펜 돌리는 로봇 손의 앞당긴 엄지 명령, 사람이 무거운 문을 밀 때 문 너머를 겨누는 것</td>
+<td>목표와 실제가 일부러 어긋나 있나</td>
+</tr>
+<tr>
+<td>적응 표본 추출</td>
+<td>틀린 문제를 더 푸는 오답 노트</td>
+<td>실패가 많은 곳에서 더 시작하나</td>
+</tr>
+<tr>
+<td>자주 고쳐서 세우기</td>
+<td>손바닥의 빗자루, 자전거</td>
+<td>가만히 두면 넘어지나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>닮았지만 다른 것</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>A</th>
+<th>B</th>
+<th>가르는 질문</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>무게중심</td>
+<td>압력 중심</td>
+<td>몸의 점인가, 발바닥의 점인가</td>
+</tr>
+<tr>
+<td>압력 중심</td>
+<td>캡처 포인트</td>
+<td>지금 누르는 곳인가, 눌러야 할 곳인가</td>
+</tr>
+<tr>
+<td>목표 각도를 50 Hz로 고치기</td>
+<td>같은 명령을 500 Hz로 다시 보내기</td>
+<td>새 말을 하나, 같은 말을 되풀이하나</td>
+</tr>
+<tr>
+<td>BeyondMimic의 앞부분</td>
+<td>SONIC</td>
+<td>원본마다 정책 하나인가, 모두에 하나인가</td>
+</tr>
+<tr>
+<td>성공률</td>
+<td>정확도</td>
+<td>안 넘어졌나, 얼마나 똑같나</td>
+</tr>
+<tr>
+<td>생산 능력</td>
+<td>생산량</td>
+<td>만들 수 있나, 만들었나</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>흔한 오해</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>✗</th>
+<th>✓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>로봇이 사람 동작을 외워서 튼다</td>
+<td>원본은 악보다. 매 순간 몸의 상태를 보고 힘을 새로 정한다</td>
+</tr>
+<tr>
+<td>과감쇠로 정했으니 출렁이지 않는다</td>
+<td>모터만 셈한 값이다. 다리까지 넣으면 엉덩이의 감쇠비는 0.22다</td>
+</tr>
+<tr>
+<td>춤을 추니 일도 한다</td>
+<td>이 논문들은 평지의 동작이다. 물건 과제의 성공률은 60~95 %다</td>
+</tr>
+<tr>
+<td>영상이 부드러우면 정확하다</td>
+<td>성공은 높이 25 cm 안이라는 뜻이다</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s32">10. 스스로 설명하기</h2>
+<p><strong>답을 적지 않은 물음 둘</strong></p>
+<ol type="1">
+<li>로봇이 등에 10 kg 배낭을 메면 ω₀, 발목에서 넘어뜨리는 강성, 발을 떼지 않는 한계는 각각 어떻게 바뀌나? 배낭을 가슴에 메면?</li>
+<li>앵커를 몸통이 아니라 <strong>왼손</strong>으로 정하면 무엇이 쉬워지고 무엇이 무너지나? 그런 선택이 맞는 일은 무엇일까?</li>
+</ol>
+<p><strong>손으로 해 볼 셈</strong></p>
+<ul>
+<li>Oli가 서 있을 때의 발목: 질량 55 kg, 발목에서 무게중심까지 0.85 m로 가정하면 넘어뜨리는 강성은? 두 발목의 K_p(하나에 93.7)로 버티나?</li>
+</ul>
+<details>
+
+<summary>답</summary>
+
+<p>55 × 9.81 × 0.85 = <b>459 N·m/rad</b>. 두 발목은 187 N·m/rad. <b>못 버틴다.</b> G1과 마찬가지로 정책이 계속 고쳐야 한다. 높이 0.85 m는 가정이다.</p>
+</details>
+
+<p><strong>그리면서 말해 보기:</strong> 옆에서 본 로봇 하나를 그리고 무게중심, 압력 중심, 캡처 포인트를 찍는다. 앞으로 밀린 순간부터 발을 내딛기까지 세 점이 움직이는 차례를 말한다.</p>
+<h2 id="s33">11. 회사 사람에게 물어볼 것</h2>
+<ol type="1">
+<li><strong>LimX:</strong> Oli의 걷기에서 고유 진동수를 5 Hz로 정한 까닭은 무엇입니까? 발목은 왜 두 관성 값이 다릅니까? En: Why 5 Hz for the PD natural frequency on Oli, and why does the ankle use two different armature values? 中: Oli的PD自然频率(zìrán pínlǜ)为什么选5赫兹(hèzī)？踝关节(huái guānjié)为什么用两个不同的转子惯量(zhuǎnzǐ guànliàng)？</li>
+<li><strong>LimX:</strong> 동작 따라 하기 정책도 같은 관절 이득을 씁니까, 과제마다 바꿉니까?</li>
+<li><strong>ZeroErr:</strong> 하모닉 관절을 다리에 쓰는 고객은 충격과 힘 제어를 어떻게 풉니까? 비 50보다 낮은 모델의 수요가 있습니까? 中: 客户把谐波(xiébō)关节用在腿上时，怎么解决冲击(chōngjī)和力控(lìkòng)问题？</li>
+</ol>
+<h2 id="s34">12. 일부러 뺀 것과 확인하지 못한 것</h2>
+<p><strong>뺀 것:</strong> 카메라로 지형을 보고 넘기, 물건 들고 걷기, 모형 기반 제어(MPC), BeyondMimic의 확산 모델, SONIC의 원격 조종과 토큰, 오래 쓸 때의 열</p>
+<p><strong>확인하지 못한 것</strong> ❓</p>
+<ul>
+<li><em>Science Robotics</em>에 실린 최종본. 두 중심 논문은 arXiv판을 읽기 도구로 봤다. 게재 사실은 확인했다.</li>
+<li>이 흐름의 종설(Gu 외, 2026)은 초록만 봤고 이 노트의 숫자에 쓰지 않았다.</li>
+<li>SONIC이 실물에서 실패한 한 동작이 무엇이었는지. 데이터와 계산을 키운 효과의 중간값도 글로는 읽히지 않았다.</li>
+<li>주주총회 영상 자체. 기록 세 벌로 확인했다.</li>
+<li>옵티머스 3세대의 구동기 수와 감속기, 머스크의 "열 배"가 어느 기어의 무엇인지, EMAG 거래의 완료</li>
+<li>세계 하모닉 생산량의 공식 통계. 조사기관의 값만 있다</li>
+</ul>
+<p><strong>모의의 전제</strong> 🧮</p>
+<ul>
+<li>모형은 NVIDIA 저장소의 G1 29관절 파일(35.1 kg)에서 겉모양만 뺀 것. MuJoCo 4.2.0, 2 ms 간격, 토크 한계 적용, 상태를 완벽히 안다고 둠, 지연과 잡음 없음</li>
+<li>되먹임: 압력 중심의 목표 = ξ + k(ξ − 처음 자리)를 발 안으로 자르고, 그때 필요한 관절 토크를 정역학으로 구해 목표 각도로 바꿈. 그림 2는 k = 1. 세기 k에 따라 결과가 달라져 3-3에 두 경우를 적었다</li>
+<li>발목과 정역학만 쓰고 윗몸을 숙이거나 발을 내딛지는 않음</li>
+<li><strong>이것은 BeyondMimic이나 SONIC의 정책이 아니다.</strong> 같은 용수철 위에서 균형의 원리를 보이려는 가장 단순한 제어다.</li>
+</ul>
+<h2 id="s35">13. 출처 (2027-01-01에 읽음)</h2>
+<ol type="1">
+<li>Liao 외, <em>BeyondMimic</em> (버클리, 스탠퍼드), arXiv 2508.08241v4, 본문: <a href="https://arxiv.org/pdf/2508.08241v4">https://arxiv.org/pdf/2508.08241v4</a> · 게재본 <a href="https://doi.org/10.1126/scirobotics.adx8924">https://doi.org/10.1126/scirobotics.adx8924</a>
+<ul>
+<li>1c. 공개 코드(g1.py, tracking_env_cfg.py, commands.py): <a href="https://github.com/HybridRobotics/whole_body_tracking">https://github.com/HybridRobotics/whole_body_tracking</a></li>
+</ul></li>
+<li>Luo 외, <em>SONIC</em> (NVIDIA), arXiv 2511.07820, 본문과 부록: <a href="https://arxiv.org/pdf/2511.07820">https://arxiv.org/pdf/2511.07820</a> · 게재본 <a href="https://doi.org/10.1126/scirobotics.aed4592">https://doi.org/10.1126/scirobotics.aed4592</a>
+<ul>
+<li>2c. 공개 코드(policy_parameters.hpp, g1.py, base_env.yaml): <a href="https://github.com/NVlabs/GR00T-WholeBodyControl">https://github.com/NVlabs/GR00T-WholeBodyControl</a></li>
+</ul></li>
+<li>Amadio, Mingo Hoffman, <em>What Matters in Humanoid General Motion Tracking?</em> (Inria), arXiv 2607.19903, 본문, 심사 전: <a href="https://arxiv.org/html/2607.19903v1">https://arxiv.org/html/2607.19903v1</a></li>
+<li>LimX Oli 걷기 학습 코드(2026-12-03 판): <a href="https://github.com/limxdynamics/humanoid-rl-isaaclab">https://github.com/limxdynamics/humanoid-rl-isaaclab</a></li>
+<li>Koolen 외, <em>Capturability-based analysis and control of legged locomotion</em> (2012, IJRR). 학위논문에 실린 2011년 투고본으로 봄: <a href="https://repository.tudelft.nl/file/File_412c4cb3-ff94-4055-a4cb-bfc62317efdd?preview=1">https://repository.tudelft.nl/file/File_412c4cb3-ff94-4055-a4cb-bfc62317efdd?preview=1</a></li>
+<li>Hu 외, <em>What Matters for Sim-to-Real Locomotion on Your Newly Built Humanoid</em> (Menlo Research), 심사 전, 앞부분만 봄: <a href="https://arxiv.org/html/2612.03747v1">https://arxiv.org/html/2612.03747v1</a></li>
+<li>Bronars, Park, Agrawal, <em>Tune to Learn</em> (MIT), 본문: <a href="https://younghyopark.me/tune-to-learn/static/assets/arxiv__tune_to_learn.pdf">https://younghyopark.me/tune-to-learn/static/assets/arxiv__tune_to_learn.pdf</a></li>
+<li>Liao 외, <em>SuperMimic</em>, 초록, 심사 전: <a href="https://arxiv.org/abs/2610.28480">https://arxiv.org/abs/2610.28480</a></li>
+<li>주주총회 기록 (Tesla North): <a href="https://teslanorth.com/2026/12/03/tesla-2026-shareholder-meeting-transcript-what-elon-musk-said/">https://teslanorth.com/2026/12/03/tesla-2026-shareholder-meeting-transcript-what-elon-musk-said/</a></li>
+<li>주주총회 기록, 시각 표시 있음 (Remount). 문답은 55분 19초 무렵부터: <a href="https://remount.co/transcripts/tesla/2026-annual-meeting">https://remount.co/transcripts/tesla/2026-annual-meeting</a></li>
+<li>주주총회 기록 (Stock Analysis): <a href="https://stockanalysis.com/stocks/tsla/transcripts/775937-agm-2026/">https://stockanalysis.com/stocks/tsla/transcripts/775937-agm-2026/</a></li>
+<li>독일 연방카르텔청 보도자료, 2026-12-23: <a href="https://www.bundeskartellamt.de/SharedDocs/Meldung/DE/Pressemitteilungen/2026/12_23_2026_Tesla_EMAG.html">https://www.bundeskartellamt.de/SharedDocs/Meldung/DE/Pressemitteilungen/2026/12_23_2026_Tesla_EMAG.html</a></li>
+<li>테슬라 2026년 3분기 실적 발표 기록(2026-10-21): <a href="https://evwire.com/p/tesla-tsla-q3-2026-earnings-call-full-transcript">https://evwire.com/p/tesla-tsla-q3-2026-earnings-call-full-transcript</a></li>
+<li>테슬라 AI Day 2022 기록: <a href="https://stockanalysis.com/stocks/tsla/transcripts/32847-ai-day-2022/">https://stockanalysis.com/stocks/tsla/transcripts/32847-ai-day-2022/</a></li>
+<li>东海证券 보고서, 2025-06-23 (한 대에 14개): <a href="https://pdf.dfcfw.com/pdf/H3_AP202506231696241900_1.pdf">https://pdf.dfcfw.com/pdf/H3_AP202506231696241900_1.pdf</a></li>
+<li>회전 14, 직선 14의 정리 (Humanoid.guide): <a href="https://humanoid.guide/linear-vs-rotary-actuators-humanoid-joints/">https://humanoid.guide/linear-vs-rotary-actuators-humanoid-joints/</a></li>
+<li>GGII, 세계 하모닉 감속기 시장, 2025-06-11: <a href="https://finance.sina.com.cn/stock/relnews/cn/2025-06-11/doc-ineztmra7746853.shtml">https://finance.sina.com.cn/stock/relnews/cn/2025-06-11/doc-ineztmra7746853.shtml</a></li>
+<li>마켓리서치센터, 세계 생산 241만 대(2025년), 2026-11-15 보도자료: <a href="https://newscast.jp/news/8244750">https://newscast.jp/news/8244750</a></li>
+<li>Global Info Research, 세계 판매 245.42만 대(2025년), 2026-12-29 보도자료: <a href="https://www.dreamnews.jp/press/0000373386">https://www.dreamnews.jp/press/0000373386</a></li>
+<li>하모닉드라이브 결산 설명회 기록, 2025-11-19: <a href="https://www.hds.co.jp/Portals/0/files/ir/event/investor/pdf/%E3%80%90WEB%E3%80%91SCRIPTS_J_20251119.pdf">https://www.hds.co.jp/Portals/0/files/ir/event/investor/pdf/%E3%80%90WEB%E3%80%91SCRIPTS_J_20251119.pdf</a></li>
+<li>Singh 외, <em>Learning Bipedal Walking for Humanoids with Current Feedback</em> (HRP-5P, 2023): <a href="https://arxiv.org/pdf/2303.03724">https://arxiv.org/pdf/2303.03724</a></li>
+<li>EMAG의 로봇 부품 쪽: <a href="https://www.emag.com/industries-solutions/workpieces/robotics/">https://www.emag.com/industries-solutions/workpieces/robotics/</a></li>
+<li>mjlab 공개 코드(g1_constants.py, actuator.py): <a href="https://github.com/mujocolab/mjlab">https://github.com/mujocolab/mjlab</a></li>
+</ol>
+<p><strong>이 사이트의 다른 노트:</strong> <a href="joint-module.html">2-5 관절 모듈 속에는 무엇이 있나</a></p>
+
+</article>
+<section class="src"><h2>참고한 자료</h2><ul><li>출처 목록은 노트 끝에 있음</li></ul></section>
+<p class="turn"><a href="agent-code-hands.html">← 에이전트가 짠 코드로 배우는 두 손</a></p>
+</main>
+<footer>
+<p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
+<p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="../credits.html">출처와 사용 조건</a></p>
+</footer>
+
+</body>
+</html>
