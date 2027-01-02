@@ -23,7 +23,7 @@ await run('index.html', async () => {
       seen.push(id);
       if (films[id]) {
         const r = await ev(`const s=document.getElementById('${id}'), b=s.querySelectorAll('.chapters button'), src=()=>s.querySelector('iframe')?.src; const before={video:!!s.querySelector('video'),frame:!!src(),img:s.querySelector('.player img')?.src}; const times=[1,2].map(i=>{b[i].click(); const [m,x]=b[i].querySelector('span').textContent.split(':'); return [src(),m*60+ +x]}); return {before,times,n:b.length,wide:s.querySelector('.player').offsetWidth,sec:s.offsetWidth}`);
-        check(`${id} plays from YouTube, and a chapter starts at its second`, !r.before.video && !r.before.frame && r.before.img === `${root}videos/${id}.jpg` && r.n > 5 && r.times.every(([u, t]) => u === `https://www.youtube-nocookie.com/embed/${films[id][0].id}?autoplay=1&start=${t}`), r);
+        check(`${id} plays from YouTube, and a chapter starts at its second`, !r.before.video && !r.before.frame && r.before.img === `${root}videos/${id}.jpg` && r.n > 5 && r.times.every(([u, t]) => u === `https://www.youtube-nocookie.com/embed/${films[id].id}?autoplay=1&start=${t}`), r);
         await shot(`youtube_${id}`);
         continue;
       }
@@ -43,7 +43,7 @@ await run('index.html', async () => {
   }
   if (tube) {
     const film = await ev(`${open(tube)} const src=li.querySelector('iframe')?.src, others=document.querySelectorAll('.days video, .days .player').length; li.scrollIntoView(); return {src,others,stay:location.pathname.endsWith('/days.html')}`);
-    check('a YouTube film plays in place on days.html', film.src === `https://www.youtube-nocookie.com/embed/${films[tube][0].id}?autoplay=1` && film.others === 1 && film.stay, film);
+    check('a YouTube film plays in place on days.html', film.src === `https://www.youtube-nocookie.com/embed/${films[tube].id}?autoplay=1` && film.others === 1 && film.stay, film);
     await shot('youtube_days');
     check('a second press closes it', await ev(`${open(tube)} return !document.querySelector('.days .player')`));
   }

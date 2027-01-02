@@ -6,7 +6,7 @@ const [part, parts] = (process.argv[3] ?? '1/1').split('/').map(Number);
 await run('index.html', async () => {
   const root = await ev(`return new URL('../../', location.href).href`);
   const hubs = ['body-and-brain.html', 'llm.html', 'robot.html'];
-  const list = await ev(`const o=new Set(); for(const h of ${JSON.stringify(hubs)}){const d=new DOMParser().parseFromString(await (await fetch('${root}'+h)).text(),'text/html'); for(const a of d.querySelectorAll('.notes a'))o.add(a.getAttribute('href'))} return [...o]`);
+  const list = await ev(`const o=new Set(); for(const h of ${JSON.stringify(hubs)}){const d=new DOMParser().parseFromString(await (await fetch('${root}'+h)).text(),'text/html'); for(const a of d.querySelectorAll('.notes a:not([href^="http"])'))o.add(a.getAttribute('href'))} return [...o]`);
   check('notes are listed', list.length > 40, list.length);
   const pages = [...(part === 1 ? hubs : []), ...list.filter((_, i) => i % parts === part - 1)], links = new Set();
   for (const p of pages) {

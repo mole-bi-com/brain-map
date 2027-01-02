@@ -5,3 +5,6 @@
 # 보기) humanoid-balance | (유튜브 주소) | 12:34 |
 # 보기) vla-training | (유튜브 주소) | 8:10 | 4장
 # 보기) brain-3d-draw | (유튜브 주소) | | | en   영어 영상은 국외판(en/)에만 나온다. 줄이 없으면 국외판에도 한국어 영상이 나온다.
+brain-3d-draw | https://youtu.be/N0_O9mHB9nU | |
+brain-3d-draw-2 | https://youtu.be/t3bnOLrGCYs | |
+brain-3d-draw-3 | https://youtu.be/Qh3XJsVtQ_A | |

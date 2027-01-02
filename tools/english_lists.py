@@ -94,6 +94,11 @@ def build():
     for page in LISTS:
         ko = (SITE / page).read_text()
         ko = re.sub(r'<a class="edition"[^>]*>[^<]*</a>|<link rel="alternate" hreflang[^>]*>\n', "", ko)
+        # Films marked data-ko are for the Korean edition only: no row here, and the first page does not count them.
+        ko = re.sub(r"<li[^>]* data-ko>.*?</li>", "", ko)
+        if page == "index.html":
+            only_ko = (SITE / "body-and-brain.html").read_text().count(" data-ko>")
+            ko = re.sub(r'(body-and-brain\.html">뇌와 몸</a></h2>.*?영상 )(\d+)', lambda m: m[1] + str(int(m[2]) - only_ko), ko, count=1)
         head, rest = ko.split("<main>", 1)
         main, tail = rest.split("</main>", 1)
         head = head.replace('<html lang="ko">', '<html lang="en">').replace('aria-label="사이트"', 'aria-label="Site"').replace('href="site.css"', 'href="../site.css"')
