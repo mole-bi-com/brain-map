@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>로봇 · 공부 노트</title>
-<meta name="description" content="로봇의 손과 센서에서 시작해, 보고 읽고 움직이는 모델(VLA)을 거쳐, 직접 학습시켜 본 기록까지 이어집니다.">
+<meta name="description" content="지금 가장 앞선 로봇이 어떻게 힘을 내고, 넘어지지 않고, 만지고, 배우고, 제때 생각해 일을 해내는지를 논문과 연구 결과로 따라갑니다. 위에서부터 차례로 읽으면 한 흐름이 됩니다.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="site.css">
 </head>
@@ -12,21 +12,49 @@
 <nav aria-label="사이트"><a href="index.html">처음</a><a href="days.html">날짜별</a><a href="body-and-brain.html">뇌와 몸</a><a href="llm.html">LLM</a><a href="robot.html" aria-current=page>로봇</a><a href="credits.html">출처</a></nav>
 <main>
 <h1>로봇</h1>
-<p>로봇의 손과 센서에서 시작해, 보고 읽고 움직이는 모델(VLA)을 거쳐, 직접 학습시켜 본 기록까지 이어집니다.</p>
-<h2>몸: 손과 센서</h2>
-<ul class="notes"><li><a href="notes/robot-hand.html"><b>로봇손의 기구와 파지</b><i>1장</i><span>자유도, 손끝 힘, 마찰원뿔, 33가지 쥐기</span></a></li><li><a href="notes/statics.html"><b>속도 기구학과 정역학</b><i>1장 심화</i><span>자코비안 하나로 속도와 힘을 함께 보기</span></a></li><li><a href="notes/actuation.html"><b>구동, 제어, 통신</b><i>2장</i><span>감속비, 임피던스 제어, 통신 대역폭</span></a></li><li><a href="notes/joint-module.html"><b>관절 모듈 속에는 무엇이 있나</b><i>2장 심화</i><span>모터, 감속기, 엔코더, 브레이크</span></a></li><li><a href="notes/tactile.html"><b>촉각과 데이터 수집</b><i>3장</i><span>촉각을 읽는 여섯 축과 시연 데이터</span></a></li><li><a href="notes/feeling-hand.html"><b>손은 어떻게 느끼나</b><i>3장 심화</i><span>역구동과 촉각 피부</span></a></li><li><a href="notes/hand-retarget.html"><b>사람 손동작을 로봇 손의 명령으로</b><i>3장 심화</i><span>사람 손의 자세를 관절 수가 다른 로봇 손으로 옮기는 법</span></a></li></ul>
-<h2>뇌: VLA 모델</h2>
-<ul class="notes"><li><a href="notes/vla.html"><b>VLA 구조</b><i>4장</i><span>보고 읽고 움직이는 모델은 행동을 어떻게 내놓나</span></a></li><li><a href="notes/world-action.html"><b>월드 액션 모델</b><i>4장 심화</i><span>앞을 그려 보며 움직이는 모델</span></a></li><li><a href="notes/vla-training.html"><b>VLA 학습</b><i>5장</i><span>모방학습, 데이터의 양, 강화학습</span></a></li><li><a href="notes/real-world-rl.html"><b>실제 환경의 강화학습 고리</b><i>5장 심화</i><span>로봇이 현장에서 스스로 나아지는 법</span></a></li><li><a href="notes/surgery-autonomy.html"><b>로봇은 수술을 어디까지 혼자 하나</b><i>5장 심화</i><span>STAR, SRT-H, SharpSurg로 보는 자율 수술의 지금과 다음 칸</span></a></li><li><a href="notes/vla-inference.html"><b>VLA 추론 경제학</b><i>6장</i><span>제어 마감 안에 생각을 끝낼 수 있나</span></a></li></ul>
-<h2>실습</h2>
-<ul class="notes"><li><a href="notes/smolvla.html"><b>SmolVLA 시뮬레이션 실습</b><i>7장</i><span>작은 모델을 직접 학습시키고 성공률 재기</span></a></li><li><a href="notes/llm-robot.html"><b>LLM은 로봇의 어디까지 맡을 수 있나</b><i>7장 심화</i><span>생각과 반사를 나누는 선</span></a></li><li><a href="notes/heuristic-robot.html"><b>신경망 없이 코드로 배우는 로봇</b><i>7장 심화</i><span>코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가</span></a></li><li><a href="notes/heuristic-robot-quiz.html"><b>공부과제: 신경망 없이 코드로 배우는 로봇</b><i>7장 과제</i><span>1 mm 꽂기를 깨뜨리고 고치는 문제와 실습</span></a></li><li><a href="notes/agent-code-hands.html"><b>에이전트가 짠 코드로 배우는 두 손</b><i>7장 심화</i><span>시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나</span></a></li></ul>
-<h2>두 발과 전신</h2>
-<ul class="notes"><li><a href="notes/humanoid-balance.html"><b>휴머노이드는 넘어지지 않고 어떻게 사람 동작을 따라 하나</b><i>10장</i><span>목표 각도를 1초에 50번 고쳐 쓰는 균형, BeyondMimic과 SONIC, 하모닉 드라이브 병목</span></a></li></ul>
-
+<p>지금 가장 앞선 로봇이 어떻게 힘을 내고, 넘어지지 않고, 만지고, 배우고, 제때 생각해 일을 해내는지를 논문과 연구 결과로 따라갑니다. 위에서부터 차례로 읽으면 한 흐름이 됩니다.</p>
+<ol class="toc-line"><li><a href="#p1">관절과 힘</a></li><li><a href="#p2">두 발과 전신</a></li><li><a href="#p3">손과 촉각</a></li><li><a href="#p4">보고 배우는 모델</a></li><li><a href="#p5">제때 생각하기</a></li><li><a href="#p6">어디까지 맡길 수 있나</a></li><li><a href="#p7">직접 해 보기</a></li></ol>
+<section class="part" id="p1">
+<div><h2>1. 관절과 힘</h2>
+<p class="sub">모터의 힘이 감속기와 관절을 지나 팔과 손끝의 힘이 되기까지를 봅니다. 두 발에서도 손에서도 같은 식을 다시 씁니다.</p></div>
+<ul class="notes"><li><a href="notes/statics.html"><b>속도 기구학과 정역학</b><i>노트 1 심화</i><span>자코비안 하나로 속도와 힘을 함께 보기</span></a></li><li><a href="notes/actuation.html"><b>구동, 제어, 통신</b><i>노트 2</i><span>감속비, 임피던스 제어, 통신 대역폭</span></a></li><li><a href="notes/joint-module.html"><b>관절 모듈 속에는 무엇이 있나</b><i>노트 2-5</i><span>모터, 감속기, 엔코더, 브레이크</span></a></li></ul>
+</section>
+<section class="part" id="p2">
+<div><h2>2. 두 발과 전신</h2>
+<p class="sub">온몸의 관절이 함께 균형을 잡으며 사람의 동작을 따라 하는 법입니다. 시뮬레이션에서 배워 실물로 옮기는 일이 처음이면 <a href="notes/vla-training.html">VLA 학습</a>의 4장을 먼저 보세요.</p></div>
+<ul class="notes"><li><a href="notes/humanoid-balance.html"><b>휴머노이드는 넘어지지 않고 어떻게 사람 동작을 따라 하나</b><i>노트 10-1</i><span>목표 각도를 1초에 50번 고쳐 쓰는 균형, BeyondMimic과 SONIC, 하모닉 드라이브 병목</span></a></li></ul>
+</section>
+<section class="part" id="p3">
+<div><h2>3. 손과 촉각</h2>
+<p class="sub">손가락이 물건을 쥐고, 닿은 것을 느끼고, 사람의 손동작을 옮겨 받는 법입니다.</p></div>
+<ul class="notes"><li><a href="notes/robot-hand.html"><b>로봇손의 기구와 파지</b><i>노트 1</i><span>자유도, 손끝 힘, 마찰원뿔, 33가지 쥐기</span></a></li><li><a href="notes/tactile.html"><b>촉각과 데이터 수집</b><i>노트 3</i><span>촉각을 읽는 여섯 축과 시연 데이터</span></a></li><li><a href="notes/feeling-hand.html"><b>손은 어떻게 느끼나</b><i>노트 3-5</i><span>역구동과 촉각 피부</span></a></li><li><a href="notes/hand-retarget.html"><b>사람 손동작을 로봇 손의 명령으로</b><i>노트 3-6</i><span>사람 손의 자세를 관절 수가 다른 로봇 손으로 옮기는 법</span></a></li></ul>
+</section>
+<section class="part" id="p4">
+<div><h2>4. 보고 배우는 모델</h2>
+<p class="sub">카메라와 말을 받아 행동을 내놓는 모델(VLA)이 어떻게 생겼고, 무엇으로 배우는지 봅니다.</p></div>
+<ul class="notes"><li><a href="notes/vla.html"><b>VLA 구조</b><i>노트 4</i><span>보고 읽고 움직이는 모델은 행동을 어떻게 내놓나</span></a></li><li><a href="notes/vla-training.html"><b>VLA 학습</b><i>노트 5</i><span>모방학습, 데이터의 양, 강화학습</span></a></li><li><a href="notes/real-world-rl.html"><b>실제 환경의 강화학습 고리</b><i>노트 5-3</i><span>로봇이 현장에서 스스로 나아지는 법</span></a></li><li><a href="notes/world-action.html"><b>월드 액션 모델</b><i>노트 4-1</i><span>앞을 그려 보며 움직이는 모델</span></a></li></ul>
+</section>
+<section class="part" id="p5">
+<div><h2>5. 제때 생각하기</h2>
+<p class="sub">늦은 답은 로봇에서 틀린 답입니다. 빠른 반사와 느린 생각을 어디에서 나눌지 숫자로 정합니다.</p></div>
+<ul class="notes"><li><a href="notes/vla-inference.html"><b>VLA 추론 경제학</b><i>노트 6</i><span>제어 마감 안에 생각을 끝낼 수 있나</span></a></li><li><a href="notes/llm-robot.html"><b>LLM은 로봇의 어디까지 맡을 수 있나</b><i>노트 7-6</i><span>생각과 반사를 나누는 선</span></a></li></ul>
+</section>
+<section class="part" id="p6">
+<div><h2>6. 어디까지 맡길 수 있나</h2>
+<p class="sub">로봇이 혼자 하는 일의 단계와, 성공률을 얼마나 믿어도 되는지를 봅니다.</p></div>
+<ul class="notes"><li><a href="notes/surgery-autonomy.html"><b>로봇은 수술을 어디까지 혼자 하나</b><i>노트 5-7</i><span>STAR, SRT-H, SharpSurg로 보는 자율 수술의 지금과 다음 칸</span></a></li></ul>
+</section>
+<section class="part" id="p7">
+<div><h2>7. 직접 해 보기</h2>
+<p class="sub">작은 모델을 학습시키고, 신경망 없이 코드만 고쳐 로봇을 가르쳐 봅니다.</p></div>
+<ul class="notes"><li><a href="notes/smolvla.html"><b>SmolVLA 시뮬레이션 실습</b><i>노트 7</i><span>작은 모델을 직접 학습시키고 성공률 재기</span></a></li><li><a href="notes/heuristic-robot.html"><b>신경망 없이 코드로 배우는 로봇</b><i>노트 7-7</i><span>코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가</span></a></li><li><a href="notes/heuristic-robot-quiz.html"><b>공부과제: 신경망 없이 코드로 배우는 로봇</b><i>노트 7-7 과제</i><span>1 mm 꽂기를 깨뜨리고 고치는 문제와 실습</span></a></li><li><a href="notes/agent-code-hands.html"><b>에이전트가 짠 코드로 배우는 두 손</b><i>노트 7-8</i><span>시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나</span></a></li></ul>
+</section>
+<p class="sub key">노트 옆의 숫자는 쓴 차례로 붙인 이름표입니다. 본문에서 「2-5」처럼 부르는 노트를 찾을 때 씁니다. 읽는 순서는 위에서 아래입니다.</p>
 </main>
 <footer>
 <p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3)입니다.</p>
 <p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="credits.html">출처와 사용 조건</a></p>
 </footer>
-
+<script type="module" src="watch.js"></script>
 </body>
 </html>
