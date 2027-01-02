@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sources and licences · Study notes</title>
+<meta name="description" content="Where the 3D models, pictures and voices come from, and the terms they carry">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+<link rel="alternate" hreflang="ko" href="https://mole-bi-com.github.io/brain-map/credits.html">
+<link rel="alternate" hreflang="en" href="https://mole-bi-com.github.io/brain-map/en/credits.html">
+<link rel="alternate" hreflang="x-default" href="https://mole-bi-com.github.io/brain-map/en/credits.html">
+</head>
+<body>
+<nav aria-label="Site"><a href="index.html">Home</a><a href="days.html">By date</a><a href="body-and-brain.html">Brain and body</a><a href="llm.html">LLM</a><a href="robot.html">Robots</a><a href="credits.html" aria-current=page>Sources</a><a class="edition" href="../credits.html" hreflang="ko" lang="ko">한국어</a></nav>
+<main>
+<h1>Sources and licences</h1>
+<p>Terms differ from one material to the next. No single licence covers the whole site. This page covers the English and the Korean edition.</p>
+<h2>3D models and tools</h2>
+<div class="scroll"><table>
+<tr><th>Material</th><th>Terms</th><th>Source and changes</th></tr>
+<tr><td>Real body<br>viewer/models/zanatomy, img/viewer-body.jpg</td><td><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></td><td>"BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan"<br>"Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0"<br>GLB conversion: <a href="https://github.com/nqwrc/3d-anatomy">nqwrc/3d-anatomy</a> 8ca3b74<br>I kept only the parts shown on screen and removed the other shapes and descriptions. The kidney and inner ear, which carry a non-commercial condition, are not in the file. Colours and sizes change on screen. The changed file is also under CC BY-SA 4.0.</td></tr>
+<tr><td>Other models included in Z-Anatomy</td><td>See the original terms</td><td>"Brainder" and "White matter" from the University of Washington<br>"Cranial Nerves and Foramina - by University of Dundee, CAHID - CC-BY 4.0"<br><a href="../viewer/models/zanatomy/License.txt">Original licence text as received</a> (it also lists models that this site leaves out)</td></tr>
+<tr><td>Body block model<br>viewer/data/ours_body.json</td><td><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></td><td>Blocks I made myself. Heights and front-to-back positions follow measurements taken from Z-Anatomy.</td></tr>
+<tr><td>Real brain and spinal cord<br>viewer/models/hra_*, img/viewer-brain.jpg, <a href="../camera/index.html">camera/</a>, and the films on Neuralink, the flat map, the memory board and the large tracts</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td><td>Human Reference Atlas 3D Reference Organs: Brain, Female v1.4 (<a href="https://doi.org/10.48539/HBM674.NTLM.353">10.48539/HBM674.NTLM.353</a>), Spinal Cord, Female v1.1 (<a href="https://doi.org/10.48539/HBM242.QQQB.777">10.48539/HBM242.QQQB.777</a>)<br>The files are unchanged. On screen, left and right are mirrored, and eight pairs of pieces whose names did not match their places are shown with corrected names. The films also change colours and transparency. What camera/ changes, and the terms of the software it uses, are in <a href="../camera/LICENSES.txt">camera/LICENSES.txt</a> (the notes on changes are in Korean).</td></tr>
+<tr><td>Hippocampal detail, internal capsule, ventral tegmental area, posterior commissure<br>viewer/data/massp.json, camera/, the four films above</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td><td>Bazin, Forstmann, Alkemade, Miletic (2024), MASSP 2.0 Lifespan Probabilistic Atlas (<a href="https://doi.org/10.21942/uva.27291579.v2">10.21942/uva.27291579.v2</a>)<br>Converted to surfaces and moved into the coordinates of the brain model.</td></tr>
+<tr><td>three.js 0.188.0</td><td><a href="../viewer/vendor/three/package/LICENSE">MIT</a></td><td>Files unchanged.</td></tr>
+</table></div>
+<h2>Brain map and films</h2>
+<p>The layout and drawing order of the flat map come from several blackboards in the neuroscience lectures of Park Mun-ho (박문호). I combined them into one sheet and redrew it with boxes and straight lines. The 3D block model and the brain map in the Neuralink film grew out of it. No blackboard photo and no picture from the books is shown.</p>
+<p>The three films on drawing the brain follow the drawing order and point of view of <a href="https://www.youtube.com/watch?v=883dLd0BC2w">"뇌구조 그리기" (Drawing brain structure)</a> on Park Mun-ho TV (박문호 TV), 2024-05-20, in Korean. None of the lecture's drawings are used.</p>
+<p>This site is personal study material. Park Mun-ho and the publishers did not make or review it, and any mistake is mine. Please send requests about rights, or corrections, through <a href="https://github.com/mole-bi-com/brain-map/issues">GitHub issues</a>.</p>
+<p>The films and the text carry no reuse licence of their own.</p>
+<h2>Study notes</h2>
+<p>Each note lists its papers, lectures and films at the bottom. The companies, authors and speakers named in the notes did not make or review them. Please do not cite as fact anything a note marks as not confirmed or estimated.</p>
+<div class="scroll"><table>
+<tr><th>Material used in note pictures</th><th>Terms</th><th>Changes</th></tr>
+<tr><td>Real brain shapes in the brain notes</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td><td>Drawn from the Human Reference Atlas and MASSP 2.0 models in the table above, with colours, lines and names added.</td></tr>
+<tr><td>Real body shapes in the brain notes</td><td><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></td><td>Drawn from the BodyParts3D and Z-Anatomy models in the table above. The same terms apply to these pictures.</td></tr>
+<tr><td>Shadow Hand model in the robot notes</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a></td><td>Copyright 2022 Shadow Robot Company Ltd. Screens from running the model in <a href="https://github.com/google-deepmind/mujoco_menagerie">MuJoCo Menagerie</a> in MuJoCo myself.</td></tr>
+<tr><td>LEAP Hand model in the robot notes</td><td>MIT</td><td>Copyright 2023 Ananye Agarwal. Screens from running the MuJoCo Menagerie model myself.</td></tr>
+<tr><td>Robot arm simulation</td><td>MIT</td><td>Screens from running the <a href="https://github.com/Farama-Foundation/Metaworld">Meta-World</a> environment myself. Copyright (c) 2019 Meta-World Team.</td></tr>
+<tr><td>Root cell map and auxin transport equations in the plant brain note</td><td>No terms of use stated in the repository</td><td>Mellor N.L. et al., 2022, The Plant Cell, <a href="https://doi.org/10.1093/plcell/koac086">"Systems approaches reveal that ABCB and PIN proteins mediate co-dependent auxin efflux"</a>, <a href="https://gitlab.com/nathanmellor/abcbtransport">code repository</a>. The pictures are new, calculated from this material.</td></tr>
+<tr><td>The "two layers collapse into one" picture in the neural network note</td><td>MIT</td><td>Redrawn after the layout of the equations in Welch Labs' equations.py, with numbers I calculated. Copyright (c) 2026 Welch Labs.</td></tr>
+<tr><td>The pictures that work through textbook figures 5.x in the robot statics note</td><td>Own drawing</td><td>Calculated and drawn new from the examples in chapter 5 of Modern Robotics by Lynch and Park. No textbook figure is copied.</td></tr>
+<tr><td>Genetics content</td><td><a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></td><td>Summarised with reference to the textbook Human Genetics by 안준용 (in Korean). This site is non-commercial and carries no advertising.</td></tr>
+</table></div>
+<p>Nothing here is a copied book figure, a blackboard photo or a frame from someone else's video.</p>
+<h2>Voices</h2>
+<p>All narration is synthetic. The three films on drawing the brain use a voice modelled on the author's own, made with <a href="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base">Qwen3-TTS</a> (Apache 2.0). The others use <a href="https://huggingface.co/Supertone/supertonic-3">Supertonic 3</a> (OpenRAIL-M).</p>
+</main>
+<footer>
+<p>Personal study material, not medical advice. It may contain mistakes. The narration in the films is synthetic: an AI voice modelled on the author's own.</p>
+<p>The order of drawing in the three films follows a public lecture by Park Mun-ho (박문호). The lecturer did not make or review this material. <a href="credits.html">Sources and licences</a></p>
+</footer>
+</body>
+</html>

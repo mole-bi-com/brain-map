@@ -9,15 +9,16 @@ await run('index.html', async () => {
   const root = await ev(`return new URL('../../', location.href).href`);
   const go = async (p) => { await cdp('Page.navigate', { url: root + p }); await wait(1200); };
   const links = new Set(), seen = [];
-  const films = await ev(`return (await import('${root}films.js')).films`);
-  for (const p of ['index.html', 'days.html', 'body-and-brain.html', 'llm.html', 'robot.html', 'neuralink.html', 'brain.html', 'credits.html']) {
+  const listed = () => ev(`const f=await import('${root}films.js'); return Object.fromEntries(['brain-3d-board','brain-3d-draw','brain-3d-draw-2','brain-3d-draw-3','brain-3d-tracts','brain-flat-map','neuralink'].filter(f.hosted).map(n=>[n,f.hosted(n)]))`); // asked on the page: an English page prefers the English film
+  for (const p of ['index.html', 'days.html', 'body-and-brain.html', 'llm.html', 'robot.html', 'neuralink.html', 'brain.html', 'credits.html', 'en/index.html', 'en/days.html', 'en/body-and-brain.html', 'en/llm.html', 'en/robot.html', 'en/brain.html', 'en/credits.html', 'en/notes/brain-draw-sheets.html']) {
     for (const [w, h] of [[390, 844], [1280, 900]]) {
       await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
       await go(p);
       check(`${p} ${w}: no sideways scroll`, await ev(`return document.documentElement.scrollWidth<=innerWidth`));
-      await shot(`${p.split('.')[0]}_${w}`);
+      await shot(`${p.split('.')[0].replaceAll('/', '_')}_${w}`);
     }
     for (const l of await ev(`return [...document.querySelectorAll('a[href],img[src],video[src]')].map(e=>(e.href||e.src).split('#')[0])`)) if (l.startsWith(root)) links.add(l);
+    const films = await listed();
     for (const id of await ev(`return [...document.querySelectorAll('section.video')].map(s=>s.id)`)) {
       seen.push(id);
       if (films[id]) {
@@ -34,7 +35,7 @@ await run('index.html', async () => {
   await go('index.html#days');
   check('old #days address opens days.html', await ev(`return location.pathname.endsWith('/days.html')`));
   check('the seven films have their places', ['brain-3d-board', 'brain-3d-draw', 'brain-3d-draw-2', 'brain-3d-draw-3', 'brain-3d-tracts', 'brain-flat-map', 'neuralink'].every((n) => seen.includes(n)), seen);
-  const file = seen.find((n) => !films[n]), tube = seen.find((n) => films[n]);
+  const films = await listed(), file = seen.find((n) => !films[n]), tube = seen.find((n) => films[n]);
   const open = (n) => `const a=document.querySelector('a[data-film="${n}"]'); a.closest('details').open=true; a.click(); const li=a.parentNode;`;
   if (file) {
     const film = await ev(`${open(file)} const v=li.querySelector('video'); v.muted=true; v.play(); const t0=Date.now(); while(Date.now()-t0<20000&&!(v.currentTime>0.3))await new Promise(r=>setTimeout(r,100)); return {t:v.currentTime,w:v.videoWidth,stay:location.pathname.endsWith('/days.html')}`);

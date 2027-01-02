@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM · Study notes</title>
+<meta name="description" content="Follow one sentence through a model, build a tiny GPT by hand, and trace the numbers all the way to the power it takes to run one. If you are new to this, begin with the note marked &quot;Start here&quot;.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+<link rel="alternate" hreflang="ko" href="https://mole-bi-com.github.io/brain-map/llm.html">
+<link rel="alternate" hreflang="en" href="https://mole-bi-com.github.io/brain-map/en/llm.html">
+<link rel="alternate" hreflang="x-default" href="https://mole-bi-com.github.io/brain-map/en/llm.html">
+</head>
+<body>
+<nav aria-label="Site"><a href="index.html">Home</a><a href="days.html">By date</a><a href="body-and-brain.html">Brain and body</a><a href="llm.html" aria-current=page>LLM</a><a href="robot.html">Robots</a><a href="credits.html">Sources</a><a class="edition" href="../llm.html" hreflang="ko" lang="ko">한국어</a></nav>
+<main>
+<h1>LLM</h1>
+<p>Follow one sentence through a model, build a tiny GPT by hand, and trace the numbers all the way to the power it takes to run one. If you are new to this, begin with the note marked "Start here".</p>
+<p class="sub">Rows marked "in Korean" open the Korean edition.</p>
+<h2>Basics</h2>
+<ul class="notes"><li><a href="../notes/llm-overview.html" hreflang="ko"><b>Once around an LLM</b><i>Start here · in Korean</i><span>One sentence through GPT-2 small, start to end, in eight steps</span></a></li><li><a href="../notes/neural-nets.html" hreflang="ko"><b>Neural network basics</b><i>Chapter 1 · in Korean</i><span>Neurons, loss, gradient descent, backpropagation</span></a></li><li><a href="../notes/transformer.html" hreflang="ko"><b>Transformer basics</b><i>Chapter 2 · in Korean</i><span>What attention computes and costs, residual connections, normalisation</span></a></li></ul>
+<h2>Architecture and training</h2>
+<ul class="notes"><li><a href="../notes/architecture.html" hreflang="ko"><b>How LLM architecture evolved</b><i>Chapter 3 · in Korean</i><span>Attention, MoE and memory bandwidth, read through Kimi K3</span></a></li><li><a href="../notes/training.html" hreflang="ko"><b>How LLMs learn</b><i>Chapters 4 to 14 · in Korean</i><span>Reinforcement learning, GRPO, rewards, distillation, evaluation and failures on one page</span></a></li><li><a href="../notes/limits.html" hreflang="ko"><b>Limits and the future</b><i>Chapter 15 · in Korean</i><span>Generalisation, weights and context, the bitter lesson</span></a></li><li><a href="../notes/inference-cost.html" hreflang="ko"><b>Quantisation and the economics of inference</b><i>Chapter 16 · in Korean</i><span>Precision, working out speed, cloud against local</span></a></li></ul>
+<h2>Learning by building</h2>
+<ul class="notes"><li><a href="../notes/build-replay.html" hreflang="ko"><b>Replay and trace back</b><i>Chapter 17 · in Korean</i><span>Run a very small GPT and follow backpropagation by hand</span></a></li><li><a href="../notes/build-params.html" hreflang="ko"><b>Parameter accounting</b><i>Chapter 18 · in Korean</i><span>Where each of 4,192 numbers is used</span></a></li><li><a href="../notes/build-attention.html" hreflang="ko"><b>Attention, taken apart</b><i>Chapter 19 · in Korean</i><span>Open up attention and measure it</span></a></li><li><a href="../notes/build-modern.html" hreflang="ko"><b>Modernising the model</b><i>Chapter 20 · in Korean</i><span>Swapping in SwiGLU, RoPE and GQA one at a time</span></a></li><li><a href="../notes/build-moe.html" hreflang="ko"><b>Adding MoE</b><i>Chapter 21 · in Korean</i><span>Building a model split into several experts</span></a></li><li><a href="../notes/build-tensor-bpe.html" hreflang="ko"><b>Moving to tensors, and BPE</b><i>Chapter 22 · in Korean</i><span>Group the arithmetic to go faster, group the letters to go shorter</span></a></li><li><a href="../notes/build-sft.html" hreflang="ko"><b>SFT</b><i>Chapter 23 · in Korean</i><span>Teaching by showing the answers</span></a></li><li><a href="../notes/build-rl.html" hreflang="ko"><b>Reinforcement learning and GRPO</b><i>Chapter 24 · in Korean</i><span>Teaching with rewards</span></a></li><li><a href="../notes/build-compress.html" hreflang="ko"><b>Compression and inference</b><i>Chapter 25 · in Korean</i><span>What gets faster and what is lost when you shrink the numbers</span></a></li><li><a href="../notes/build-eval.html" hreflang="ko"><b>Data and evaluation</b><i>Chapter 26 · in Korean</i><span>Checking whether a score can be trusted</span></a></li><li><a href="../notes/browser-normalizer.html" hreflang="ko"><b>A normaliser in the browser</b><i>Chapter 27 · in Korean</i><span>Working out the size and speed of a small model that runs in a browser</span></a></li><li><a href="../notes/sovereign-model.html" hreflang="ko"><b>Having a model of your own: the personal sovereign model</b><i>Chapter 27, advanced · in Korean</i><span>Keep open weights on your own machine, tune them on your own material, grade them with your own test</span></a></li><li><a href="../notes/own-weights.html" hreflang="ko"><b>What one person can do with the weights in hand</b><i>Chapter 27, advanced · in Korean</i><span>Check that a file is genuine, and work out size and speed from memory and bandwidth</span></a></li><li><a href="../notes/agent-from-scratch.html" hreflang="ko"><b>Building an agent from scratch</b><i>Chapter 28 · in Korean</i><span>Add tool calls, memory and search one by one, and measure each</span></a></li><li><a href="../notes/local-agents.html" hreflang="ko"><b>A local team of agents</b><i>Chapter 29 · in Korean</i><span>Run several agents on one llama.cpp server and measure them</span></a></li></ul>
+<h2>Power and AI</h2>
+<ul class="notes"><li><a href="../notes/power.html" hreflang="ko"><b>The power industry at a glance</b><i>Chapters 30 to 39 · in Korean</i><span>Grids, generation, storage, transmission, AI data centres</span></a></li><li><a href="../notes/terafab.html" hreflang="ko"><b>Power and chips, read through the numbers of Terafab</b><i>Chapter 37, reading · in Korean</i><span>What a target of 1 TW means in equipment, wafers, land and money</span></a></li></ul>
+<h2>AI for the life sciences</h2>
+<ul class="notes"><li><a href="../notes/alphagenome.html" hreflang="ko"><b>AlphaGenome</b><i>Chapter 40 · in Korean</i><span>A model that reads gene regulation from DNA sequence</span></a></li><li><a href="../notes/cellgemma.html" hreflang="ko"><b>How CellGemma is built</b><i>Chapter 40, advanced · in Korean</i><span>A model that turns cells into sentences and reads them</span></a></li><li><a href="../notes/bio-models.html" hreflang="ko"><b>Three models compared</b><i>Chapter 40, advanced · in Korean</i><span>AlphaGenome, CellGemma and AFKinome side by side</span></a></li><li><a href="../notes/alphafold.html" hreflang="ko"><b>AlphaFold: prediction and understanding</b><i>Chapter 40, advanced · in Korean</i><span>Is getting the structure right the same as understanding it?</span></a></li></ul>
+<h2>Further reading</h2>
+<ul class="notes"><li><a href="../notes/cme295.html" hreflang="ko"><b>Stanford CME 295, lecture summary</b><i>in Korean</i><span>The main points of six lectures, in short</span></a></li><li><a href="../notes/quantum-agents.html" hreflang="ko"><b>Quantum algorithms and AI agents</b><i>in Korean</i><span>How a team of agents cut the cost of a quantum circuit</span></a></li></ul>
+
+</main>
+<footer>
+<p>Personal study material, not medical advice. It may contain mistakes. All narration in the films is synthetic, made with AI.</p>
+<p>The layout of the brain map and the brain lecture notes follow lectures by Park Mun-ho (박문호), rearranged for study. The lecturer did not make or review this material. <a href="credits.html">Sources and licences</a></p>
+</footer>
+<script type="module" src="../watch.js"></script>
+</body>
+</html>

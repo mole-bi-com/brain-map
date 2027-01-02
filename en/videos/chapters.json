@@ -1,0 +1,5 @@
+{
+ "brain-3d-draw": [[33, "Thalamus"], [108, "Midbrain"], [167, "Pons"], [227, "Medulla"], [289, "Spinal cord"], [336, "Cerebellum"], [400, "When a hand brushes a cup"]],
+ "brain-3d-draw-2": [[24, "The EC · PHC strip"], [80, "Hippocampus"], [163, "Amygdala"], [209, "Hypothalamus"], [272, "ACC · Anterior cingulate cortex"], [340, "PCC · Posterior cingulate cortex"], [374, "RSC · Retrosplenial cortex"], [423, "Corpus callosum"], [456, "Where I left the cup yesterday"]],
+ "brain-3d-draw-3": [[17, "Frontal cortex"], [96, "Parietal and occipital cortex"], [164, "ATL · Anterior temporal lobe"], [212, "NAc · Nucleus accumbens"], [265, "A new sheet: internal capsule"], [332, "Caudate and putamen"], [393, "GP · Globus pallidus"], [451, "One cup"], [515, "The sheet, emptied"]]
+}

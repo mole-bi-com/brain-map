@@ -1,0 +1,221 @@
+공부 노트	Study notes
+뇌, LLM, 로봇을 공부하며 정리한 노트와 3D 해부학 뷰어, 영상	Notes, 3D anatomy viewers and films on the brain, language models and robots
+뇌, LLM, 로봇을 공부하며 그리고 적은 것들입니다. 관심 있는 주제를 고르면 읽는 순서대로 정리되어 있습니다.	What I drew and wrote while studying the brain, language models and robots. Pick a subject and you will find it laid out in reading order.
+3D 해부학 뷰어	3D anatomy viewers
+부위를 누르면 양쪽에서 같은 곳이 켜집니다. 넓은 화면에서 보기를 권합니다. 처음 열 때 뇌는 약 17MB, 신체는 약 4MB를 내려받습니다.	Press a region and the same place lights up in the block model and in the real anatomy. Best on a wide screen. The menus are in Korean for now. The first visit downloads about 17 MB for the brain and 4 MB for the body.
+뇌	Brain
+신체	Body
+블록 모델과 실제 뇌를 함께 돌리고 펼쳐 봅니다.	Turn the block model and the real brain together, and pull them apart.
+심장, 간, 혈관이 놓인 자리와 영양분이 가는 길을 봅니다.	Where the heart, liver and vessels sit, and the way nutrients travel.
+뇌 카메라 스테이지	Brain camera stage
+기억의 고리, 시각의 길, 보상의 고리를 정해 둔 각도로 돌려 보고 영상으로 저장합니다. 약 2MB입니다.	Turn the memory loop, the visual pathway and the reward loop from set angles, and save them as video. About 2 MB.
+주제별로 보기	By subject
+처음	Home
+날짜별	By date
+뇌와 몸	Brain and body
+로봇	Robots
+출처	Sources
+뇌를 자리에서 시작해 길과 고리로 이해하고, 그 뇌를 살리는 몸과 분자로 넓혀 갑니다. 위에서부터 차례로 읽으면 한 흐름이 됩니다.	Start with where things sit in the brain, go on to its pathways and loops, then widen out to the body and the molecules that keep it alive. Read from the top and it runs as one story.
+한눈에 보기	At a glance
+뼈대 그리기	Drawing the frame
+들어오는 길	Pathways in
+안에서 도는 고리	Loops inside
+나가는 길	Pathways out
+뇌를 살리는 몸	The body that keeps the brain alive
+뇌를 이루는 분자	The molecules the brain is made of
+뇌가 생기기 전, 뇌가 없는 몸	Before the brain, and bodies without one
+문장 하나가 모델을 지나는 길에서 시작해, 작은 GPT를 직접 만들고, 모델을 돌리는 전력까지 숫자로 따라갑니다. 처음이라면 들어가기부터 읽으세요.	Follow one sentence through a model, build a tiny GPT by hand, and trace the numbers all the way to the power it takes to run one. If you are new to this, begin with the note marked "Start here".
+기초	Basics
+구조와 학습	Architecture and training
+직접 만들며 배우기	Learning by building
+전력과 AI	Power and AI
+생명과학 AI	AI for the life sciences
+더 읽기	Further reading
+지금 가장 앞선 로봇이 어떻게 힘을 내고, 넘어지지 않고, 만지고, 배우고, 제때 생각해 일을 해내는지를 논문과 연구 결과로 따라갑니다. 위에서부터 차례로 읽으면 한 흐름이 됩니다.	How the most advanced robots today make force, stay upright, touch, learn and decide in time, followed through papers and research results. Read from the top and it runs as one story.
+관절과 힘	Joints and force
+두 발과 전신	Two legs and the whole body
+손과 촉각	Hands and touch
+보고 배우는 모델	Models that learn by watching
+제때 생각하기	Thinking in time
+어디까지 맡길 수 있나	How much can we hand over
+직접 해 보기	Try it yourself
+네모로 그린 뇌와 몸	The brain and body, drawn in boxes
+전체 모양과 자리부터 봅니다. 부위를 누르면 블록 모델과 실제 뇌에서 같은 곳이 켜집니다. 넓은 화면을 권하고, 처음 열 때 뇌 뷰어는 약 17MB, 카메라 스테이지는 약 2MB를 내려받습니다.	Begin with the overall shape and where things sit. Press a region and the same place lights up in the block model and the real brain. Best on a wide screen. The menus are in Korean for now. The first visit downloads about 17 MB for the brain viewer and 2 MB for the camera stage.
+3D 뇌	3D brain
+3D 신체	3D body
+기억의 고리, 시각의 길, 보상의 고리를 정해 둔 각도로 돌려 봅니다.	Turn the memory loop, the visual pathway and the reward loop from set angles.
+뇌 구조 평면지도	A flat map of the brain
+내낭에서 기억 고리까지, 뇌 전체를 한 장에 순서대로	From the internal capsule to the memory loop, the whole brain on one sheet, in order
+빈 종이에 상자를 놓으며 가운데 기둥, 안쪽 고리, 바깥 피질을 쌓고, 그 사이를 큰 다발로 잇습니다.	Place boxes on a blank page to build the central column, the inner ring and the outer cortex, then join them with the large tracts.
+가운데 기둥	The central column
+시상, 뇌줄기, 척수, 소뇌. 「3D 뇌 그리기」 1편	Thalamus, brainstem, spinal cord and cerebellum. Film 1 of Draw the brain in boxes
+안쪽 고리	The inner ring
+해마, 편도체, 시상하부, ACC와 PCC, 뇌량. 「3D 뇌 그리기」 2편	Hippocampus, amygdala, hypothalamus, ACC and PCC, corpus callosum. Film 2 of Draw the brain in boxes
+바깥과 문, 컵 하나	The outside, the gate and a cup
+바깥 피질을 덮고, 컵을 잡는 동안 켜지는 상자를 따라가기. 「3D 뇌 그리기」 3편	Cover it with cortex, then follow the boxes that light up as a hand takes a cup. Film 3 of Draw the brain in boxes
+손으로 그리는 연습지	Practice sheets for drawing by hand
+「3D 뇌 그리기」 세 편의 연습지 9장과 순서표, 사실의 출처	Nine sheets for the three films, the drawing order, and the source of every fact
+뇌 단면을 네모로	Cuts through the brain, in boxes
+앞에서 자른 뇌, 선조체의 칸, 전두엽을 도는 고리	The brain cut from the front, the compartments of the striatum, and the loops through the frontal lobe
+뇌의 큰 연결	The large connections of the brain
+방사관, 피질척수로, 소뇌각, 뇌량처럼 상자를 잇는 섬유 다발	The fibre bundles that join the boxes: corona radiata, corticospinal tract, cerebellar peduncles, corpus callosum
+바깥세상과 몸의 신호가 뇌의 어디를 지나 느낌이 되는지 봅니다.	Where signals from the world and the body pass through the brain on their way to becoming a feeling.
+시각	Vision
+눈에서 시각피질까지, 그리고 두 눈을 움직이는 회로	From the eye to the visual cortex, and the circuits that move both eyes
+통증과 고통	Pain and suffering
+아픔의 위치와 세기, 그리고 괴로움을 나눠 맡는 뇌	How the brain divides up where it hurts, how much, and how bad it feels
+들어온 신호가 기억, 목표, 말이 되어 안에서 도는 회로입니다.	The circuits where incoming signals go round as memory, goals and words.
+3D 기억 보드	The 3D memory board
+기억 회로를 입체 블록으로 옮기고 실제 뇌의 자리와 비교하기	The memory circuit in solid blocks, compared with where it sits in a real brain
+목표와 도파민	Goals and dopamine
+왜 움직이는가: 측좌핵, 새로움, 예측 오차, 습관	Why we move: nucleus accumbens, novelty, prediction error, habit
+언어와 브로드만 지도	Language and the Brodmann map
+말을 만들고 알아듣는 두 갈래 길	The two pathways for producing and understanding speech
+뇌의 결정이 움직임과 숨이 되는 길, 그리고 그 길이 끊겼을 때를 봅니다.	How a decision in the brain becomes movement and breath, and what happens when that pathway is cut.
+뇌는 어떻게 몸을 움직이나	How the brain moves the body
+배고픔의 신호와 기저핵 세 고리	Hunger signals and the three loops of the basal ganglia
+호흡과 혈압	Breathing and blood pressure
+숨의 박자기와 혈압 브레이크	The pacemaker of breathing and the brake on blood pressure
+길이 끊겼을 때: 뉴럴링크	When the pathway is cut: Neuralink
+척수에서 길이 끊겼을 때 손의 명령을 어디에서 들을 수 있을까	When the spinal cord is cut, where can you still hear the command to the hand?
+뇌는 몸 안에서 삽니다. 피가 먹이고, 면역이 지킵니다. 신체 뷰어는 약 4MB를 내려받습니다.	The brain lives inside a body. Blood feeds it and the immune system guards it. The body viewer downloads about 4 MB.
+뇌와 혈액	The brain and blood
+피의 성분, 산소와 이산화탄소, 혈액뇌장벽	What blood is made of, oxygen and carbon dioxide, the blood-brain barrier
+신경면역	Neuroimmunology
+뇌가 면역에 내리는 명령과 면역이 뇌에 닿는 자리	The orders the brain gives the immune system, and the places where immunity reaches the brain
+면역학의 시작과 끝	Immunology from start to finish
+벽에서 기억과 멈춤까지, 면역 전체를 한 흐름으로 걷는 지도	One walk through the whole immune system, from the first wall to memory and stopping
+방관자 T세포: 간세포를 죽인 것은 누구인가	Bystander T cells: who killed the liver cells?
+바이러스를 노리지 않은 T세포가 감염된 간을 망가뜨리는 길	How T cells that were not aimed at the virus damage an infected liver
+상자 안으로 더 들어가, 뇌가 무엇으로 만들어지고 어떻게 늙는지 봅니다.	Further inside the boxes: what the brain is made of, and how it ages.
+생명 대사의 세 세계	The three worlds of metabolism
+지방산, 포도당, 아미노산을 탄소의 무늬로 나눠 보기	Fatty acids, glucose and amino acids, told apart by their carbon patterns
+이름 속의 분자식과 헴	Formulas hidden in names, and heme
+분자 이름을 읽는 법과 헴의 고리	How to read the name of a molecule, and the ring of heme
+뇌의 대사와 막	Brain metabolism and membranes
+지질, DHA, NAA로 보는 뇌의 재료	The materials of the brain, through lipids, DHA and NAA
+뇌 안의 당	Sugars in the brain
+신경세포를 감싸는 그물과 당 사슬	The nets around neurons, and sugar chains
+노화와 NAD	Ageing and NAD
+DNA 상처, 텔로미어, 시르투인	DNA damage, telomeres, sirtuins
+세포 하나가 뇌와 몸이 되는 과정과, 뇌 없이도 방향을 잡고 기억하는 생명을 보며 뇌가 무엇인지 되묻습니다.	How one cell becomes a brain and a body, and how living things without a brain find their way and remember. Then the question again: what is a brain?
+발생학	Embryology
+세포 하나가 접히고 말려 몸이 되기까지	How one cell folds and rolls itself into a body
+식물의 뇌로 움직이기 1편: 뇌 없이 방향 잡기	Moving with a plant's brain, part 1: finding direction without a brain
+신경이 없는 애기장대 뿌리가 아래쪽을 찾아가는 길	How an Arabidopsis root, with no nerves, finds its way down
+뇌 밖의 기억과 몸: 플라나리아, 앤스로봇, 생체전기	Memory and bodies beyond the brain: planarians, anthrobots, bioelectricity
+머리를 새로 만든 벌레, 스스로 뭉쳐 헤엄치는 세포, 몸의 모양을 바꾸는 전압	Worms that grow a new head, cells that gather and swim on their own, voltages that change the shape of a body
+LLM 한 바퀴	Once around an LLM
+문장 하나를 GPT-2 small로 끝까지 따라가는 여덟 단계	One sentence through GPT-2 small, start to end, in eight steps
+신경망 기초	Neural network basics
+뉴런, 손실, 경사하강법, 역전파	Neurons, loss, gradient descent, backpropagation
+Transformer 기초	Transformer basics
+어텐션의 계산과 비용, 잔차 연결, 정규화	What attention computes and costs, residual connections, normalisation
+LLM 구조의 진화	How LLM architecture evolved
+Kimi K3로 읽는 어텐션, MoE, 메모리 대역폭	Attention, MoE and memory bandwidth, read through Kimi K3
+LLM은 어떻게 배우나	How LLMs learn
+강화학습, GRPO, 보상, 증류, 평가, 실패 사례를 한 쪽에	Reinforcement learning, GRPO, rewards, distillation, evaluation and failures on one page
+한계와 미래	Limits and the future
+일반화, 가중치와 문맥, 쓰라린 교훈	Generalisation, weights and context, the bitter lesson
+양자화와 추론 경제학	Quantisation and the economics of inference
+정밀도, 속도 계산, 클라우드와 로컬 비교	Precision, working out speed, cloud against local
+재현과 역추적	Replay and trace back
+아주 작은 GPT를 돌리며 역전파를 손으로 따라가기	Run a very small GPT and follow backpropagation by hand
+파라미터 회계	Parameter accounting
+4,192개의 숫자가 어디에 쓰이나	Where each of 4,192 numbers is used
+Attention 해부	Attention, taken apart
+어텐션을 뜯어 재 보기	Open up attention and measure it
+현대화 개조	Modernising the model
+SwiGLU, RoPE, GQA를 하나씩 바꿔 끼우기	Swapping in SwiGLU, RoPE and GQA one at a time
+MoE 이식	Adding MoE
+전문가 여럿으로 나눈 모델 만들기	Building a model split into several experts
+텐서 포팅과 BPE	Moving to tensors, and BPE
+계산을 묶어 빠르게, 글자를 묶어 짧게	Group the arithmetic to go faster, group the letters to go shorter
+정답을 보여 주며 가르치기	Teaching by showing the answers
+강화학습과 GRPO	Reinforcement learning and GRPO
+보상으로 가르치기	Teaching with rewards
+압축과 추론	Compression and inference
+숫자를 줄이면 무엇이 빨라지고 무엇을 잃나	What gets faster and what is lost when you shrink the numbers
+데이터와 평가	Data and evaluation
+점수를 믿어도 되는지 따져 보기	Checking whether a score can be trusted
+브라우저 정규화기	A normaliser in the browser
+브라우저에 올릴 작은 모델의 크기와 속도 계산하기	Working out the size and speed of a small model that runs in a browser
+내 모델을 갖는다는 것: 개인 소버린 모델	Having a model of your own: the personal sovereign model
+열린 가중치를 내 기계에 두고, 내 자료로 고치고, 내 시험지로 재기	Keep open weights on your own machine, tune them on your own material, grade them with your own test
+가중치를 손에 넣으면 개인이 할 수 있는 일	What one person can do with the weights in hand
+파일 하나가 진짜인지 가리고, 메모리와 대역폭으로 크기와 속도를 셈하기	Check that a file is genuine, and work out size and speed from memory and bandwidth
+에이전트 처음부터 만들기	Building an agent from scratch
+도구 호출, 기억, 검색을 하나씩 붙이고 재 보기	Add tool calls, memory and search one by one, and measure each
+로컬 멀티 에이전트 팀	A local team of agents
+llama.cpp 서버 하나로 여러 에이전트를 돌리며 재 보기	Run several agents on one llama.cpp server and measure them
+전력 산업 한눈에	The power industry at a glance
+전력망, 발전, 저장, 송전, AI 데이터센터	Grids, generation, storage, transmission, AI data centres
+테라팹의 숫자로 읽는 전력과 반도체	Power and chips, read through the numbers of Terafab
+1 TW라는 목표를 장비, 웨이퍼, 땅과 돈으로 되짚기	What a target of 1 TW means in equipment, wafers, land and money
+DNA 서열에서 유전자 조절을 읽는 모델	A model that reads gene regulation from DNA sequence
+CellGemma 구조	How CellGemma is built
+세포를 문장으로 바꿔 읽는 모델	A model that turns cells into sentences and reads them
+세 모델 비교	Three models compared
+AlphaGenome, CellGemma, AFKinome 견주기	AlphaGenome, CellGemma and AFKinome side by side
+AlphaFold: 예측과 이해	AlphaFold: prediction and understanding
+구조를 맞히는 것과 이해하는 것은 같은가	Is getting the structure right the same as understanding it?
+Stanford CME 295 강의 요약	Stanford CME 295, lecture summary
+여섯 강의의 핵심을 한국어로 짧게	The main points of six lectures, in short
+양자 알고리즘과 AI 에이전트	Quantum algorithms and AI agents
+에이전트 팀이 양자 회로의 비용을 줄인 이야기	How a team of agents cut the cost of a quantum circuit
+모터의 힘이 감속기와 관절을 지나 팔과 손끝의 힘이 되기까지를 봅니다. 두 발에서도 손에서도 같은 식을 다시 씁니다.	How the force of a motor passes through gearbox and joint to become force at the arm and fingertip. The same equations come back for legs and for hands.
+속도 기구학과 정역학	Velocity kinematics and statics
+자코비안 하나로 속도와 힘을 함께 보기	Velocity and force together, through one Jacobian
+구동, 제어, 통신	Actuation, control, communication
+감속비, 임피던스 제어, 통신 대역폭	Gear ratio, impedance control, communication bandwidth
+관절 모듈 속에는 무엇이 있나	What is inside a joint module
+모터, 감속기, 엔코더, 브레이크	Motor, gearbox, encoder, brake
+온몸의 관절이 함께 균형을 잡으며 사람의 동작을 따라 하는 법입니다. 시뮬레이션에서 배워 실물로 옮기는 일이 처음이면 <a href="notes/vla-training.html">VLA 학습</a>의 4장을 먼저 보세요.	How every joint in the body keeps balance together while copying human motion. If moving from simulation to a real robot is new to you, read section 4 of <a href="notes/vla-training.html">Training a VLA</a> first.
+휴머노이드는 넘어지지 않고 어떻게 사람 동작을 따라 하나	How a humanoid copies human motion without falling over
+목표 각도를 1초에 50번 고쳐 쓰는 균형, BeyondMimic과 SONIC, 하모닉 드라이브 병목	Balance that rewrites its target angles 50 times a second, BeyondMimic and SONIC, the harmonic drive bottleneck
+손가락이 물건을 쥐고, 닿은 것을 느끼고, 사람의 손동작을 옮겨 받는 법입니다.	How fingers hold things, feel what they touch and take over the motion of a human hand.
+로봇손의 기구와 파지	Robot hand mechanics and grasping
+자유도, 손끝 힘, 마찰원뿔, 33가지 쥐기	Degrees of freedom, fingertip force, the friction cone, 33 grasps
+촉각과 데이터 수집	Touch and data collection
+촉각을 읽는 여섯 축과 시연 데이터	Six axes for reading touch, and demonstration data
+손은 어떻게 느끼나	How a hand feels
+역구동과 촉각 피부	Backdriving and tactile skin
+사람 손동작을 로봇 손의 명령으로	From human hand motion to robot hand commands
+사람 손의 자세를 관절 수가 다른 로봇 손으로 옮기는 법	Moving a human hand pose onto a robot hand with a different number of joints
+카메라와 말을 받아 행동을 내놓는 모델(VLA)이 어떻게 생겼고, 무엇으로 배우는지 봅니다.	What a model that takes camera images and words and gives back actions (a VLA) looks like, and what it learns from.
+VLA 구조	How a VLA is built
+보고 읽고 움직이는 모델은 행동을 어떻게 내놓나	How a model that sees, reads and moves produces an action
+VLA 학습	Training a VLA
+모방학습, 데이터의 양, 강화학습	Imitation learning, how much data, reinforcement learning
+실제 환경의 강화학습 고리	The reinforcement learning loop in the real world
+로봇이 현장에서 스스로 나아지는 법	How a robot gets better by itself on the job
+월드 액션 모델	World action models
+앞을 그려 보며 움직이는 모델	Models that picture what comes next as they move
+늦은 답은 로봇에서 틀린 답입니다. 빠른 반사와 느린 생각을 어디에서 나눌지 숫자로 정합니다.	For a robot, a late answer is a wrong answer. Numbers decide where to split fast reflexes from slow thinking.
+VLA 추론 경제학	The economics of VLA inference
+제어 마감 안에 생각을 끝낼 수 있나	Can the thinking finish before the control deadline?
+LLM은 로봇의 어디까지 맡을 수 있나	How much of a robot can an LLM run
+생각과 반사를 나누는 선	The line between thinking and reflex
+로봇이 혼자 하는 일의 단계와, 성공률을 얼마나 믿어도 되는지를 봅니다.	The levels of what a robot does alone, and how far a success rate can be trusted.
+로봇은 수술을 어디까지 혼자 하나	How much surgery does a robot do alone
+STAR, SRT-H, SharpSurg로 보는 자율 수술의 지금과 다음 칸	Autonomous surgery today and its next step, through STAR, SRT-H and SharpSurg
+작은 모델을 학습시키고, 신경망 없이 코드만 고쳐 로봇을 가르쳐 봅니다.	Train a small model, then teach a robot by editing code alone, with no neural network.
+SmolVLA 시뮬레이션 실습	SmolVLA in simulation, hands on
+작은 모델을 직접 학습시키고 성공률 재기	Train a small model yourself and measure its success rate
+신경망 없이 코드로 배우는 로봇	A robot that learns through code, without a neural network
+코드만 고쳐서 로봇을 가르친다는 말은 어디까지 사실인가	How far is it true that you can teach a robot just by editing code?
+공부과제: 신경망 없이 코드로 배우는 로봇	Exercises: a robot that learns through code
+1 mm 꽂기를 깨뜨리고 고치는 문제와 실습	Problems and practice: break a 1 mm insertion task, then repair it
+에이전트가 짠 코드로 배우는 두 손	Two hands that learn from code written by an agent
+시연 없이 짠 코드만으로, 손가락이 많은 두 손이 실물에서 일을 하나	Can two many-fingered hands do real work from code alone, with no demonstrations?
+노트 옆의 숫자는 쓴 차례로 붙인 이름표입니다. 본문에서 「2-5」처럼 부르는 노트를 찾을 때 씁니다. 읽는 순서는 위에서 아래입니다.	The number beside a note is a label given in the order of writing. Use it to find a note that the text calls "2-5", for example. The reading order is from top to bottom.
+날짜별로 보기	By date
+만든 날짜 순서입니다. 노트는 누르면 열리고, 영상은 누르면 그 자리에서 재생됩니다.	In order of the date they were made. Press a note to open it. The films on drawing the brain play right here; the others open on their own page.
+3D 뇌 그리기 1편: 가운데 기둥	Draw the brain in boxes 1: the central column
+3D 뇌 그리기 2편: 안쪽 고리	Draw the brain in boxes 2: the inner ring
+3D 뇌 그리기 3편: 바깥과 문, 컵 하나	Draw the brain in boxes 3: the outside, the gate and a cup
+손으로 그리는 뇌: 연습지와 출처	Draw the brain by hand: practice sheets and sources
+뉴럴링크, 내 뇌 지도 위에서	Neuralink, on my own brain map
+3D로 보기	View in 3D
+날짜 모름	Date unknown
+들어가기	Start here

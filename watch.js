@@ -1,14 +1,15 @@
 // YouTube films beside the notes. Every address lives in videos/youtube.txt, one line per film; nothing else has to change.
-import { films, make, player, watch } from './films.js';
+import { films, make, player, say, watch } from './films.js';
 
-// A list page: a small picture beside each note that has a film.
-for (const a of document.querySelectorAll('.notes a')) {
-  const list = films[a.getAttribute('href').match(/notes\/([\w-]+)\.html$/)?.[1]];
+// A list page: a small picture beside each note or film that is on YouTube.
+for (const a of document.querySelectorAll('.notes a[href]')) {
+  if (a.closest('.days')) continue;
+  const list = films[a.getAttribute('href').match(/(?:notes\/([\w-]+)\.html|#([\w-]+))$/)?.slice(1).find(Boolean)];
   if (!list) continue;
-  const label = list.length > 1 ? `영상 ${list.length}편` : `영상 ${list[0].len}`.trim();
+  const label = list.length > 1 ? say.many(list.length) : `${say.film} ${list[0].len}`.trim();
   const link = make('a', { className: 'film', href: watch(list[0].id) },
     make('img', { src: `https://i.ytimg.com/vi/${list[0].id}/mqdefault.jpg`, alt: '', loading: 'lazy' }), make('em', { textContent: label }));
-  link.setAttribute('aria-label', `${a.querySelector('b').textContent} ${label}, 유튜브에서 보기`);
+  link.setAttribute('aria-label', `${a.querySelector('b').textContent} ${label}, ${say.on}`);
   a.after(link);
   a.parentNode.classList.add('has-film');
 }

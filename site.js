@@ -1,8 +1,8 @@
 // The films on a page: from YouTube when videos/youtube.txt has the film's name, else the file here. Chapter buttons go under each.
-import { films, player } from './films.js';
+import { hosted, player } from './films.js';
 const chapters = await (await fetch('videos/chapters.json')).json();
 for (const v of document.querySelectorAll('video[data-id]')) {
-  const name = v.dataset.id, film = films[name]?.[0];
+  const name = v.dataset.id, film = hosted(name);
   let box = v, play = (t) => { v.currentTime = t; v.play(); };
   if (film) {
     ({ box, play } = player({ id: film.id, len: '' }, v.getAttribute('aria-label'), v.poster));   // the page already gives the length

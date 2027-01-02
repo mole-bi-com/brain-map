@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robots · Study notes</title>
+<meta name="description" content="How the most advanced robots today make force, stay upright, touch, learn and decide in time, followed through papers and research results. Read from the top and it runs as one story.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../site.css">
+<link rel="alternate" hreflang="ko" href="https://mole-bi-com.github.io/brain-map/robot.html">
+<link rel="alternate" hreflang="en" href="https://mole-bi-com.github.io/brain-map/en/robot.html">
+<link rel="alternate" hreflang="x-default" href="https://mole-bi-com.github.io/brain-map/en/robot.html">
+</head>
+<body>
+<nav aria-label="Site"><a href="index.html">Home</a><a href="days.html">By date</a><a href="body-and-brain.html">Brain and body</a><a href="llm.html">LLM</a><a href="robot.html" aria-current=page>Robots</a><a href="credits.html">Sources</a><a class="edition" href="../robot.html" hreflang="ko" lang="ko">한국어</a></nav>
+<main>
+<h1>Robots</h1>
+<p>How the most advanced robots today make force, stay upright, touch, learn and decide in time, followed through papers and research results. Read from the top and it runs as one story.</p>
+<p class="sub">Rows marked "in Korean" open the Korean edition. "English to come" means the note is not open in this edition yet.</p>
+<ol class="toc-line"><li><a href="#p1">Joints and force</a></li><li><a href="#p2">Two legs and the whole body</a></li><li><a href="#p3">Hands and touch</a></li><li><a href="#p4">Models that learn by watching</a></li><li><a href="#p5">Thinking in time</a></li><li><a href="#p6">How much can we hand over</a></li><li><a href="#p7">Try it yourself</a></li></ol>
+<section class="part" id="p1">
+<div><h2>1. Joints and force</h2>
+<p class="sub">How the force of a motor passes through gearbox and joint to become force at the arm and fingertip. The same equations come back for legs and for hands.</p></div>
+<ul class="notes"><li><a href="../notes/statics.html" hreflang="ko"><b>Velocity kinematics and statics</b><i>Note 1, advanced · in Korean</i><span>Velocity and force together, through one Jacobian</span></a></li><li><a href="../notes/actuation.html" hreflang="ko"><b>Actuation, control, communication</b><i>Note 2 · in Korean</i><span>Gear ratio, impedance control, communication bandwidth</span></a></li><li><a href="../notes/joint-module.html" hreflang="ko"><b>What is inside a joint module</b><i>Note 2-5 · in Korean</i><span>Motor, gearbox, encoder, brake</span></a></li></ul>
+</section>
+<section class="part" id="p2">
+<div><h2>2. Two legs and the whole body</h2>
+<p class="sub">How every joint in the body keeps balance together while copying human motion. If moving from simulation to a real robot is new to you, read section 4 of <a href="../notes/vla-training.html" hreflang="ko">Training a VLA</a> first.</p></div>
+<ul class="notes"><li><a><b>How a humanoid copies human motion without falling over</b><i>Note 10-1 · English to come</i><span>Balance that rewrites its target angles 50 times a second, BeyondMimic and SONIC, the harmonic drive bottleneck</span></a></li></ul>
+</section>
+<section class="part" id="p3">
+<div><h2>3. Hands and touch</h2>
+<p class="sub">How fingers hold things, feel what they touch and take over the motion of a human hand.</p></div>
+<ul class="notes"><li><a href="../notes/robot-hand.html" hreflang="ko"><b>Robot hand mechanics and grasping</b><i>Note 1 · in Korean</i><span>Degrees of freedom, fingertip force, the friction cone, 33 grasps</span></a></li><li><a href="../notes/tactile.html" hreflang="ko"><b>Touch and data collection</b><i>Note 3 · in Korean</i><span>Six axes for reading touch, and demonstration data</span></a></li><li><a href="../notes/feeling-hand.html" hreflang="ko"><b>How a hand feels</b><i>Note 3-5 · in Korean</i><span>Backdriving and tactile skin</span></a></li><li><a><b>From human hand motion to robot hand commands</b><i>Note 3-6 · English to come</i><span>Moving a human hand pose onto a robot hand with a different number of joints</span></a></li></ul>
+</section>
+<section class="part" id="p4">
+<div><h2>4. Models that learn by watching</h2>
+<p class="sub">What a model that takes camera images and words and gives back actions (a VLA) looks like, and what it learns from.</p></div>
+<ul class="notes"><li><a href="../notes/vla.html" hreflang="ko"><b>How a VLA is built</b><i>Note 4 · in Korean</i><span>How a model that sees, reads and moves produces an action</span></a></li><li><a href="../notes/vla-training.html" hreflang="ko"><b>Training a VLA</b><i>Note 5 · in Korean</i><span>Imitation learning, how much data, reinforcement learning</span></a></li><li><a href="../notes/real-world-rl.html" hreflang="ko"><b>The reinforcement learning loop in the real world</b><i>Note 5-3 · in Korean</i><span>How a robot gets better by itself on the job</span></a></li><li><a href="../notes/world-action.html" hreflang="ko"><b>World action models</b><i>Note 4-1 · in Korean</i><span>Models that picture what comes next as they move</span></a></li></ul>
+</section>
+<section class="part" id="p5">
+<div><h2>5. Thinking in time</h2>
+<p class="sub">For a robot, a late answer is a wrong answer. Numbers decide where to split fast reflexes from slow thinking.</p></div>
+<ul class="notes"><li><a href="../notes/vla-inference.html" hreflang="ko"><b>The economics of VLA inference</b><i>Note 6 · in Korean</i><span>Can the thinking finish before the control deadline?</span></a></li><li><a href="../notes/llm-robot.html" hreflang="ko"><b>How much of a robot can an LLM run</b><i>Note 7-6 · in Korean</i><span>The line between thinking and reflex</span></a></li></ul>
+</section>
+<section class="part" id="p6">
+<div><h2>6. How much can we hand over</h2>
+<p class="sub">The levels of what a robot does alone, and how far a success rate can be trusted.</p></div>
+<ul class="notes"><li><a><b>How much surgery does a robot do alone</b><i>Note 5-7 · English to come</i><span>Autonomous surgery today and its next step, through STAR, SRT-H and SharpSurg</span></a></li></ul>
+</section>
+<section class="part" id="p7">
+<div><h2>7. Try it yourself</h2>
+<p class="sub">Train a small model, then teach a robot by editing code alone, with no neural network.</p></div>
+<ul class="notes"><li><a href="../notes/smolvla.html" hreflang="ko"><b>SmolVLA in simulation, hands on</b><i>Note 7 · in Korean</i><span>Train a small model yourself and measure its success rate</span></a></li><li><a><b>A robot that learns through code, without a neural network</b><i>Note 7-7 · English to come</i><span>How far is it true that you can teach a robot just by editing code?</span></a></li><li><a><b>Exercises: a robot that learns through code</b><i>Note 7-7, exercises · English to come</i><span>Problems and practice: break a 1 mm insertion task, then repair it</span></a></li><li><a><b>Two hands that learn from code written by an agent</b><i>Note 7-8 · English to come</i><span>Can two many-fingered hands do real work from code alone, with no demonstrations?</span></a></li></ul>
+</section>
+<p class="sub key">The number beside a note is a label given in the order of writing. Use it to find a note that the text calls "2-5", for example. The reading order is from top to bottom.</p>
+</main>
+<footer>
+<p>Personal study material, not medical advice. It may contain mistakes. All narration in the films is synthetic, made with AI.</p>
+<p>The layout of the brain map and the brain lecture notes follow lectures by Park Mun-ho (박문호), rearranged for study. The lecturer did not make or review this material. <a href="credits.html">Sources and licences</a></p>
+</footer>
+<script type="module" src="../watch.js"></script>
+</body>
+</html>
