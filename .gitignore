@@ -1,2 +1,8 @@
 .DS_Store
 __pycache__/
+# New films go to YouTube first, then get a line in videos/youtube.txt (see README). The seven already here stay tracked.
+*.mp4
+*.mov
+*.webm
+*.m4v
+*.mkv

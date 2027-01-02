@@ -49,17 +49,19 @@
 <p>개인 학습 자료이며 의학적 조언이 아닙니다. 틀린 내용이 있을 수 있습니다. 영상의 내레이션은 사람이 아니라 AI가 만든 합성 음성(Supertonic 3, 「3D 뇌 그리기」는 만든 사람의 목소리를 본뜬 Qwen3-TTS)입니다.</p>
 <p>뇌 지도의 배치와 뇌 강의 노트는 박문호 선생의 뇌과학 강의를 참고해 다시 정리했습니다. <a href="credits.html">출처와 사용 조건</a></p>
 </footer>
-<script>
-// A video in the date list plays right under its title; without this script the link opens the video's own page.
+<script type="module">
+// A film in the date list plays right under its title, from YouTube when videos/youtube.txt has it; without this script the link opens the film's own page.
+import { films, player } from './films.js';
 document.querySelectorAll('a[data-film]').forEach(a => a.onclick = e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  let v = a.parentNode.querySelector('video');
-  if (v) { v.pause(); v.remove(); return; }
-  document.querySelectorAll('.days video').forEach(x => { x.pause(); x.remove(); });
-  v = document.createElement('video');
-  Object.assign(v, { controls: true, playsInline: true, poster: `videos/${a.dataset.film}.jpg`, src: `videos/${a.dataset.film}.mp4` });
-  v.setAttribute('aria-label', a.querySelector('b').textContent);
+  const open = a.nextElementSibling, name = a.dataset.film, title = a.querySelector('b').textContent;
+  document.querySelectorAll('.days video, .days .player').forEach(x => { x.pause?.(); x.remove(); });
+  if (open) return;
+  if (films[name]) { const { box, play } = player(films[name][0], title, `videos/${name}.jpg`); a.after(box); play(); return; }
+  const v = document.createElement('video');
+  Object.assign(v, { controls: true, playsInline: true, poster: `videos/${name}.jpg`, src: `videos/${name}.mp4` });
+  v.setAttribute('aria-label', title);
   a.after(v); v.play().catch(() => {});
 });
 </script>

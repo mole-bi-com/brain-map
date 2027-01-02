@@ -134,25 +134,18 @@ def viewer():
         copy(V / "tests" / f, SITE / "tests" / f)
 
 
-def loudness(path):
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, check=True).stderr
-    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
-
-
 def videos():
+    """Poster and chapters of the films that play from YouTube. No film file is copied: new films go to YouTube first (README)."""
     out = SITE / "videos"
-    out.mkdir(exist_ok=True)
-    index = {}
+    may = (out / "SHA256SUMS").read_text().split()[1::2]
+    extra = [str(p.relative_to(SITE)) for p in SITE.rglob("*") if p.suffix.lower() in (".mp4", ".mov", ".webm", ".m4v", ".mkv") and p.relative_to(out if p.parent == out else SITE).as_posix() not in may]
+    assert not extra, ("new films go to YouTube, not into this repository", extra)
+    linked = {l.split("|")[0].strip() for l in (out / "youtube.txt").read_text(encoding="utf-8").splitlines() if "|" in l and not l.startswith("#")}
+    index = json.loads((out / "chapters.json").read_text(encoding="utf-8"))
     for name, (src, at) in VIDEOS.items():
-        mp4, dst = SRC / f"{src}.mp4", out / f"{name}.mp4"
-        run = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
-        if not dst.exists() or dst.stat().st_mtime < mp4.stat().st_mtime:
-            # some originals are about 8 dB quieter than the rest: raise only those copies to -16 LUFS, picture untouched
-            gain = -16 - loudness(mp4)
-            audio = ["-c:a", "aac", "-b:a", "192k", "-af", f"volume={gain:.1f}dB,alimiter=limit=0.8:level=false"] if gain > 2 else ["-c:a", "copy"]
-            run("-i", str(mp4), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", *audio, "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", str(dst))
-        assert dst.stat().st_size < 100_000_000, "GitHub refuses files over 100 MB"
-        run("-ss", str(at), "-i", str(mp4), "-frames:v", "1", "-vf", "scale=1280:-1", "-q:v", "4", str(out / f"{name}.jpg"))
+        if name not in linked:   # still plays the file here, which may be older than the original: its poster and chapters stay
+            continue
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i", str(SRC / f"{src}.mp4"), "-frames:v", "1", "-vf", "scale=1280:-1", "-q:v", "4", str(out / f"{name}.jpg")], check=True)
         chapters = []
         for line in (SRC / f"{src}.chapters.txt").read_text(encoding="utf-8").splitlines():
             t, title = line.split(" ", 1)

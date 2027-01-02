@@ -18,6 +18,9 @@ if (!base) {
   srv = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1'], { cwd: www });
   base = `http://127.0.0.1:${await until(srv, 'stdout', /port (\d+)/)}/brain-map/`;
 }
+// YouTube is never really contacted: its two hosts get a stand-in answer, and they count as allowed only when videos/youtube.txt has lines.
+const TUBE = ['https://i.ytimg.com/', 'https://www.youtube-nocookie.com/'];
+const linked = (await (await fetch(new URL('videos/youtube.txt', base))).text()).split('\n').some((l) => l.trim() && !l.trim().startsWith('#'));
 const url = new URL('viewer/app/index.html', base).href;
 const origin = new URL(base).origin;
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'viewer-'))}`, '--window-size=1500,900', '--no-first-run', '--disable-background-networking', 'about:blank']);
@@ -31,6 +34,10 @@ ws.onmessage = ({ data }) => {
   if (m.id) { calls.get(m.id)(m); calls.delete(m.id); }
   if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (m.method === 'Fetch.requestPaused') {
+    const pic = m.params.request.url.startsWith(TUBE[0]);
+    cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: pic ? 'image/svg+xml' : 'text/html' }], body: Buffer.from(pic ? '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="#456"/></svg>' : '<body style="background:#264">player').toString('base64') });
+  }
   if (m.method === 'Network.requestWillBeSent') urls.push(m.params.request.url);
   if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) errors.push(`${m.params.response.status} ${m.params.response.url}`);
 };
@@ -47,16 +54,18 @@ export const spot = (pane, want) => ev(`const p=viewer.${pane}, r=p.renderer.dom
 export const lit = (pane) => ev(`const o=[]; viewer.${pane}.scene.traverse(m=>{if(m.isMesh&&m.material.emissive&&m.material.emissive.r>0&&m.parent.visible)o.push(m.userData.cell??m.userData.part)}); return [...new Set(o)].sort()`);
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+const known = (u) => u.startsWith(origin) || /^(data:|blob:|about:)/.test(u) || (linked && TUBE.some((t) => u.startsWith(t)));
+
 export async function run(page, body) {
   try {
-    await cdp('Runtime.enable'); await cdp('Network.enable'); await cdp('Page.enable');
+    await cdp('Runtime.enable'); await cdp('Network.enable'); await cdp('Page.enable'); await cdp('Fetch.enable', { patterns: TUBE.map((u) => ({ urlPattern: `${u}*` })) });
     await cdp('Page.navigate', { url: url.replace('index.html', page) });
     for (let i = 0; i < 400 && !(await ev('return !!window.viewer')); i++) { if (errors.length) break; await wait(150); }
     if (!(await ev('return !!window.viewer'))) throw new Error('viewer did not start: ' + errors.join('\n'));
     await wait(500);
     await body();
     check('no errors in the console', errors.length === 0, errors);
-    check('nothing requested from outside', urls.every((u) => u.startsWith(origin) || /^(data:|blob:|about:)/.test(u)), urls.filter((u) => !u.startsWith(origin)));
+    check('nothing requested from outside', urls.every(known), urls.filter((u) => !known(u)));
   } catch (e) { console.log(' FAIL ', e.message); bad++; } finally { ws.close(); chrome.kill(); srv?.kill(); }
   console.log(bad ? `${bad} failed` : 'all passed');
   process.exit(bad ? 1 : 0);
